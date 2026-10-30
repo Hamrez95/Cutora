@@ -76,3 +76,17 @@ Desktop.ini
 # Explicit synthetic media fixtures may be versioned after privacy/license review.
 !tests/fixtures/synthetic/**/*.mp4
 !tests/fixtures/synthetic/**/*.wav
+# Local development runtimes and generated artifacts
+.tools/
+node_modules/
+.vite/
+out/
+coverage/
+dist/
+release-artifacts/
+
+# Local runtime state and media catalogs
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+cutora-data/

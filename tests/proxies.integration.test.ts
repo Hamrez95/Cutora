@@ -1,0 +1,32 @@
+import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, it } from 'vitest';
+import { createMediaProxy } from '../src/main/proxies';
+
+it.skipIf(!process.env.CUTORA_FFMPEG_DIR)('builds a real CPU proxy, reuses it, rejects corruption and preserves the source on cancellation', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cutora-proxy-'));
+  await mkdir(path.join(root, 'cache'));
+  const file = path.join(root, 'original.mp4');
+  const ffmpeg = path.join(process.env.CUTORA_FFMPEG_DIR!, 'ffmpeg.exe');
+  const ffprobe = path.join(process.env.CUTORA_FFMPEG_DIR!, 'ffprobe.exe');
+  await promisify(execFile)(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=24:duration=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file], { windowsHide: true });
+  const bytes = await readFile(file);
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const first = await createMediaProxy(root, file, hash, ffprobe, new AbortController().signal);
+  expect(first.reused).toBe(false);
+  const second = await createMediaProxy(root, file, hash, ffprobe, new AbortController().signal);
+  expect(second).toEqual({ ...first, reused: true });
+  expect(await readFile(file)).toEqual(bytes);
+  await writeFile(path.join(root, first.relativePath), 'corrupted derived file');
+  await expect(createMediaProxy(root, file, hash, ffprobe, new AbortController().signal)).rejects.toThrow('checksum');
+  const aborted = new AbortController();
+  aborted.abort();
+  await expect(createMediaProxy(root, file, hash, ffprobe, aborted.signal)).rejects.toThrow();
+  await expect(createMediaProxy(root, file, '0'.repeat(64), ffprobe, new AbortController().signal)).rejects.toThrow('Source checksum');
+  expect((await readdir(path.join(root, 'cache', 'proxies'))).some(name => name.endsWith('.partial.mp4'))).toBe(false);
+  expect(await readFile(file)).toEqual(bytes);
+}, 60_000);

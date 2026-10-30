@@ -1,0 +1,49 @@
+{
+  "name": "cutora",
+  "productName": "Cutora",
+  "version": "0.1.15",
+  "description": "آرشیو امن و کتابخانه محلی فیلم‌های شما",
+  "main": ".vite/build/main.cjs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "typecheck": "tsc --noEmit",
+    "test": "vite build --config vite.test-worker.config.ts && vitest run",
+    "test:largefile": "vite build --config vite.test-worker.config.ts && vitest run tests/importer.largefile.test.ts",
+    "test:backup": "vite build --config vite.test-worker.config.ts && vitest run tests/backup.integration.test.ts",
+    "test:media-tools": "vitest run tests/media-tools.integration.test.ts",
+    "test:electron-worker": "electron tests/electron-worker-smoke.cjs",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.0",
+    "better-sqlite3": "13.0.3",
+    "lucide-react": "1.64.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "8.0.1",
+    "@electron-forge/maker-squirrel": "8.0.1",
+    "@electron-forge/plugin-vite": "8.0.1",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "electron": "45.1.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true,
+    "electron-winstaller@5.4.4": true
+  }
+}
