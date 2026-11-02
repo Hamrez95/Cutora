@@ -9,8 +9,9 @@ import {
 } from 'react';
 import { Film, Play, X } from 'lucide-react';
 import type { FolderMedia } from '../../shared/studio';
-import type { LibraryThumbnail } from '../../shared/contracts';
 import art from '../assets/studio/library-art.png';
+import { ThumbnailRequestCache } from './thumbnail-cache';
+import { useLanguage } from '../i18n';
 export const StudioFeedback = createContext('');
 
 export function FilmLogo() {
@@ -102,36 +103,93 @@ export function Modal({
     </dialog>
   );
 }
-const thumbnailRequests = new Map<string, Promise<LibraryThumbnail>>();
-export function MediaThumb({ asset, playable = true }: { asset: FolderMedia; playable?: boolean }) {
+const thumbnailRequests = new ThumbnailRequestCache();
+export function MediaThumb({
+  asset,
+  playable = true,
+  attempt = 0,
+  onUnavailable,
+}: {
+  asset: FolderMedia;
+  playable?: boolean;
+  attempt?: number;
+  onUnavailable?: () => void;
+}) {
+  const { text: t } = useLanguage();
   const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [message, setMessage] = useState('');
   useEffect(() => {
     let active = true;
-    const thumbnailKey = asset.folderId + asset.assetId;
-    let task = thumbnailRequests.get(thumbnailKey);
-    if (!task) {
-      task = window.cutora.folderThumbnail(asset.folderId, asset.assetId);
-      thumbnailRequests.set(thumbnailKey, task);
-      if (thumbnailRequests.size > 512)
-        thumbnailRequests.delete(thumbnailRequests.keys().next().value!);
-    }
-    void task
-      .then((t) => {
-        if (active) setThumbnail(t.dataUrl);
-      })
-      .catch(() => undefined);
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const thumbnailKey = `${asset.folderId}:${asset.assetId}`;
+    if (attempt) thumbnailRequests.invalidate(thumbnailKey);
+    setThumbnail(null);
+    setState('loading');
+    setMessage('');
+    const load = async (retry: number): Promise<void> => {
+      try {
+        const result = await thumbnailRequests.load(thumbnailKey, () =>
+          window.cutora.folderThumbnail(asset.folderId, asset.assetId),
+        );
+        if (!active) return;
+        setThumbnail(result.dataUrl);
+        setMessage(result.message || '');
+        setState(result.dataUrl ? 'ready' : 'unavailable');
+        if (!result.dataUrl && result.state !== 'no-preview') onUnavailable?.();
+      } catch (error) {
+        if (!active) return;
+        if (retry < 2) {
+          retryTimer = setTimeout(
+            () => {
+              void load(retry + 1);
+            },
+            500 * (retry + 1),
+          );
+          return;
+        }
+        setState('unavailable');
+        setMessage(errorText(error));
+        onUnavailable?.();
+      }
+    };
+    void load(0);
     return () => {
       active = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [asset.assetId, asset.folderId]);
+  }, [asset.assetId, asset.folderId, asset.availability, attempt]);
   return (
-    <div className="s-media-image">
+    <div className="s-media-image" data-preview-state={state}>
       {thumbnail ? (
-        <img src={thumbnail} alt="" loading="lazy" />
+        <img
+          src={thumbnail}
+          alt=""
+          decoding="async"
+          onError={() => {
+            thumbnailRequests.invalidate(`${asset.folderId}:${asset.assetId}`);
+            setThumbnail(null);
+            setState('unavailable');
+            setMessage(
+              t(
+                'تصویر خوانده نشد؛ بارگذاری دوبارهٔ تصاویر را بزن.',
+                'Image could not be read. Retry previews.',
+              ),
+            );
+            onUnavailable?.();
+          }}
+        />
       ) : (
         <div className="s-media-placeholder">
           <Film size={34} />
         </div>
+      )}
+      {state !== 'ready' && (
+        <span className="s-preview-status" title={message}>
+          {state === 'loading'
+            ? t('در حال آماده‌سازی تصویر…', 'Preparing preview…')
+            : t('پیش‌نمایش آماده نشد', 'Preview unavailable')}
+        </span>
       )}
       {playable && asset.mediaKind === 'video' && (
         <span className="s-play">

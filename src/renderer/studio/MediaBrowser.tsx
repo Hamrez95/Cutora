@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -43,6 +43,9 @@ export function MediaBrowser({
   const [assets, setAssets] = useState<FolderMedia[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [thumbnailAttempt, setThumbnailAttempt] = useState(0);
+  const [thumbnailErrors, setThumbnailErrors] = useState(false);
+  const previewUnavailable = useCallback(() => setThumbnailErrors(true), []);
   const [days, setDays] = useState<Array<{ date: string; count: number }>>([]);
   useEffect(() => {
     let current = true;
@@ -243,6 +246,18 @@ export function MediaBrowser({
           {t('همه روزها', 'All days')}
         </button>
         <span className="s-spacer" />
+        {thumbnailErrors && (
+          <button
+            className="s-button s-quiet"
+            onClick={() => {
+              setThumbnailErrors(false);
+              setThumbnailAttempt((value) => value + 1);
+            }}
+          >
+            <RefreshCw size={16} />
+            {t('بارگذاری دوبارهٔ تصاویر', 'Retry previews')}
+          </button>
+        )}
         <button className="s-button s-quiet" onClick={() => void selectAll()}>
           <Check size={16} />
           {t('انتخاب همه', 'Select all')}
@@ -333,7 +348,11 @@ export function MediaBrowser({
                         aria-label={`${t('پخش', 'Play')} ${a.fileName}`}
                         onClick={() => setInspected(a)}
                       >
-                        <MediaThumb asset={a} />
+                        <MediaThumb
+                          asset={a}
+                          attempt={thumbnailAttempt}
+                          onUnavailable={previewUnavailable}
+                        />
                       </button>
                       <input
                         className="s-card-check"
@@ -424,7 +443,12 @@ export function MediaBrowser({
                   />
                 )
               ) : (
-                <MediaThumb asset={inspected} playable={false} />
+                <MediaThumb
+                  asset={inspected}
+                  playable={false}
+                  attempt={thumbnailAttempt}
+                  onUnavailable={previewUnavailable}
+                />
               )}
             </div>
             {playError && <p role="status">{playError}</p>}
