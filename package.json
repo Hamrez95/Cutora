@@ -1,7 +1,7 @@
 {
   "name": "cutora",
   "productName": "Cutora",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "آرشیو امن و کتابخانه محلی فیلم‌های شما",
   "main": ".vite/build/main.cjs",
   "private": true,

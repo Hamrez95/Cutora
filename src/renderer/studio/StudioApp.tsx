@@ -229,6 +229,12 @@ export function StudioApp() {
     setNewColor(colors[folders.length % 3]);
     setDialog('create');
   };
+  const openCameraImport = () => {
+    setError('');
+    setDestinationId(folders[0]?.id || '');
+    setPlan(null);
+    setDialog('import');
+  };
   const openTransfer = (assets: FolderMedia[], mode: 'copy' | 'move' | 'export') => {
     setTransfer({ assets, mode });
     setPlan(null);
@@ -313,7 +319,7 @@ export function StudioApp() {
               onClick={() => setScreen('jobs')}
             >
               <CheckCheck size={24} />
-              {t('کارهای در حال انجام', 'File activity')}
+              {t('کپی و انتقال', 'Copies and transfers')}
               {active && <i className="s-dot" />}
             </button>
           </nav>
@@ -448,7 +454,7 @@ export function StudioApp() {
                       ? folder?.name || t('همه ویدئوها', 'All videos')
                       : screen === 'tags'
                         ? t('تگ‌هات، یک‌جا', 'Your tags, together')
-                        : t('کارهای در حال انجام', 'File activity')}
+                        : t('کپی و انتقال فایل‌ها', 'Copies and transfers')}
                 </h1>
                 <p>
                   {screen === 'home' ? (
@@ -658,11 +664,7 @@ export function StudioApp() {
                   </div>
                   <button
                     className="s-button s-primary"
-                    onClick={() => {
-                      setDestinationId(folders[0]?.id || '');
-                      setPlan(null);
-                      setDialog('import');
-                    }}
+                    onClick={openCameraImport}
                   >
                     <Upload size={20} />
                     {t('وارد کردن از دوربین', 'Import from camera')}
@@ -728,7 +730,7 @@ export function StudioApp() {
                 {jobs.length === 0 ? (
                   <div className="s-empty">
                     <CheckCheck size={48} />
-                    <h3>{t('فعلاً کاری در صف نیست', 'Nothing in the queue')}</h3>
+                    <h3>{t('فعلاً کپی یا انتقالی نداریم', 'No copies or transfers yet')}</h3>
                     <p>
                       {t(
                         'وقتی کپی یا انتقال رو شروع کنی، اینجا می‌بینیش.',
@@ -1060,15 +1062,19 @@ export function StudioApp() {
                 onChange={(e) => setReduced(e.target.checked)}
               />
             </label>
+            <button className="s-button s-tinted" onClick={openCameraImport}>
+              <Camera size={18} />
+              {t('وارد کردن از دوربین', 'Import from camera')}
+            </button>
             <button
-              className="s-button s-tinted"
+              className="s-button s-quiet"
               onClick={() => {
                 setDialog(null);
                 setAdvanced(true);
               }}
             >
               <Upload size={18} />
-              {t('ورود از دوربین، پشتیبان و پروژه‌ها', 'Camera import, backups and projects')}
+              {t('پشتیبان و پروژه‌ها (رابط قبلی)', 'Backups and projects (previous interface)')}
             </button>
             <p className="s-settings-note">
               Cutora {snapshot?.app.version} ·{' '}
