@@ -19,6 +19,7 @@ export interface MediaToolsStatus {
 }
 
 export interface MediaProbeSummary {
+  recordedAtMs?: number | null;
   fileName: string;
   format: string | null;
   durationSeconds: number | null;
@@ -147,10 +148,11 @@ export async function probeMediaFile(filePath: string, configuredFfprobePath?: s
   try {
     const result = await run(status.ffprobePath, ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', canonicalFile], 120_000);
     const details = JSON.parse(result.stdout) as {
-      format?: { format_name?: string; duration?: string };
+      format?: { format_name?: string; duration?: string; tags?: Record<string,string> };
       streams?: Array<Record<string, unknown>>;
     };
     return {
+      recordedAtMs: (() => { const tag = details.format?.tags?.creation_time ?? details.streams?.map(s => (s.tags as Record<string,string> | undefined)?.creation_time).find(Boolean); const ms = tag ? Date.parse(tag) : NaN; return Number.isFinite(ms) ? ms : null; })(),
       fileName: path.basename(canonicalFile),
       format: typeof details.format?.format_name === 'string' ? details.format.format_name : null,
       durationSeconds: Number.isFinite(Number(details.format?.duration)) ? Number(details.format?.duration) : null,

@@ -1,0 +1,380 @@
+import { randomUUID } from 'node:crypto';
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  writeFile,
+  lstat,
+  rm,
+  copyFile,
+  realpath,
+} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as backupStorage from '../src/main/backup';
+import { BoundedTaskQueue } from '../src/main/bounded-task-queue';
+import { FolderStudio, validateFileName } from '../src/main/folder-studio';
+import { CatalogWorkerClient } from '../src/main/catalog-worker-client';
+import { prepareLibrary } from '../src/main/library';
+import type { StudioProgress } from '../src/shared/studio';
+
+const clients: CatalogWorkerClient[] = [];
+const roots: string[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const c of clients.splice(0)) await c.close();
+  for (const root of roots.splice(0)) {
+    if (!root.startsWith(path.join(os.tmpdir(), 'cutora-studio-test-')))
+      throw new Error('Fixture boundary');
+    await rm(root, { recursive: true, force: true });
+  }
+});
+async function setup() {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cutora-studio-test-'));
+  roots.push(root);
+  const internal = path.join(root, 'catalog-store');
+  await mkdir(internal);
+  const prepared = await prepareLibrary(internal);
+  const catalog = new CatalogWorkerClient(
+    path.resolve('.vite/test-worker/catalog-worker.cjs'),
+    path.join(internal, 'catalog', 'cutora.sqlite'),
+    prepared.marker.libraryId,
+  );
+  clients.push(catalog);
+  const events: StudioProgress[] = [];
+  const studio = new FolderStudio(
+    catalog,
+    () => null,
+    (p) => events.push(p),
+  );
+  const base = path.join(root, 'پایه');
+  const other = path.join(root, 'بازسازی');
+  await mkdir(base);
+  await mkdir(other);
+  const a = await studio.create('پایه', 'lavender', base);
+  const b = await studio.create('بازسازی', 'mint', other);
+  return { root, base, other, catalog, studio, a, b, events };
+}
+describe('real folder libraries', () => {
+  it.skipIf(!process.env.CUTORA_STUDIO_SECOND_DISK)(
+    'finishes a disposable move with real independent physical storage',
+    async () => {
+      const destinationParent = process.env.CUTORA_STUDIO_SECOND_DISK!;
+      const canonicalParent = await realpath(destinationParent);
+      const diskRoot = await mkdtemp(path.join(canonicalParent, '.cutora-studio-test-'));
+      try {
+        const { root, studio, a, base } = await setup();
+        const dest = await studio.create('hardware fixture', 'mint', diskRoot);
+        await writeFile(path.join(base, 'hardware-fixture.mp4'), Buffer.alloc(1024 * 1024, 71));
+        await writeFile(path.join(base, 'untouched.txt'), 'keep');
+        await studio.scan(a.id);
+        await studio.waitUntilIdle();
+        const item = (
+          await studio.list({ folderId: a.id, search: 'hardware', offset: 0, limit: 10 })
+        ).items[0];
+        const plan = await studio.preview(a.id, dest.id, [item.assetId], 'move');
+        await studio.run(plan.id);
+        await studio.waitUntilIdle();
+        const retained = path.join(root, 'retained-hardware-fixture');
+        await mkdir(retained);
+        await copyFile(
+          path.join(base, 'hardware-fixture.mp4'),
+          path.join(retained, 'hardware-fixture.mp4'),
+        );
+        await studio.checkRelease(plan.id, retained);
+        await studio.release(plan.id, retained);
+        await expect(lstat(path.join(base, 'hardware-fixture.mp4'))).rejects.toThrow();
+        expect((await readFile(path.join(diskRoot, 'hardware-fixture.mp4'))).length).toBe(
+          1024 * 1024,
+        );
+        expect((await readFile(path.join(retained, 'hardware-fixture.mp4'))).length).toBe(
+          1024 * 1024,
+        );
+        expect(await readFile(path.join(base, 'untouched.txt'), 'utf8')).toBe('keep');
+        expect((await studio.jobs()).find((j) => j.id === plan.id)?.phase).toBe('completed');
+      } finally {
+        const resolved = await realpath(diskRoot);
+        if (
+          path.dirname(resolved).toLowerCase() !== canonicalParent.toLowerCase() ||
+          !path.basename(resolved).startsWith('.cutora-studio-test-') ||
+          (await lstat(resolved)).isSymbolicLink()
+        )
+          throw new Error('Hardware fixture cleanup boundary');
+        await rm(resolved, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
+  it('reserves the media queue before async work and bounds preview processing', async () => {
+    const { studio, a, b } = await setup();
+    const first = studio.scan(a.id);
+    await expect(studio.scan(b.id)).rejects.toThrow();
+    await first;
+    await studio.waitUntilIdle();
+    const queue = new BoundedTaskQueue(1, 1);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const order: number[] = [];
+    const one = queue.run(async () => {
+      order.push(1);
+      await gate;
+      order.push(2);
+    });
+    const two = queue.run(async () => {
+      order.push(3);
+    });
+    await expect(queue.run(async () => undefined)).rejects.toThrow();
+    expect(order).toEqual([1]);
+    release();
+    await Promise.all([one, two]);
+    expect(order).toEqual([1, 2, 3]);
+  });
+  it('canonicalizes legacy Windows folder aliases before storing renamed relative paths', async () => {
+    const { studio, a, base, catalog } = await setup();
+    await writeFile(path.join(base, 'alias.mp4'), 'synthetic aliased root');
+    await studio.scan(a.id);
+    await studio.waitUntilIdle();
+    const item = (await studio.list({ folderId: a.id, search: '', offset: 0, limit: 10 })).items[0];
+    const aliased = new FolderStudio(
+      {
+        request: async <T>(command: string, p?: Record<string, unknown>) => {
+          const result = await catalog.request<T>(command, p);
+          if (p?.action === 'location') return { ...result, root: base } as T;
+          return result;
+        },
+      },
+      () => null,
+      () => undefined,
+    );
+    await aliased.rename(a.id, item.assetId, 'نام جدید.mp4');
+    const row = (await studio.list({ folderId: a.id, search: '', offset: 0, limit: 10 })).items[0];
+    expect(row.relativePath).toBe('نام جدید.mp4');
+    expect(row.availability).toBe('online');
+  });
+  it('indexes read-only, preserves tags and projects through actual rename and copy, rejects collisions and overlapping folders', async () => {
+    const { studio, a, b, base, other, catalog } = await setup();
+    await writeFile(path.join(base, 'raw.mp4'), 'synthetic footage one');
+    await studio.scan(a.id);
+    await studio.waitUntilIdle();
+    const query = { folderId: a.id, search: '', offset: 0, limit: 100 };
+    const page = await studio.list(query);
+    expect(page.total).toBe(1);
+    const item = page.items[0];
+    expect(item.captureMs).toBeNull();
+    expect(item.availability).toBe('online');
+    await catalog.request('add-asset-label', {
+      assetId: item.assetId,
+      name: 'لوله‌کشی',
+      kind: 'topic',
+    });
+    const project = await catalog.request<{ projectId: string }>('create-project', {
+      name: 'fixture',
+      pageName: 'fixture',
+    });
+    await catalog.request('add-project-assets', {
+      projectId: project.projectId,
+      assetIds: [item.assetId],
+    });
+    await studio.rename(a.id, item.assetId, 'لوله جدید.mp4');
+    await expect(lstat(path.join(base, 'raw.mp4'))).rejects.toThrow();
+    expect(await readFile(path.join(base, 'لوله جدید.mp4'), 'utf8')).toBe('synthetic footage one');
+    const renamed = (await studio.list({ ...query, tag: 'لوله‌کشی' })).items[0];
+    expect(renamed.fileName).toBe('لوله جدید.mp4');
+    expect(renamed.assetId).toBe(item.assetId);
+    expect(
+      await catalog.request('list-project-assets', { projectId: project.projectId }),
+    ).toMatchObject([{ assetId: item.assetId }]);
+    const plan = await studio.preview(a.id, b.id, [item.assetId], 'copy');
+    await studio.run(plan.id);
+    await studio.waitUntilIdle();
+    expect(await readFile(path.join(other, 'لوله جدید.mp4'), 'utf8')).toBe('synthetic footage one');
+    expect(await readFile(path.join(base, 'لوله جدید.mp4'), 'utf8')).toBe('synthetic footage one');
+    const copies = await studio.list({
+      folderId: b.id,
+      search: '',
+      tag: 'لوله‌کشی',
+      offset: 0,
+      limit: 100,
+    });
+    expect(copies.total).toBe(1);
+    expect(copies.items[0].assetId).toBe(item.assetId);
+    const reused = await studio.preview(a.id, b.id, [item.assetId], 'copy');
+    await studio.run(reused.id);
+    await studio.waitUntilIdle();
+    expect((await studio.list({ ...query, folderId: b.id })).total).toBe(1);
+    await writeFile(path.join(base, 'exists.mp4'), 'different');
+    await expect(studio.rename(a.id, item.assetId, 'exists.mp4')).rejects.toThrow();
+    expect(await readFile(path.join(base, 'exists.mp4'), 'utf8')).toBe('different');
+    await expect(studio.rename(a.id, item.assetId, 'wrong.mov')).rejects.toThrow();
+    const nested = path.join(base, 'nested');
+    await mkdir(nested);
+    await expect(studio.create('nested', 'mint', nested)).rejects.toThrow();
+    await writeFile(path.join(other, 'لوله جدید.mp4'), 'different destination');
+    await expect(studio.preview(a.id, b.id, [item.assetId], 'copy')).rejects.toThrow();
+  });
+  it('retains source for move until independent backup and per-operation confirmation; resumes durable plans and rejects changed sources', async () => {
+    const { root, studio, a, b, base, other, catalog, events } = await setup();
+    await writeFile(path.join(base, 'clip.mp4'), Buffer.alloc(1024 * 1024, 42));
+    await studio.scan(a.id);
+    await studio.waitUntilIdle();
+    const item = (await studio.list({ folderId: a.id, search: '', offset: 0, limit: 10 })).items[0];
+    const plan = await studio.preview(a.id, b.id, [item.assetId], 'move');
+    const restored = new FolderStudio(
+      catalog,
+      () => null,
+      (p) => events.push(p),
+    );
+    await restored.run(plan.id);
+    await restored.waitUntilIdle();
+    expect((await restored.jobs()).find((j) => j.id === plan.id)?.phase).toBe('needs-review');
+    expect(await lstat(path.join(base, 'clip.mp4'))).toBeTruthy();
+    const sameDiskBackup = path.join(root, 'same-disk-backup');
+    await mkdir(sameDiskBackup);
+    await writeFile(path.join(sameDiskBackup, 'clip.mp4'), Buffer.alloc(1024 * 1024, 42));
+    // Separate folders on the same physical disk must never authorize cleanup.
+    await expect(restored.checkRelease(plan.id, sameDiskBackup)).rejects.toThrow();
+    expect(await lstat(path.join(base, 'clip.mp4'))).toBeTruthy();
+    const exportDir = path.join(path.dirname(other), 'export');
+    await mkdir(exportDir);
+    const next = await restored.preview(a.id, null, [item.assetId], 'export', exportDir);
+    await writeFile(path.join(base, 'clip.mp4'), Buffer.alloc(1024 * 1024, 43));
+    await restored.run(next.id);
+    await restored.waitUntilIdle();
+    expect((await restored.jobs()).find((j) => j.id === next.id)?.phase).toBe('failed');
+    await expect(lstat(path.join(exportDir, 'clip.mp4'))).rejects.toThrow();
+    expect(events.some((e) => e.bytesDone > 0)).toBe(true);
+  });
+  it('rejects unsafe names and filters capture time without substituting file timestamps', async () => {
+    for (const name of [
+      '../a.mp4',
+      'CON.mp4',
+      'x:stream.mp4',
+      'x.mp4.',
+      ' bad.mp4',
+      'NUL',
+      'a\\b.mp4',
+    ])
+      expect(() => validateFileName(name)).toThrow();
+    const { studio, a, base, catalog } = await setup();
+    await writeFile(path.join(base, 'clip.mp4'), 'capture fixture');
+    await studio.scan(a.id);
+    await studio.waitUntilIdle();
+    const item = (await studio.list({ folderId: a.id, search: '', offset: 0, limit: 10 })).items[0];
+    expect(
+      (await studio.list({ folderId: a.id, search: '', date: '2026-11-02', offset: 0, limit: 10 }))
+        .total,
+    ).toBe(0);
+    const loc = await studio.location(a.id, item.assetId);
+    const captureMs = new Date(2026, 10, 2, 11, 30).getTime();
+    await catalog.request('studio', {
+      action: 'register-file',
+      folderId: a.id,
+      relativePath: loc.relativePath,
+      sha256: loc.sha256,
+      sizeBytes: loc.sizeBytes,
+      mediaKind: loc.mediaKind,
+      modifiedMs: loc.modifiedMs,
+      captureMs,
+    });
+    expect(
+      (
+        await studio.list({
+          folderId: a.id,
+          search: '',
+          date: '2026-11-02',
+          fromTime: '11:00',
+          toTime: '12:00',
+          offset: 0,
+          limit: 10,
+        })
+      ).total,
+    ).toBe(1);
+    expect(
+      (await studio.list({ folderId: a.id, search: '', fromTime: '12:00', offset: 0, limit: 10 }))
+        .total,
+    ).toBe(0);
+  });
+  it('copies camera sidecars with verified bytes, reuses repeated imports, and reconciles a rename interrupted before catalog commit', async () => {
+    const { root, studio, a, base, catalog } = await setup();
+    const camera = path.join(root, 'disposable-camera');
+    await mkdir(camera);
+    await writeFile(path.join(camera, 'take.mp4'), 'synthetic camera clip');
+    await writeFile(path.join(camera, 'take.LRV'), 'synthetic camera proxy');
+    await writeFile(path.join(camera, 'take.THM'), 'synthetic camera thumbnail');
+    const plan = await studio.previewCamera(camera, a.id);
+    expect(plan.count).toBe(3);
+    await studio.run(plan.id);
+    await studio.waitUntilIdle();
+    expect(await readFile(path.join(base, 'take.LRV'), 'utf8')).toBe('synthetic camera proxy');
+    expect(await readFile(path.join(camera, 'take.mp4'), 'utf8')).toBe('synthetic camera clip');
+    const page = await studio.list({ folderId: a.id, search: '', offset: 0, limit: 100 });
+    expect(page.total).toBe(1);
+    const again = await studio.previewCamera(camera, a.id);
+    await studio.run(again.id);
+    await studio.waitUntilIdle();
+    expect((await studio.list({ folderId: a.id, search: '', offset: 0, limit: 100 })).total).toBe(
+      1,
+    );
+    let fail = true;
+    const interrupted = new FolderStudio(
+      {
+        request: async <T>(command: string, payload?: Record<string, unknown>) => {
+          if (fail && payload?.action === 'path-update') {
+            fail = false;
+            throw new Error('synthetic interruption');
+          }
+          return catalog.request<T>(command, payload);
+        },
+      },
+      () => null,
+      () => undefined,
+    );
+    await expect(interrupted.rename(a.id, page.items[0].assetId, 'renamed.mp4')).rejects.toThrow(
+      'synthetic interruption',
+    );
+    expect(await lstat(path.join(base, 'take.mp4'))).toBeTruthy();
+    expect(await lstat(path.join(base, 'renamed.mp4'))).toBeTruthy();
+    await studio.recoverRenames();
+    await expect(lstat(path.join(base, 'take.mp4'))).rejects.toThrow();
+    expect(
+      (await studio.list({ folderId: a.id, search: 'renamed', offset: 0, limit: 100 })).total,
+    ).toBe(1);
+    expect(await readFile(path.join(base, 'renamed.mp4'), 'utf8')).toBe('synthetic camera clip');
+  });
+  it('releases only selected disposable sources after the independent-storage gate, retaining target, backup and tags', async () => {
+    const { root, studio, a, b, base, other, catalog } = await setup();
+    await writeFile(path.join(base, 'selected.mp4'), 'selected fixture');
+    await writeFile(path.join(base, 'keep.mp4'), 'unselected fixture');
+    await studio.scan(a.id);
+    await studio.waitUntilIdle();
+    const asset = (await studio.list({ folderId: a.id, search: 'selected', offset: 0, limit: 10 }))
+      .items[0];
+    await catalog.request('add-asset-label', {
+      assetId: asset.assetId,
+      name: 'fixture tag',
+      kind: 'topic',
+    });
+    const plan = await studio.preview(a.id, b.id, [asset.assetId], 'move');
+    await studio.run(plan.id);
+    await studio.waitUntilIdle();
+    const retained = path.join(root, 'disposable-retained');
+    await mkdir(retained);
+    await writeFile(path.join(retained, 'selected.mp4'), 'selected fixture');
+    // Physical-disk detection is stubbed only for this disposable-filesystem flow.
+    // The production same-disk rejection is exercised by the preceding test.
+    vi.spyOn(backupStorage, 'validateSeparateStorage').mockResolvedValue();
+    await expect(studio.release(plan.id, base)).rejects.toThrow();
+    await studio.release(plan.id, retained);
+    await expect(lstat(path.join(base, 'selected.mp4'))).rejects.toThrow();
+    expect(await readFile(path.join(base, 'keep.mp4'), 'utf8')).toBe('unselected fixture');
+    expect(await readFile(path.join(other, 'selected.mp4'), 'utf8')).toBe('selected fixture');
+    expect(await readFile(path.join(retained, 'selected.mp4'), 'utf8')).toBe('selected fixture');
+    expect(
+      (await studio.list({ folderId: b.id, search: '', tag: 'fixture tag', offset: 0, limit: 10 }))
+        .total,
+    ).toBe(1);
+  });
+});

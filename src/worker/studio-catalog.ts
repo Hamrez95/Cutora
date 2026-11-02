@@ -1,0 +1,289 @@
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import type Database from 'better-sqlite3';
+
+export function initializeStudio(db: Database.Database) {
+  const migrating = !db.prepare('SELECT 1 FROM schema_migrations WHERE version=9').get();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS studio_folders(id TEXT PRIMARY KEY,name TEXT NOT NULL,root TEXT NOT NULL UNIQUE COLLATE NOCASE,color TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending');
+    CREATE TABLE IF NOT EXISTS studio_files(folder_id TEXT NOT NULL REFERENCES studio_folders(id),asset_id TEXT NOT NULL REFERENCES assets(asset_id),relative_path TEXT NOT NULL,modified_ms REAL,capture_ms REAL,duration REAL,PRIMARY KEY(folder_id,relative_path));
+    CREATE INDEX IF NOT EXISTS studio_files_asset ON studio_files(asset_id);
+    CREATE TABLE IF NOT EXISTS studio_operations(id TEXT PRIMARY KEY,kind TEXT NOT NULL,state TEXT NOT NULL,body TEXT NOT NULL,updated_at TEXT NOT NULL);
+    INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(9,datetime('now'));
+  `);
+  db.prepare("UPDATE studio_folders SET state='needs-review' WHERE state='scanning'").run();
+  if (migrating)
+    db.transaction(() => {
+      const sources = db
+        .prepare(
+          'SELECT source_id AS id,root_path AS root,display_name AS name FROM external_sources',
+        )
+        .all() as Array<{ id: string; root: string; name: string }>;
+      for (const s of sources) {
+        db.prepare(
+          "INSERT OR IGNORE INTO studio_folders(id,name,root,color,state) VALUES(?,?,?,'lavender','ready')",
+        ).run(s.id, s.name, s.root);
+        db.prepare(
+          'INSERT OR IGNORE INTO studio_files(folder_id,asset_id,relative_path,modified_ms) SELECT ?,r.asset_id,r.relative_path,(SELECT source_modified_ms FROM occurrences o WHERE o.asset_id=r.asset_id ORDER BY created_at DESC LIMIT 1) FROM replicas r WHERE r.external_source_id=? AND r.relative_path IS NOT NULL',
+        ).run(s.id, s.id);
+      }
+    })();
+}
+
+export function studioCommand(db: Database.Database, p: Record<string, unknown>): unknown {
+  const action = p.action;
+  if (action === 'sync-originals')
+    return db.transaction(() => {
+      const originals = db
+        .prepare(
+          "SELECT r.asset_id AS assetId,r.relative_path AS relativePath,(SELECT source_modified_ms FROM occurrences o WHERE o.asset_id=r.asset_id ORDER BY o.created_at DESC LIMIT 1) AS modifiedMs FROM replicas r WHERE r.role='original' AND r.relative_path LIKE 'originals%'",
+        )
+        .all() as Array<{ assetId: string; relativePath: string; modifiedMs: number }>;
+      if (!originals.length) return;
+      const root = path.resolve(path.dirname(db.name), '..', 'originals');
+      db.prepare(
+        "INSERT OR IGNORE INTO studio_folders(id,name,root,color,state) VALUES(?,'ورودی‌های قبلی',?,'lavender','ready')",
+      ).run(randomUUID(), root);
+      const folder = db.prepare('SELECT id FROM studio_folders WHERE root=?').get(root) as {
+        id: string;
+      };
+      for (const original of originals) {
+        const relative = path.relative('originals', original.relativePath);
+        if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) continue;
+        db.prepare(
+          'INSERT OR IGNORE INTO studio_files(folder_id,asset_id,relative_path,modified_ms) VALUES(?,?,?,?)',
+        ).run(folder.id, original.assetId, relative, original.modifiedMs);
+      }
+    })();
+  if (action === 'folders')
+    return db
+      .prepare(
+        `SELECT f.*,COUNT(DISTINCT CASE WHEN a.media_kind IN ('video','image','audio') THEN s.asset_id END) AS assetCount FROM studio_folders f LEFT JOIN studio_files s ON s.folder_id=f.id LEFT JOIN assets a ON a.asset_id=s.asset_id GROUP BY f.id ORDER BY f.rowid`,
+      )
+      .all();
+  if (action === 'update-folder')
+    return db
+      .prepare('UPDATE studio_folders SET name=?,color=? WHERE id=?')
+      .run(p.name, p.color, p.id);
+  if (action === 'folder') return db.prepare('SELECT * FROM studio_folders WHERE id=?').get(p.id);
+  if (action === 'create-folder') {
+    const id = randomUUID();
+    db.prepare('INSERT INTO studio_folders(id,name,root,color) VALUES(?,?,?,?)').run(
+      id,
+      p.name,
+      p.root,
+      p.color,
+    );
+    return { id, name: p.name, root: p.root, color: p.color, assetCount: 0, state: 'pending' };
+  }
+  if (action === 'folder-state')
+    return db.prepare('UPDATE studio_folders SET state=? WHERE id=?').run(p.state, p.id);
+  if (action === 'register-file')
+    return db.transaction(() => {
+      const folder = db.prepare('SELECT * FROM studio_folders WHERE id=?').get(p.folderId) as {
+        root: string;
+        name: string;
+      };
+      if (!folder || typeof p.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(p.sha256))
+        throw new Error('اطلاعات فایل معتبر نیست.');
+      const relative = String(p.relativePath);
+      const absolute = path.resolve(folder.root, relative);
+      if (
+        !relative ||
+        path.isAbsolute(relative) ||
+        path.relative(folder.root, absolute).startsWith('..')
+      )
+        throw new Error('مسیر فایل معتبر نیست.');
+      const now = new Date().toISOString();
+      db.prepare(
+        'INSERT OR IGNORE INTO assets(asset_id,sha256,size_bytes,media_kind,created_at) VALUES(?,?,?,?,?)',
+      ).run(randomUUID(), p.sha256, p.sizeBytes, p.mediaKind, now);
+      const a = db
+        .prepare('SELECT asset_id AS id,size_bytes AS size FROM assets WHERE sha256=?')
+        .get(p.sha256) as { id: string; size: number };
+      if (a.size !== p.sizeBytes) throw new Error('اندازهٔ فایل با فهرست سازگار نیست.');
+      db.prepare(
+        `INSERT INTO studio_files(folder_id,asset_id,relative_path,modified_ms,capture_ms,duration) VALUES(?,?,?,?,?,?) ON CONFLICT(folder_id,relative_path) DO UPDATE SET asset_id=excluded.asset_id,modified_ms=excluded.modified_ms,capture_ms=excluded.capture_ms,duration=excluded.duration`,
+      ).run(p.folderId, a.id, relative, p.modifiedMs, p.captureMs ?? null, p.duration ?? null);
+      db.prepare(
+        'INSERT OR IGNORE INTO external_sources(source_id,root_path,display_name,created_at,last_seen_at) VALUES(?,?,?,?,?)',
+      ).run(randomUUID(), folder.root, folder.name, now, now);
+      const source = db
+        .prepare('SELECT source_id AS id FROM external_sources WHERE root_path=?')
+        .get(folder.root) as { id: string };
+      db.prepare(
+        `INSERT OR IGNORE INTO replicas(replica_id,asset_id,role,external_source_id,relative_path,checksum,integrity_state,availability_state,created_at) VALUES(?,?,'external',?,?,?,'unknown','online',?)`,
+      ).run(randomUUID(), a.id, source.id, relative, p.sha256, now);
+      db.prepare(
+        'INSERT OR IGNORE INTO occurrences(occurrence_id,asset_id,original_name,source_path,source_modified_ms,created_at) VALUES(?,?,?,?,?,?)',
+      ).run(
+        randomUUID(),
+        a.id,
+        path.basename(relative),
+        absolute,
+        Math.trunc(Number(p.modifiedMs)),
+        now,
+      );
+      return { assetId: a.id };
+    })();
+  if (action === 'location')
+    return db
+      .prepare(
+        `SELECT s.*,s.asset_id AS assetId,s.relative_path AS relativePath,f.root,f.name AS folderName,a.sha256,a.size_bytes AS sizeBytes,a.media_kind AS mediaKind,s.modified_ms AS modifiedMs,s.capture_ms AS captureMs,s.duration FROM studio_files s JOIN studio_folders f ON f.id=s.folder_id JOIN assets a ON a.asset_id=s.asset_id WHERE (s.folder_id=? OR ? IS NULL) AND s.asset_id=? ORDER BY s.relative_path LIMIT 1`,
+      )
+      .get(p.folderId, p.folderId, p.assetId);
+  if (action === 'days')
+    return db
+      .prepare(
+        "SELECT date(capture_ms/1000,'unixepoch','localtime') AS date,COUNT(*) AS count FROM studio_files WHERE capture_ms IS NOT NULL AND (folder_id=? OR ? IS NULL) GROUP BY date ORDER BY date LIMIT 3660",
+      )
+      .all(p.folderId, p.folderId);
+  if (action === 'files') {
+    const q = p.query as Record<string, unknown>;
+    const where = [
+      "a.media_kind IN ('video','image','audio')",
+      's.relative_path=(SELECT MIN(ss.relative_path) FROM studio_files ss WHERE ss.folder_id=s.folder_id AND ss.asset_id=s.asset_id)',
+    ];
+    const args: unknown[] = [];
+    if (q.folderId) {
+      where.push('s.folder_id=?');
+      args.push(q.folderId);
+    }
+    if (q.search) {
+      where.push('(instr(lower(s.relative_path),lower(?))>0 OR instr(lower(f.name),lower(?))>0)');
+      args.push(q.search, q.search);
+    }
+    if (q.tag) {
+      where.push(
+        'EXISTS(SELECT 1 FROM asset_labels al JOIN library_labels l ON l.label_id=al.label_id WHERE al.asset_id=a.asset_id AND l.name=?)',
+      );
+      args.push(q.tag);
+    }
+    // Unknown recording times are kept separate; mtime never silently becomes capture time.
+    if (q.date) {
+      where.push("date(s.capture_ms/1000,'unixepoch','localtime')=?");
+      args.push(q.date);
+    }
+    if (q.fromTime) {
+      where.push("strftime('%H:%M',s.capture_ms/1000,'unixepoch','localtime')>=?");
+      args.push(q.fromTime);
+    }
+    if (q.toTime) {
+      where.push("strftime('%H:%M',s.capture_ms/1000,'unixepoch','localtime')<=?");
+      args.push(q.toTime);
+    }
+    const from = `FROM studio_files s JOIN studio_folders f ON f.id=s.folder_id JOIN assets a ON a.asset_id=s.asset_id WHERE ${where.join(' AND ')}`;
+    const total = (db.prepare(`SELECT COUNT(*) AS n ${from}`).get(...args) as { n: number }).n;
+    const rows = db
+      .prepare(
+        `SELECT a.asset_id AS assetId,s.folder_id AS folderId,f.name AS folderName,s.relative_path AS relativePath,a.size_bytes AS sizeBytes,a.media_kind AS mediaKind,a.media_health AS mediaHealth,s.modified_ms AS modifiedMs,s.capture_ms AS captureMs,s.duration,EXISTS(SELECT 1 FROM favorites v WHERE v.asset_id=a.asset_id) AS favorite ${from} ORDER BY COALESCE(s.capture_ms,s.modified_ms) DESC,s.relative_path LIMIT ? OFFSET ?`,
+      )
+      .all(...args, q.limit, q.offset) as Array<Record<string, unknown>>;
+    const labels = db.prepare(
+      'SELECT l.name,l.kind FROM asset_labels al JOIN library_labels l ON l.label_id=al.label_id WHERE al.asset_id=? ORDER BY l.name',
+    );
+    return {
+      items: rows.map((r) => ({
+        ...r,
+        fileName: path.basename(String(r.relativePath)),
+        favorite: Boolean(r.favorite),
+        availability: 'unknown',
+        externalSourceName: r.folderName,
+        externalSourceId: null,
+        labels: labels.all(r.assetId),
+      })),
+      total,
+      offset: q.offset,
+      limit: q.limit,
+    };
+  }
+  if (action === 'path-update')
+    return db.transaction(() => {
+      for (const key of ['oldPath', 'newPath']) {
+        const value = p[key];
+        if (
+          typeof value !== 'string' ||
+          path.isAbsolute(value) ||
+          value
+            .split(/[\\/]/)
+            .some((part) => !part || part === '.' || part === '..' || part.includes(':'))
+        )
+          throw new Error('مسیر تغییر نام معتبر نیست.');
+      }
+      const f = db.prepare('SELECT root FROM studio_folders WHERE id=?').get(p.folderId) as {
+        root: string;
+      };
+      db.prepare(
+        'UPDATE studio_files SET relative_path=? WHERE folder_id=? AND asset_id=? AND relative_path=?',
+      ).run(p.newPath, p.folderId, p.assetId, p.oldPath);
+      db.prepare(
+        `UPDATE replicas SET relative_path=? WHERE asset_id=? AND role='external' AND relative_path=? AND external_source_id IN(SELECT source_id FROM external_sources WHERE root_path=?)`,
+      ).run(p.newPath, p.assetId, p.oldPath, f.root);
+      db.prepare(
+        'UPDATE occurrences SET original_name=?,source_path=? WHERE asset_id=? AND source_path=?',
+      ).run(
+        path.basename(String(p.newPath)),
+        path.resolve(f.root, String(p.newPath)),
+        p.assetId,
+        path.resolve(f.root, String(p.oldPath)),
+      );
+      if (
+        f.root.toLowerCase() ===
+        path.resolve(path.dirname(db.name), '..', 'originals').toLowerCase()
+      )
+        db.prepare(
+          "UPDATE replicas SET relative_path=? WHERE role='original' AND asset_id=? AND relative_path=?",
+        ).run(
+          path.join('originals', String(p.newPath)),
+          p.assetId,
+          path.join('originals', String(p.oldPath)),
+        );
+      db.prepare(
+        'INSERT OR IGNORE INTO occurrences(occurrence_id,asset_id,original_name,source_path,source_modified_ms,created_at) VALUES(?,?,?,?,?,?)',
+      ).run(
+        randomUUID(),
+        p.assetId,
+        path.basename(String(p.newPath)),
+        path.resolve(f.root, String(p.newPath)),
+        Date.now(),
+        new Date().toISOString(),
+      );
+      return true;
+    })();
+  if (action === 'file-release')
+    return db.transaction(() => {
+      db.prepare(
+        'DELETE FROM studio_files WHERE folder_id=? AND asset_id=? AND relative_path=?',
+      ).run(p.folderId, p.assetId, p.relativePath);
+      db.prepare(
+        "UPDATE replicas SET availability_state='offline' WHERE asset_id=? AND relative_path=? AND role='external' AND external_source_id IN(SELECT source_id FROM external_sources WHERE root_path=?)",
+      ).run(p.assetId, p.relativePath, p.root);
+      return true;
+    })();
+  if (action === 'operation-save')
+    return db
+      .prepare(
+        'INSERT INTO studio_operations(id,kind,state,body,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,body=excluded.body,updated_at=excluded.updated_at',
+      )
+      .run(p.id, p.kind, p.state, JSON.stringify(p.body), new Date().toISOString());
+  if (action === 'operation') {
+    const row = db.prepare('SELECT body FROM studio_operations WHERE id=?').get(p.id) as
+      { body: string } | undefined;
+    return row ? JSON.parse(row.body) : null;
+  }
+  if (action === 'pending-renames')
+    return (
+      db
+        .prepare("SELECT body FROM studio_operations WHERE kind='rename' AND state='pending'")
+        .all() as Array<{ body: string }>
+    ).map((r) => JSON.parse(r.body));
+  if (action === 'operations')
+    return (
+      db
+        .prepare(
+          "SELECT body FROM studio_operations WHERE kind='transfer' ORDER BY updated_at DESC LIMIT 30",
+        )
+        .all() as Array<{ body: string }>
+    ).map((r) => JSON.parse(r.body));
+  throw new Error('فرمان کتابخانه شناخته نشد.');
+}

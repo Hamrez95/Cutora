@@ -1,3 +1,4 @@
+import type { StudioApi as importStudioApi } from './studio';
 export type LibraryState = 'not-configured' | 'ready' | 'offline' | 'needs-review';
 
 export interface AppSnapshot {
@@ -41,7 +42,7 @@ export interface AppSnapshot {
   };
 }
 
-export interface CutoraApi {
+export interface CutoraApi extends importStudioApi {
   getSnapshot(): Promise<AppSnapshot>;
   listProjects(): Promise<ContentProject[]>;
   createProject(name: string, pageName: string): Promise<ContentProject>;
@@ -337,6 +338,7 @@ export interface MediaSamplePreview {
 }
 
 export type CatalogCommand =
+  | 'studio'
   | 'snapshot'
   | 'list-assets'
   | 'list-projects'

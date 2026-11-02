@@ -138,7 +138,7 @@ async function storageIdentity(root: string): Promise<string> {
   }
 }
 
-async function validateSeparateStorage(libraryRoot: string, destinationRoot: string): Promise<void> {
+export async function validateSeparateStorage(libraryRoot: string, destinationRoot: string): Promise<void> {
   const [source, destination] = await Promise.all([validateDirectory(libraryRoot), validateDirectory(destinationRoot)]);
   const [sourceIdentity, destinationIdentity] = await Promise.all([storageIdentity(source), storageIdentity(destination)]);
   if (sourceIdentity === destinationIdentity) throw new Error('این مقصد روی همان دیسک کتابخانه است و بکاپ مستقل محسوب نمی‌شود.');

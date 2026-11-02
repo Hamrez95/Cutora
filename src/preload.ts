@@ -2,6 +2,23 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { AppSnapshot, BackupProgress, BackupRecovery, ContentProject, CutoraApi, ExternalArchiveProgress, ExternalArchiveSource, ImportProgress, ImportRecovery, LibraryAssetPage, LibraryAssetQuery, LibraryLabel, LibraryLabelChange, LibraryLabelKind, LibraryThumbnail, ProjectAsset, TransferProgress, TransferRecovery, TransferRole } from './shared/contracts';
 
 const api: CutoraApi = {
+  folderDays: (folderId) => ipcRenderer.invoke('cutora:studio', 'days', { folderId }),
+  updateFolder: (id, name, color) => ipcRenderer.invoke('cutora:studio', 'update-folder', { id, name, color }),
+  listFolders: () => ipcRenderer.invoke('cutora:studio', 'folders'),
+  createFolder: (name, color) => ipcRenderer.invoke('cutora:studio', 'create-folder', { name, color }),
+  scanFolder: (id) => ipcRenderer.invoke('cutora:studio', 'scan-folder', { id }),
+  listFolderMedia: (query) => ipcRenderer.invoke('cutora:studio', 'files', { query }),
+  folderThumbnail: (folderId, assetId) => ipcRenderer.invoke('cutora:studio', 'thumbnail', { folderId, assetId }),
+  folderPlayback: (folderId, assetId) => ipcRenderer.invoke('cutora:studio', 'playback', { folderId, assetId }),
+  folderReveal: (folderId, assetId) => ipcRenderer.invoke('cutora:studio', 'reveal', { folderId, assetId }),
+  renameFolderFile: (folderId, assetId, name) => ipcRenderer.invoke('cutora:studio', 'rename', { folderId, assetId, name }),
+  previewFolderTransfer: (folderId, destinationId, assetIds, mode) => ipcRenderer.invoke('cutora:studio', 'preview-transfer', { folderId, destinationId, assetIds, mode }),
+  startFolderTransfer: (id) => ipcRenderer.invoke('cutora:studio', 'start-transfer', { id }),
+  previewCameraImport: (destinationId) => ipcRenderer.invoke('cutora:studio', 'camera-import', { destinationId }),
+  finalizeFolderMove: (id) => ipcRenderer.invoke('cutora:studio', 'release-transfer', { id }),
+  cancelStudioJob: (id) => ipcRenderer.invoke('cutora:studio', 'cancel', { id }),
+  listStudioJobs: () => ipcRenderer.invoke('cutora:studio', 'jobs'),
+  onStudioProgress: (callback) => { const listener = (_event: Electron.IpcRendererEvent, progress: import('./shared/studio').StudioProgress) => callback(progress); ipcRenderer.on('cutora:studio-progress', listener); return () => { ipcRenderer.removeListener('cutora:studio-progress', listener); }; },
   getSnapshot: () => ipcRenderer.invoke('cutora:get-snapshot') as Promise<AppSnapshot>,
   listProjects: () => ipcRenderer.invoke('cutora:list-projects') as Promise<ContentProject[]>,
   createProject: (name, pageName) => ipcRenderer.invoke('cutora:create-project', name, pageName) as Promise<ContentProject>,

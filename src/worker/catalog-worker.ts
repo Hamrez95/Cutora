@@ -1,3 +1,4 @@
+import { initializeStudio, studioCommand } from './studio-catalog';
 import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
 import path from 'node:path';
@@ -186,6 +187,8 @@ db.exec(`
 `);
 db.prepare('INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (8, ?)').run(new Date().toISOString());
 
+initializeStudio(db);
+
 const snapshot = () => ({
   assets: (db.prepare('SELECT COUNT(*) AS count FROM assets').get() as { count: number }).count,
   occurrences: (db.prepare('SELECT COUNT(*) AS count FROM occurrences').get() as { count: number }).count,
@@ -307,6 +310,7 @@ function listAssets(payload: Record<string, unknown>) {
 
 function handleCommand(request: CatalogRequest): unknown {
   const payload = request.payload ?? {};
+  if (request.command === 'studio') return studioCommand(db, payload);
   if (request.command === 'snapshot') return snapshot();
   if (request.command === 'list-assets') return listAssets(payload);
   if (request.command === 'list-projects') {
@@ -874,7 +878,7 @@ function handleCommand(request: CatalogRequest): unknown {
 parentPort.on('message', (request: CatalogRequest) => {
   const response: CatalogResponse = { id: request.id, ok: false };
   try {
-    if (!request || typeof request.id !== 'string' || !['snapshot', 'list-assets', 'list-projects', 'create-project', 'list-project-assets', 'add-project-assets', 'remove-project-asset', 'list-library-labels', 'create-library-label', 'set-asset-favorite', 'get-asset-location', 'add-asset-label', 'remove-asset-label', 'rename-library-label', 'merge-library-labels', 'split-library-label', 'get-last-label-change', 'undo-last-label-change', 'create-import-session', 'get-assets-by-hashes', 'get-asset-status', 'register-import-file', 'update-import-session', 'list-recoverable-imports', 'list-original-replicas', 'get-transfer-assets', 'register-managed-replica', 'list-managed-replicas', 'complete-managed-relink', 'create-external-index-session', 'update-external-index-session', 'register-external-index-file', 'list-recoverable-external-indexes', 'list-external-sources', 'list-external-source-files', 'complete-external-source-relink', 'backup-catalog', 'shutdown'].includes(request.command)) {
+    if (!request || typeof request.id !== 'string' || !['studio', 'snapshot', 'list-assets', 'list-projects', 'create-project', 'list-project-assets', 'add-project-assets', 'remove-project-asset', 'list-library-labels', 'create-library-label', 'set-asset-favorite', 'get-asset-location', 'add-asset-label', 'remove-asset-label', 'rename-library-label', 'merge-library-labels', 'split-library-label', 'get-last-label-change', 'undo-last-label-change', 'create-import-session', 'get-assets-by-hashes', 'get-asset-status', 'register-import-file', 'update-import-session', 'list-recoverable-imports', 'list-original-replicas', 'get-transfer-assets', 'register-managed-replica', 'list-managed-replicas', 'complete-managed-relink', 'create-external-index-session', 'update-external-index-session', 'register-external-index-file', 'list-recoverable-external-indexes', 'list-external-sources', 'list-external-source-files', 'complete-external-source-relink', 'backup-catalog', 'shutdown'].includes(request.command)) {
       throw new Error('درخواست پایگاه داده معتبر نیست.');
     }
     if (request.command === 'backup-catalog') {

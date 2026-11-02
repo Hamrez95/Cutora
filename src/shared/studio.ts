@@ -1,0 +1,80 @@
+import type { LibraryAsset, LibraryAssetPage, LibraryThumbnail } from './contracts';
+
+export type FolderColor = 'lavender' | 'mint' | 'peach';
+export interface FolderLibrary {
+  id: string;
+  name: string;
+  root: string;
+  color: FolderColor;
+  assetCount: number;
+  state: string;
+}
+export interface FolderMedia extends LibraryAsset {
+  folderId: string;
+  folderName: string;
+  captureMs: number | null;
+  duration: number | null;
+}
+export interface FolderQuery {
+  folderId?: string;
+  search: string;
+  tag?: string;
+  date?: string;
+  fromTime?: string;
+  toTime?: string;
+  offset: number;
+  limit: number;
+}
+export interface StudioProgress {
+  canResume?: boolean;
+  canRelease?: boolean;
+  kind?: 'scan' | 'transfer' | 'legacy';
+  id: string;
+  title: string;
+  phase:
+    'scanning' | 'copying' | 'verifying' | 'completed' | 'cancelled' | 'failed' | 'needs-review';
+  bytesDone: number;
+  totalBytes: number | null;
+  filesDone: number;
+  filesTotal: number | null;
+  message?: string;
+}
+export interface FolderTransferPlan {
+  id: string;
+  count: number;
+  totalBytes: number;
+  destination: string;
+  mode: 'copy' | 'move' | 'export';
+  sourceFolderId: string | null;
+  destinationFolderId: string | null;
+  state: string;
+}
+export interface StudioApi {
+  folderDays(folderId: string | null): Promise<Array<{ date: string; count: number }>>;
+  updateFolder(id: string, name: string, color: FolderColor): Promise<void>;
+  listFolders(): Promise<FolderLibrary[]>;
+  createFolder(
+    name: string,
+    color: FolderColor,
+  ): Promise<{ folder?: FolderLibrary; cancelled?: boolean }>;
+  scanFolder(id: string): Promise<void>;
+  listFolderMedia(
+    query: FolderQuery,
+  ): Promise<Omit<LibraryAssetPage, 'items'> & { items: FolderMedia[] }>;
+  folderThumbnail(folderId: string, assetId: string): Promise<LibraryThumbnail>;
+  folderPlayback(folderId: string, assetId: string): Promise<{ token: string; url: string }>;
+  folderReveal(folderId: string, assetId: string): Promise<void>;
+  renameFolderFile(folderId: string, assetId: string, name: string): Promise<void>;
+  previewFolderTransfer(
+    folderId: string | null,
+    destinationId: string | null,
+    assetIds: string[],
+    mode: 'copy' | 'move' | 'export',
+  ): Promise<FolderTransferPlan | null>;
+  startFolderTransfer(id: string): Promise<void>;
+  finalizeFolderMove(id: string): Promise<boolean>;
+  previewCameraImport(destinationId: string): Promise<FolderTransferPlan | null>;
+  cancelStudioJob(id: string): Promise<void>;
+  listStudioJobs(): Promise<StudioProgress[]>;
+  onStudioProgress(callback: (progress: StudioProgress) => void): () => void;
+}

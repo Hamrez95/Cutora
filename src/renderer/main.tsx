@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './screens/App';
+import { StudioApp } from './studio/StudioApp';
 import { LanguageProvider } from './i18n';
 import '@fontsource-variable/inter/wght.css';
 import './styles.css';
@@ -8,6 +8,6 @@ import './themes.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <LanguageProvider><App /></LanguageProvider>
+    <LanguageProvider><StudioApp /></LanguageProvider>
   </React.StrictMode>,
 );

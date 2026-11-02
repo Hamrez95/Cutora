@@ -1,0 +1,609 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  Check,
+  Clock3,
+  Copy,
+  Folder,
+  FolderInput,
+  MoreVertical,
+  Pencil,
+  Play,
+  RefreshCw,
+  Tag,
+  X,
+} from 'lucide-react';
+import type { FolderLibrary, FolderMedia, FolderQuery } from '../../shared/studio';
+import { useLanguage } from '../i18n';
+import { errorText, MediaThumb } from './Primitives';
+
+interface Props {
+  tagMode?: boolean;
+  folder: FolderLibrary | null;
+  tag: string;
+  search: string;
+  revision: number;
+  onError: (s: string) => void;
+  onTag: (a: FolderMedia) => void;
+  onRename: (a: FolderMedia) => void;
+  onTransfer: (a: FolderMedia[], mode: 'copy' | 'move' | 'export') => void;
+}
+export function MediaBrowser({
+  tagMode = false,
+  folder,
+  tag,
+  search,
+  revision,
+  onError,
+  onTag,
+  onRename,
+  onTransfer,
+}: Props) {
+  const { text: t, locale, number } = useLanguage();
+  const [assets, setAssets] = useState<FolderMedia[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [days, setDays] = useState<Array<{ date: string; count: number }>>([]);
+  useEffect(() => {
+    let current = true;
+    void window.cutora
+      .folderDays(folder?.id || null)
+      .then((d) => {
+        if (current) setDays(d);
+      })
+      .catch((e) => onError(errorText(e)));
+    return () => {
+      current = false;
+    };
+  }, [folder?.id, revision]);
+  const [date, setDate] = useState('');
+  const [fromTime, setFromTime] = useState('');
+  const [toTime, setToTime] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [inspected, setInspected] = useState<FolderMedia | null>(null);
+  const [menu, setMenu] = useState<FolderMedia | null>(null);
+  const [top, setTop] = useState(0);
+  const [columns, setColumns] = useState(3);
+  const [height, setHeight] = useState(600);
+  const grid = useRef<HTMLDivElement>(null);
+  const request = useRef(0);
+  const [playback, setPlayback] = useState<{ url: string; token: string } | null>(null);
+  const [playError, setPlayError] = useState('');
+  const query: FolderQuery = {
+    ...(folder ? { folderId: folder.id } : {}),
+    search,
+    tag: tag || undefined,
+    date: date || undefined,
+    fromTime: fromTime || undefined,
+    toTime: toTime || undefined,
+    offset: 0,
+    limit: 72,
+  };
+  const queryKey = JSON.stringify(query);
+  useEffect(() => {
+    const id = ++request.current;
+    setLoading(true);
+    setSelected(new Set());
+    setTop(0);
+    if (grid.current) grid.current.scrollTop = 0;
+    void window.cutora
+      .listFolderMedia(JSON.parse(queryKey))
+      .then((p) => {
+        if (id === request.current) {
+          setAssets(p.items);
+          setTotal(p.total);
+        }
+      })
+      .catch((e) => {
+        if (id === request.current) onError(errorText(e));
+      })
+      .finally(() => {
+        if (id === request.current) setLoading(false);
+      });
+  }, [queryKey, revision]);
+  useEffect(() => {
+    const element = grid.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setColumns(entry.contentRect.width < 620 ? 2 : 3);
+      setHeight(entry.contentRect.height);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    setPlayback(null);
+    setPlayError('');
+    if (!inspected || !['video', 'audio'].includes(inspected.mediaKind)) return;
+    let current = true;
+    let token: string | null = null;
+    void window.cutora
+      .folderPlayback(inspected.folderId, inspected.assetId)
+      .then((p) => {
+        token = p.token;
+        if (current) setPlayback(p);
+        else void window.cutora.releaseMediaPlayback(p.token);
+      })
+      .catch((e) => {
+        if (current) setPlayError(errorText(e));
+      });
+    return () => {
+      current = false;
+      if (token) void window.cutora.releaseMediaPlayback(token).catch(() => undefined);
+    };
+  }, [inspected?.assetId, inspected?.folderId, revision]);
+  useEffect(() => {
+    if (inspected) {
+      const updated = assets.find(
+        (a) => a.assetId === inspected.assetId && a.folderId === inspected.folderId,
+      );
+      if (updated) setInspected(updated);
+    }
+  }, [assets]);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const loadMore = async () => {
+    if (moreBusy || assets.length >= total) return;
+    setMoreBusy(true);
+    const id = request.current;
+    try {
+      const p = await window.cutora.listFolderMedia({
+        ...JSON.parse(queryKey),
+        offset: assets.length,
+      });
+      if (id === request.current) setAssets((a) => [...a, ...p.items]);
+    } catch (e) {
+      onError(errorText(e));
+    } finally {
+      setMoreBusy(false);
+    }
+  };
+  const toggle = (a: FolderMedia) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      const key = `${a.folderId}:${a.assetId}`;
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const selectAll = async () => {
+    if (total > 5000) {
+      onError(
+        t(
+          'برای انتخاب همه، اول نتیجه‌ها رو به کمتر از ۵۰۰۰ برسون.',
+          'Narrow the results to fewer than 5,000 first.',
+        ),
+      );
+      return;
+    }
+    setLoading(true);
+    try {
+      const all: FolderMedia[] = [];
+      for (let offset = 0; offset < total; offset += 100) {
+        const p = await window.cutora.listFolderMedia({
+          ...JSON.parse(queryKey),
+          offset,
+          limit: 100,
+        });
+        all.push(...p.items);
+        if (!p.items.length) break;
+      }
+      setAssets(all);
+      setSelected(new Set(all.map((a) => `${a.folderId}:${a.assetId}`)));
+    } catch (e) {
+      onError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+  const picked = assets.filter((a) => selected.has(`${a.folderId}:${a.assetId}`));
+  const rowHeight = 300;
+  const rows = Math.ceil(assets.length / columns);
+  const start = Math.max(0, Math.floor(top / rowHeight) - 1);
+  const end = Math.min(rows, start + Math.ceil(height / rowHeight) + 3);
+  return (
+    <div className="s-browser">
+      <div className="s-filterbar">
+        <label>
+          <CalendarDays size={18} />
+          {t('روز فیلم‌برداری', 'Recorded on')}
+          <input
+            aria-label={t('روز فیلم‌برداری', 'Recording date')}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+        <label>
+          <Clock3 size={18} />
+          {t('از ساعت', 'From')}
+          <input
+            type="time"
+            aria-label={t('از ساعت', 'From time')}
+            value={fromTime}
+            onChange={(e) => setFromTime(e.target.value)}
+          />
+        </label>
+        <label>
+          {t('تا', 'To')}
+          <input
+            type="time"
+            aria-label={t('تا ساعت', 'To time')}
+            value={toTime}
+            onChange={(e) => setToTime(e.target.value)}
+          />
+        </label>
+        <button
+          className="s-button s-quiet"
+          onClick={() => {
+            setDate('');
+            setFromTime('');
+            setToTime('');
+          }}
+        >
+          {t('همه روزها', 'All days')}
+        </button>
+        <span className="s-spacer" />
+        <button className="s-button s-quiet" onClick={() => void selectAll()}>
+          <Check size={16} />
+          {t('انتخاب همه', 'Select all')}
+        </button>
+      </div>
+      {days.length > 0 && (
+        <div className="s-day-chips">
+          <button className={!date ? 'selected' : ''} onClick={() => setDate('')}>
+            {t('همه روزها', 'All days')}
+          </button>
+          {days.map((d, i) => (
+            <button
+              key={d.date}
+              className={date === d.date ? 'selected' : ''}
+              onClick={() => setDate(d.date)}
+            >
+              {t('روز', 'Day')} {number(i + 1)} ·{' '}
+              {new Date(d.date + 'T12:00:00').toLocaleDateString(
+                locale === 'fa' ? 'fa-IR' : 'en-US',
+                { month: 'short', day: 'numeric' },
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="s-browser-count">
+        <span>
+          {tag || folder?.name || t('همه ویدئوها', 'All videos')}{' '}
+          <small>
+            {number(total)} {t('ویدئو و تصویر', 'media items')}
+          </small>
+        </span>
+        <span>
+          {t(
+            'بر اساس زمان فیلم‌برداری؛ زمان نامعلوم با تاریخ فایل نمایش داده می‌شه.',
+            'Sorted by recording time; unknown times show the file date.',
+          )}
+        </span>
+      </div>
+      <div className={`s-browser-layout ${inspected ? 'has-inspector' : ''}`}>
+        <div
+          ref={grid}
+          className="s-grid-viewport"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setTop(el.scrollTop);
+            if (el.scrollHeight - el.scrollTop - el.clientHeight < 650) void loadMore();
+          }}
+        >
+          {loading ? (
+            <div className="s-empty">
+              <RefreshCw className="s-spin" />
+              {t('دارم ویدئوها رو می‌خونم…', 'Loading your videos…')}
+            </div>
+          ) : total === 0 ? (
+            <div className="s-empty">
+              <Folder size={44} />
+              <h3>{t('اینجا هنوز ویدئویی نیست', 'No videos here yet')}</h3>
+              <p>
+                {t(
+                  'فیلترها رو پاک کن یا از بالای صفحه پوشه رو دوباره بخون.',
+                  'Clear the filters or refresh the folder.',
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="s-virtual-grid" style={{ height: rows * rowHeight }}>
+              {Array.from({ length: end - start }, (_, n) => start + n).map((row) => (
+                <div
+                  className="s-grid-row"
+                  style={{
+                    top: row * rowHeight,
+                    gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+                  }}
+                  key={row}
+                >
+                  {assets.slice(row * columns, (row + 1) * columns).map((a) => (
+                    <article
+                      className={`s-media-card ${inspected?.assetId === a.assetId ? 'is-inspected' : ''} ${selected.has(`${a.folderId}:${a.assetId}`) ? 'is-picked' : ''}`}
+                      key={`${a.folderId}:${a.assetId}:${a.relativePath}`}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setMenu(a);
+                      }}
+                    >
+                      <button
+                        className="s-thumb-button"
+                        aria-label={`${t('پخش', 'Play')} ${a.fileName}`}
+                        onClick={() => setInspected(a)}
+                      >
+                        <MediaThumb asset={a} />
+                      </button>
+                      <input
+                        className="s-card-check"
+                        type="checkbox"
+                        aria-label={`${t('انتخاب', 'Select')} ${a.fileName}`}
+                        checked={selected.has(`${a.folderId}:${a.assetId}`)}
+                        onChange={() => toggle(a)}
+                      />
+                      <div className="s-card-content">
+                        <div className="s-card-title">
+                          <button onClick={() => setInspected(a)} dir="auto">
+                            {a.fileName}
+                          </button>
+                          <button
+                            className="s-icon"
+                            aria-label={t('گزینه‌های ویدئو', 'Video options')}
+                            onClick={() => setMenu(a)}
+                          >
+                            <MoreVertical size={18} />
+                          </button>
+                        </div>
+                        <div className="s-card-meta">
+                          <Clock3 size={14} />
+                          {a.captureMs
+                            ? new Date(a.captureMs).toLocaleString(
+                                locale === 'fa' ? 'fa-IR' : 'en-US',
+                                {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                },
+                              )
+                            : t('زمان ضبط نامعلوم', 'Recording time unknown')}
+                          {a.availability === 'offline' && <span>{t('آفلاین', 'Offline')}</span>}
+                        </div>
+                        <div className="s-tags-line">
+                          {a.labels.slice(0, 2).map((l) => (
+                            <span key={l.kind + l.name}>{l.name}</span>
+                          ))}
+                          {!folder && (
+                            <span className="mint">
+                              <Folder size={12} />
+                              {a.folderName}
+                            </span>
+                          )}
+                          <button aria-label={t('افزودن تگ', 'Add tag')} onClick={() => onTag(a)}>
+                            <Tag size={14} />
+                            {!a.labels.length ? t('تگ بزن', 'Add tag') : ''}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+          {moreBusy && <p className="s-loading-more">{t('چند ویدئوی بعدی…', 'Loading more…')}</p>}
+        </div>
+        {inspected && (
+          <aside className="s-inspector" key={inspected.folderId + inspected.assetId}>
+            <button
+              className="s-icon s-inspector-close"
+              aria-label={t('بستن پیش‌نمایش', 'Close preview')}
+              onClick={() => setInspected(null)}
+            >
+              <X size={18} />
+            </button>
+            <div className="s-player">
+              {playback ? (
+                inspected.mediaKind === 'audio' ? (
+                  <audio src={playback.url} controls />
+                ) : (
+                  <video
+                    src={playback.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onError={() =>
+                      setPlayError(
+                        t(
+                          'این ویدئو به پیش‌نمایش سبک نیاز داره؛ از ورود و پشتیبان، کتابخانه رو باز کن.',
+                          'This codec needs a lightweight preview. Open Library from Import and backup.',
+                        ),
+                      )
+                    }
+                  />
+                )
+              ) : (
+                <MediaThumb asset={inspected} playable={false} />
+              )}
+            </div>
+            {playError && <p role="status">{playError}</p>}
+            <h3 dir="auto">{inspected.fileName}</h3>
+            <button
+              className="s-button s-quiet"
+              onClick={() => {
+                setPlayback(null);
+                onRename(inspected);
+              }}
+            >
+              <Pencil size={16} />
+              {t('تغییر اسم واقعی فایل', 'Rename file')}
+            </button>
+            <div className="s-inspector-date">
+              <CalendarDays size={18} />
+              {inspected.captureMs
+                ? new Date(inspected.captureMs).toLocaleDateString(
+                    locale === 'fa' ? 'fa-IR' : 'en-US',
+                  )
+                : t('تاریخ ضبط نامعلوم', 'Unknown recording date')}
+              <Clock3 size={17} />
+              {inspected.captureMs
+                ? new Date(inspected.captureMs).toLocaleTimeString(
+                    locale === 'fa' ? 'fa-IR' : 'en-US',
+                    { hour: '2-digit', minute: '2-digit' },
+                  )
+                : '—'}
+            </div>
+            <small>
+              {t('تاریخ فایل:', 'File date:')}{' '}
+              {inspected.modifiedMs
+                ? new Date(inspected.modifiedMs).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')
+                : '—'}
+            </small>
+            <h4>{t('تگ‌ها', 'Tags')}</h4>
+            <div className="s-tags-line">
+              {inspected.labels.map((l) => (
+                <span key={l.kind + l.name}>{l.name}</span>
+              ))}
+              <button onClick={() => onTag(inspected)}>+ {t('افزودن تگ', 'Add tag')}</button>
+            </div>
+            <div className="s-inspector-actions">
+              <button className="s-button s-tinted" onClick={() => onTransfer([inspected], 'move')}>
+                <FolderInput size={18} />
+                {t('انتقال به کتابخانه…', 'Move to library…')}
+              </button>
+              <button
+                className="s-button"
+                onClick={() =>
+                  void window.cutora
+                    .folderReveal(inspected.folderId, inspected.assetId)
+                    .catch((e) => onError(errorText(e)))
+                }
+              >
+                <Folder size={18} />
+                {t('نمایش در پوشه', 'Show in folder')}
+              </button>
+            </div>
+          </aside>
+        )}
+        {tagMode && !inspected && (
+          <aside className="s-inspector s-export-panel">
+            <h2>{t('برای تدوین آماده‌شون کن', 'Get them ready for editing')}</h2>
+            <p>
+              {number(picked.length)} {t('ویدئو انتخاب شده', 'selected videos')}
+            </p>
+            {picked.length ? (
+              <div className="s-export-thumbnails">
+                {picked.slice(0, 6).map((a) => (
+                  <MediaThumb asset={a} playable={false} key={a.folderId + a.assetId} />
+                ))}
+              </div>
+            ) : (
+              <div className="s-empty">
+                <Folder size={40} />
+                <p>{t('ویدئوهایی که لازم داری رو تیک بزن.', 'Select the videos you need.')}</p>
+              </div>
+            )}
+            <p>
+              {t(
+                'فایل‌ها کپی می‌شن؛ ویدئوهای کتابخانه سر جاشون می‌مونن.',
+                'Files are copied; your library videos stay in place.',
+              )}
+            </p>
+            <button
+              className="s-button s-primary"
+              disabled={!picked.length}
+              onClick={() => onTransfer(picked, 'export')}
+            >
+              <Copy size={18} />
+              {t('کپی در پوشه خروجی', 'Copy to an output folder')}
+            </button>
+            <small>
+              {t('بعدش پوشه رو در داوینچی باز کن.', 'Then open the folder in DaVinci.')}
+            </small>
+            {picked.length > 0 && (
+              <button className="s-button s-quiet" onClick={() => setSelected(new Set())}>
+                {t('برداشتن انتخاب‌ها', 'Clear selection')}
+              </button>
+            )}
+          </aside>
+        )}
+      </div>
+      {picked.length > 0 && !tagMode && (
+        <div className="s-selection">
+          <button
+            className="s-icon"
+            aria-label={t('برداشتن انتخاب‌ها', 'Clear selection')}
+            onClick={() => setSelected(new Set())}
+          >
+            <X size={18} />
+          </button>
+          <strong>
+            {number(picked.length)} {t('ویدئو انتخاب شده', 'selected')}
+          </strong>
+          <span className="s-spacer" />
+          <button className="s-button" onClick={() => onTransfer(picked, 'move')}>
+            <FolderInput size={17} />
+            {t('انتقال به کتابخانه…', 'Move to library…')}
+          </button>
+          <button className="s-button s-primary" onClick={() => onTransfer(picked, 'export')}>
+            <Copy size={18} />
+            {t('کپی در یک پوشه…', 'Copy to a folder…')}
+          </button>
+        </div>
+      )}
+      {menu && (
+        <div
+          className="s-menu-overlay"
+          onClick={() => setMenu(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setMenu(null);
+          }}
+        >
+          <div role="menu" className="s-context-menu" onClick={(e) => e.stopPropagation()}>
+            <strong dir="auto">{menu.fileName}</strong>
+            {[
+              { label: t('پخش ویدئو', 'Play video'), icon: Play, run: () => setInspected(menu) },
+              {
+                label: t('تغییر اسم واقعی فایل', 'Rename file'),
+                icon: Pencil,
+                run: () => onRename(menu),
+              },
+              { label: t('افزودن تگ', 'Add tag'), icon: Tag, run: () => onTag(menu) },
+              {
+                label: t('انتقال به کتابخانه…', 'Move to library…'),
+                icon: FolderInput,
+                run: () => onTransfer([menu], 'move'),
+              },
+              {
+                label: t('کپی در پوشه…', 'Copy to folder…'),
+                icon: Copy,
+                run: () => onTransfer([menu], 'export'),
+              },
+              {
+                label: t('نمایش در پوشه', 'Show in folder'),
+                icon: Folder,
+                run: () =>
+                  void window.cutora
+                    .folderReveal(menu.folderId, menu.assetId)
+                    .catch((e) => onError(errorText(e))),
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                role="menuitem"
+                onClick={() => {
+                  item.run();
+                  setMenu(null);
+                }}
+              >
+                <item.icon size={18} />
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

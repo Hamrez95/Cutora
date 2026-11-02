@@ -1,3 +1,5 @@
+import { BoundedTaskQueue } from './main/bounded-task-queue';
+import { FolderStudio } from './main/folder-studio';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, session, shell } from 'electron';
 import { streamMedia } from './main/media-stream';
 import { createMediaProxy } from './main/proxies';
@@ -24,10 +26,12 @@ declare const MAIN_WINDOW_VITE_NAME: string;
 
 const hasLock = app.requestSingleInstanceLock();
 protocol.registerSchemesAsPrivileged([{ scheme: 'cutora-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }]);
+const thumbnailQueue=new BoundedTaskQueue();
 const playbackTokens = new Map<string, { libraryRoot: string; root: string; relativePath: string; mime: string; expires: number }>();
 const proxyJobs = new Map<string, AbortController>();
 if (!hasLock) app.quit();
 
+let studio: FolderStudio | null = null;
 let mainWindow: BrowserWindow | null = null;
 let settings: LocalSettings = { schemaVersion: 1, libraryRoot: null, ffprobePath: null, backupRoot: null, workspaceRoot: null, archiveRoot: null };
 let settingsPath = '';
@@ -96,8 +100,11 @@ async function activateLibrary(root: string, id: string): Promise<void> {
     await nextCatalog.close().catch(() => undefined);
     throw error;
   }
+  if(studio?.busy) throw new Error('کار فعلی هنوز تموم نشده.');
   const previous = catalog;
   catalog = nextCatalog;
+  studio = new FolderStudio(nextCatalog, () => settings.ffprobePath, p => mainWindow?.webContents.send('cutora:studio-progress', p));
+  await studio.recoverRenames();
   settings = { ...settings, schemaVersion: 1, libraryRoot: root };
   libraryId = id;
   libraryState = 'ready';
@@ -108,7 +115,13 @@ async function activateLibrary(root: string, id: string): Promise<void> {
 
 async function loadSavedLibrary(): Promise<void> {
   settings = await readSettings(settingsPath);
-  if (!settings.libraryRoot) return;
+  if (!settings.libraryRoot) {
+    const internalRoot = path.join(app.getPath('userData'), 'media-catalog');
+    await mkdir(internalRoot, { recursive: true });
+    const prepared = await prepareLibrary(internalRoot);
+    await activateLibrary(prepared.root, prepared.marker.libraryId);
+    return;
+  }
   try {
     const markerText = await readFile(path.join(settings.libraryRoot, 'library.json'), 'utf8');
     const marker = JSON.parse(markerText) as { product?: string; schemaVersion?: number; libraryId?: string };
@@ -181,6 +194,77 @@ function isPathWithin(parent: string, candidate: string): boolean {
 }
 
 function installIpcHandlers(): void {
+  ipcMain.handle('cutora:studio', async (event, action: unknown, payload: unknown = {}) => {
+    assertTrustedSender(event);
+    if (!studio || !catalog || !settings.libraryRoot || closing) throw new Error('کتابخانه در دسترس نیست؛ دیسک رو وصل کن.');
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('درخواست معتبر نیست.');
+    const p = payload as Record<string, unknown>;
+    const id = (key: string) => { if(typeof p[key] !== 'string' || !/^[a-f0-9-]{36}$/i.test(String(p[key]))) throw new Error('شناسه معتبر نیست.'); return p[key] as string; };
+    const legacyBusy = importJobs.size + backupJobs.size + externalIndexJobs.size + transferJobs.size + proxyJobs.size > 0;
+    if (['create-folder','scan-folder','rename','preview-transfer','start-transfer'].includes(String(action)) && legacyBusy) throw new Error('اول صبر کن کپی یا بررسی فعلی تموم بشه.');
+    if (action === 'days') { const folderId=p.folderId===null?null:id('folderId'); return catalog.request('studio',{action:'days',folderId}); }
+    if(action==='update-folder'){const folderId=id('id');if(!isValidLabelName(p.name)||!['lavender','mint','peach'].includes(String(p.color)))throw new Error('اسم یا رنگ کتابخانه معتبر نیست.');await catalog.request('studio',{action:'update-folder',id:folderId,name:String(p.name).trim(),color:p.color});return;}
+    if (action === 'folders') return studio.folders();
+    if (action === 'files') return studio.list(p.query as import('./shared/studio').FolderQuery);
+    if (action === 'jobs') return studio.jobs();
+    if (action === 'cancel') return studio.cancel(id('id'));
+    if (action === 'scan-folder') return studio.scan(id('id'));
+    if (action === 'rename') return studio.rename(id('folderId'), id('assetId'), p.name);
+    if (action === 'create-folder') {
+      if (studio.busy) throw new Error('اول کار فعلی رو تموم کن.');
+      const chosen = await dialog.showOpenDialog(mainWindow!, { title: 'پوشهٔ شخصی این کتابخانه رو انتخاب کن', properties: ['openDirectory','createDirectory'] });
+      if (chosen.canceled || !chosen.filePaths[0]) return { cancelled: true };
+      const root=chosen.filePaths[0];
+      if (isPathWithin(settings.libraryRoot, root) || isPathWithin(root, settings.libraryRoot)) throw new Error('پوشهٔ فایل‌ها رو جدا از پوشهٔ داخلی Cutora انتخاب کن.');
+      const folder = await studio.create(p.name, p.color, root);
+      await studio.scan(folder.id);
+      return { folder };
+    }
+    if (action === 'preview-transfer') {
+      const mode=p.mode;
+      if (!['copy','move','export'].includes(String(mode))) throw new Error('نوع کپی معتبر نیست.');
+      const folderId=p.folderId===null?null:id('folderId'); const destinationId=p.destinationId===null?null:id('destinationId');
+      let exportRoot: string | undefined;
+      if(mode==='export') {
+        const chosen=await dialog.showOpenDialog(mainWindow!,{title:'پوشهٔ خروجی برای تدوین',properties:['openDirectory','createDirectory']});
+        if(chosen.canceled||!chosen.filePaths[0]) return null;
+        exportRoot=chosen.filePaths[0];
+        if(isPathWithin(settings.libraryRoot,exportRoot)||isPathWithin(exportRoot,settings.libraryRoot)) throw new Error('پوشهٔ خروجی رو بیرون از فایل‌های داخلی Cutora انتخاب کن.');
+      }
+      const plan=await studio.preview(folderId,destinationId,p.assetIds as string[],mode as 'copy'|'move'|'export',exportRoot);
+      const {files:_files,...preview}=plan; return preview;
+    }
+    if(action==='camera-import') {
+      if(legacyBusy) throw new Error('اول کار فعلی رو تموم کن.');
+      const destination=id('destinationId');const chosen=await dialog.showOpenDialog(mainWindow!,{title:'پوشهٔ فیلم‌های دوربین یا کارت حافظه',properties:['openDirectory']});
+      if(chosen.canceled||!chosen.filePaths[0]) return null;
+      const plan=await studio.previewCamera(chosen.filePaths[0],destination);const {files:_files,...preview}=plan;return preview;
+    }
+    if(action==='release-transfer') {
+      if(legacyBusy) throw new Error('اول کار فعلی رو تموم کن.');
+      const operationId=id('id');
+      const selected=await dialog.showOpenDialog(mainWindow!,{title:'پوشهٔ بکاپ جدا رو انتخاب کن؛ فایل‌های هم‌نام باید از قبل اینجا باشن',properties:['openDirectory']});
+      if(selected.canceled||!selected.filePaths[0]) return false;
+      const checked=await studio.checkRelease(operationId,selected.filePaths[0]);
+      const answer=await dialog.showMessageBox(mainWindow!,{type:'warning',title:'تأیید نهایی انتقال',message:`کپی مقصد و بکاپ روی دیسک جدا بررسی شدن. ${checked.count} فایل زیر از پوشهٔ مبدأ برداشته بشن؟`,detail:checked.files.map(f=>path.join(f.root,f.relativePath)).join('\n'),buttons:['نه، مبدأ بمونه','بله، این فایل‌ها از مبدأ برداشته بشن'],defaultId:0,cancelId:0,noLink:true});
+      if(answer.response!==1) return false;
+      await studio.release(operationId,selected.filePaths[0]);return true;
+    }
+    if(action==='start-transfer') return studio.run(id('id'));
+    if(action==='playback'||action==='reveal'||action==='thumbnail') {
+      const row=await studio.location(id('folderId'),id('assetId'));
+      if(action==='thumbnail')return thumbnailQueue.run(()=>getOrCreateLibraryThumbnail(settings.libraryRoot!,row.assetId,row.sha256,row.relativePath,settings.ffprobePath,row.root));
+      const file=await resolveMediaLocation(row.root,row.relativePath);
+      if(action==='reveal'){shell.showItemInFolder(file);return;}
+      const mime=({'.mp4':'video/mp4','.mov':'video/quicktime','.webm':'video/webm','.mkv':'video/x-matroska','.mp3':'audio/mpeg','.wav':'audio/wav','.m4a':'audio/mp4','.ogg':'audio/ogg'} as Record<string,string>)[path.extname(file).toLowerCase()];
+      if(!mime) throw new Error('این قالب پخش مستقیم نداره؛ فایل رو در پوشه باز کن.');
+      for(const [key,value] of playbackTokens) if(value.expires<Date.now()) playbackTokens.delete(key);
+      if(playbackTokens.size>=16) throw new Error('چند پیش‌نمایش بازه؛ قبلی رو ببند.');
+      const token=randomUUID();playbackTokens.set(token,{libraryRoot:settings.libraryRoot,root:row.root,relativePath:row.relativePath,mime,expires:Date.now()+12*60*60*1000});
+      return {token,url:`cutora-media://play/${token}`};
+    }
+    throw new Error('این درخواست شناخته نشد.');
+  });
   ipcMain.handle('cutora:get-snapshot', async (event) => {
     assertTrustedSender(event);
     return makeSnapshot();
@@ -310,7 +394,7 @@ function installIpcHandlers(): void {
   ipcMain.handle('cutora:start-transfer', async (event, planId: unknown) => {
     assertTrustedSender(event);
     if (typeof planId !== 'string' || !/^[0-9a-f-]{36}$/i.test(planId)) return { error: 'شناسهٔ طرح انتقال معتبر نیست.' };
-    if (closing || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای انتقال آماده نیست.' };
+    if (closing || studio?.busy || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای انتقال آماده نیست.' };
     if (importJobs.size || backupJobs.size || externalIndexJobs.size || transferJobs.size) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
     let planDetails: Awaited<ReturnType<typeof getTransferPlanDetails>>;
     try { planDetails = await getTransferPlanDetails(settings.libraryRoot, planId); }
@@ -469,12 +553,12 @@ function installIpcHandlers(): void {
     assertTrustedSender(event);
     if (!catalog || libraryState !== 'ready' || !settings.libraryRoot) throw new Error('Library not ready.');
     if (typeof assetId !== 'string' || !/^[0-9a-f-]{36}$/i.test(assetId)) throw new Error('Invalid media ID.');
-    if (proxyJobs.size > 0) throw new Error('Another proxy is being prepared.');
+    if (proxyJobs.size > 0 || studio?.busy) throw new Error('Another proxy is being prepared.');
     const root = settings.libraryRoot;
     const location = await catalog.request<{ relativePath: string | null; sourceRoot: string | null; sha256: string } | null>('get-asset-location', { assetId });
     if (!location?.relativePath) throw new Error('Media unavailable.');
     const source = await resolveMediaLocation(location.sourceRoot ?? root, location.relativePath);
-    if (proxyJobs.size > 0) throw new Error('Another proxy is being prepared.');
+    if (proxyJobs.size > 0 || studio?.busy) throw new Error('Another proxy is being prepared.');
     const controller = new AbortController();
     proxyJobs.set(assetId, controller);
     try {
@@ -532,7 +616,7 @@ function installIpcHandlers(): void {
     } | null>('get-asset-location', { assetId: rawAssetId });
     if (!location) throw new Error('رسانه در کتابخانه پیدا نشد.');
     try {
-      return await getOrCreateLibraryThumbnail(settings.libraryRoot, location.assetId, location.sha256, location.relativePath, settings.ffprobePath, location.sourceRoot);
+      return await thumbnailQueue.run(() => getOrCreateLibraryThumbnail(settings.libraryRoot!, location.assetId, location.sha256, location.relativePath, settings.ffprobePath, location.sourceRoot));
     } catch (error) {
       return { state: 'error', dataUrl: null, message: error instanceof Error ? error.message : 'ساخت thumbnail انجام نشد.' };
     }
@@ -540,7 +624,7 @@ function installIpcHandlers(): void {
 
   ipcMain.handle('cutora:choose-library', async (event) => {
     assertTrustedSender(event);
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { snapshot: null, error: 'تا پایان کار رسانه‌ای نمی‌توان کتابخانه را عوض کرد.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { snapshot: null, error: 'تا پایان کار رسانه‌ای نمی‌توان کتابخانه را عوض کرد.' };
     if (!mainWindow) return { snapshot: null, cancelled: true };
     const chosen = await dialog.showOpenDialog(mainWindow, {
       title: 'محل کتابخانهٔ Cutora را انتخاب کنید',
@@ -561,7 +645,7 @@ function installIpcHandlers(): void {
 
   ipcMain.handle('cutora:choose-source', async (event) => {
     assertTrustedSender(event);
-    if (!mainWindow || libraryState !== 'ready' || !settings.libraryRoot || !catalog || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { cancelled: true };
+    if (!mainWindow || libraryState !== 'ready' || !settings.libraryRoot || !catalog || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { cancelled: true };
     const chosen = await dialog.showOpenDialog(mainWindow, {
       title: 'پوشهٔ کارت، دوربین یا رسانه را انتخاب کنید',
       buttonLabel: 'انتخاب پوشهٔ منبع',
@@ -581,7 +665,7 @@ function installIpcHandlers(): void {
     if (typeof planId !== 'string' || !/^[0-9a-f-]{36}$/i.test(planId)) return { error: 'شناسهٔ طرح ورود معتبر نیست.' };
     if (closing) return { error: 'برنامه در حال بستن امن کارها است.' };
     if (!settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای ورود رسانه آماده نیست.' };
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
     const controller = new AbortController();
     const pauseGate = new PauseGate();
     importJobs.set(planId, controller);
@@ -622,7 +706,7 @@ function installIpcHandlers(): void {
   ipcMain.handle('cutora:choose-external-archive', async (event) => {
     assertTrustedSender(event);
     if (!mainWindow || libraryState !== 'ready' || !settings.libraryRoot || !catalog) return { cancelled: true };
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'تا پایان کار جاری، index دیگری آغاز نمی‌شود.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'تا پایان کار جاری، index دیگری آغاز نمی‌شود.' };
     const chosen = await dialog.showOpenDialog(mainWindow, {
       title: 'پوشهٔ آرشیو خارجی را انتخاب کنید؛ فایل‌ها جابه‌جا نمی‌شوند',
       buttonLabel: 'فقط به کتابخانه اضافه کن',
@@ -647,8 +731,8 @@ function installIpcHandlers(): void {
   ipcMain.handle('cutora:start-external-archive-index', async (event, planId: unknown) => {
     assertTrustedSender(event);
     if (typeof planId !== 'string' || !/^[0-9a-f-]{36}$/i.test(planId)) return { error: 'شناسهٔ طرح آرشیو معتبر نیست.' };
-    if (closing || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای ثبت فهرست آرشیو آماده نیست.' };
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
+    if (closing || studio?.busy || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای ثبت فهرست آرشیو آماده نیست.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
     const controller = new AbortController();
     const pauseGate = new PauseGate();
     externalIndexJobs.set(planId, controller);
@@ -694,7 +778,7 @@ function installIpcHandlers(): void {
     assertTrustedSender(event);
     if (typeof sourceId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sourceId)) return { error: 'شناسهٔ آرشیو معتبر نیست.' };
     if (!mainWindow || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { cancelled: true };
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'تا پایان کار جاری، relink دیگری آغاز نمی‌شود.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'تا پایان کار جاری، relink دیگری آغاز نمی‌شود.' };
     const chosen = await dialog.showOpenDialog(mainWindow, {
       title: 'پوشهٔ آرشیو را پیدا کنید؛ اتصال فقط پس از تطبیق hash انجام می‌شود',
       buttonLabel: 'بررسی آرشیو انتخاب‌شده',
@@ -725,7 +809,7 @@ function installIpcHandlers(): void {
   ipcMain.handle('cutora:choose-backup-destination', async (event) => {
     assertTrustedSender(event);
     if (!mainWindow || libraryState !== 'ready' || !settings.libraryRoot || !catalog) return { cancelled: true };
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'تا پایان کار جاری نمی‌توان بکاپ دیگری آغاز کرد.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'تا پایان کار جاری نمی‌توان بکاپ دیگری آغاز کرد.' };
     const chosen = await dialog.showOpenDialog(mainWindow, {
       title: 'دیسک فیزیکی جداگانه برای بکاپ انتخاب کنید',
       buttonLabel: 'پیش‌نمایش بکاپ',
@@ -739,8 +823,8 @@ function installIpcHandlers(): void {
   ipcMain.handle('cutora:start-backup', async (event, planId: unknown) => {
     assertTrustedSender(event);
     if (typeof planId !== 'string' || !/^[0-9a-f-]{36}$/i.test(planId)) return { error: 'شناسهٔ طرح بکاپ معتبر نیست.' };
-    if (closing || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای بکاپ آماده نیست.' };
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
+    if (closing || studio?.busy || !settings.libraryRoot || !catalog || libraryState !== 'ready') return { error: 'کتابخانه برای بکاپ آماده نیست.' };
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'یک کار رسانه‌ای در حال اجرا است.' };
     const controller = new AbortController();
     const pauseGate = new PauseGate();
     backupJobs.set(planId, controller);
@@ -779,7 +863,7 @@ function installIpcHandlers(): void {
 
   ipcMain.handle('cutora:choose-restore-source', async (event) => {
     assertTrustedSender(event);
-    if (!mainWindow || backupJobs.size > 0 || importJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { cancelled: true };
+    if (!mainWindow || backupJobs.size > 0 || importJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { cancelled: true };
     const backupChoice = await dialog.showOpenDialog(mainWindow, {
       title: 'پوشهٔ بکاپ Cutora را انتخاب کنید',
       buttonLabel: 'انتخاب بکاپ',
@@ -799,7 +883,7 @@ function installIpcHandlers(): void {
   ipcMain.handle('cutora:restore-backup', async (event, planId: unknown) => {
     assertTrustedSender(event);
     if (typeof planId !== 'string' || !/^[0-9a-f-]{36}$/i.test(planId)) return { error: 'شناسهٔ طرح بازیابی معتبر نیست.' };
-    if (closing || importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) return { error: 'تا پایان کار جاری، بازیابی دیگری آغاز نمی‌شود.' };
+    if (closing || importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) return { error: 'تا پایان کار جاری، بازیابی دیگری آغاز نمی‌شود.' };
     const controller = new AbortController();
     const pauseGate = new PauseGate();
     backupJobs.set(planId, controller);
@@ -888,7 +972,7 @@ async function createWindow(): Promise<void> {
     minWidth: 1040,
     minHeight: 680,
     show: false,
-    backgroundColor: '#121817',
+    backgroundColor: '#F6F5FC',
     title: 'Cutora | کاتورا',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -898,6 +982,7 @@ async function createWindow(): Promise<void> {
       webSecurity: true,
     },
   });
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -940,16 +1025,17 @@ if (hasLock) {
 
   app.on('before-quit', (event) => {
     if (closing) return;
-    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) {
+    if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) {
       event.preventDefault();
       closing = true;
+      studio?.stop();
       for (const controller of importJobs.values()) controller.abort();
       for (const controller of backupJobs.values()) controller.abort();
       for (const controller of externalIndexJobs.values()) controller.abort();
       for (const controller of transferJobs.values()) controller.abort();
       for (const controller of proxyJobs.values()) controller.abort();
       const waitForImports = () => {
-        if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0) {
+        if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || studio?.busy) {
           setTimeout(waitForImports, 40);
           return;
         }
