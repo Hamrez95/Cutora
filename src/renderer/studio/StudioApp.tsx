@@ -1,3 +1,4 @@
+import { renamedFileName, splitFileName } from './file-name';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -720,7 +721,7 @@ export function StudioApp() {
                 onTag={setTagAsset}
                 onRename={(a) => {
                   setRenameAsset(a);
-                  setRenameValue(a.fileName);
+                  setRenameValue(splitFileName(a.fileName).stem);
                 }}
                 onTransfer={openTransfer}
               />
@@ -1177,7 +1178,7 @@ export function StudioApp() {
                   await window.cutora.renameFolderFile(
                     renameAsset.folderId,
                     renameAsset.assetId,
-                    renameValue,
+                    renamedFileName(renameAsset.fileName, renameValue),
                   );
                   setRenameAsset(null);
                   setNotice(
@@ -1192,8 +1193,8 @@ export function StudioApp() {
             >
               <p>
                 {t(
-                  'این تغییر روی اسم واقعی فایل در پوشه انجام می‌شه. پسوند رو نگه دار.',
-                  'This changes the real filename in its folder. Keep the extension.',
+                  'فقط اسم فایل رو بنویس؛ پسوند اصلی خودش حفظ می‌شه.',
+                  'Enter just the name. The original file extension is kept automatically.',
                 )}
               </p>
               <label>
@@ -1201,7 +1202,7 @@ export function StudioApp() {
                 <input
                   autoFocus
                   required
-                  maxLength={180}
+                  maxLength={180 - splitFileName(renameAsset.fileName).extension.length}
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
                   dir="auto"
