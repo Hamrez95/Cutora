@@ -11,6 +11,7 @@ import {
   Play,
   RefreshCw,
   Tag,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { FolderLibrary, FolderMedia, FolderQuery } from '../../shared/studio';
@@ -27,6 +28,7 @@ interface Props {
   onError: (s: string) => void;
   onTag: (a: FolderMedia) => void;
   onRename: (a: FolderMedia) => void;
+  onDelete: (a: FolderMedia) => Promise<boolean>;
   onTransfer: (a: FolderMedia[], mode: 'copy' | 'move' | 'export') => void;
 }
 export function MediaBrowser({
@@ -38,6 +40,7 @@ export function MediaBrowser({
   onError,
   onTag,
   onRename,
+  onDelete,
   onTransfer,
 }: Props) {
   const { text: t, locale, number } = useLanguage();
@@ -65,6 +68,14 @@ export function MediaBrowser({
   const [toTime, setToTime] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [inspected, setInspected] = useState<FolderMedia | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteFile = async (asset: FolderMedia) => {
+    if (deleting) return;
+    setDeleting(true);
+    setPlayback(null);
+    try { if (await onDelete(asset)) { setInspected(null); setSelected(new Set()); } }
+    finally { setDeleting(false); }
+  };
   const [menu, setMenu] = useState<FolderMedia | null>(null);
   const [top, setTop] = useState(0);
   const [columns, setColumns] = useState(3);
@@ -499,6 +510,7 @@ export function MediaBrowser({
               <button onClick={() => onTag(inspected)}>+ {t('افزودن تگ', 'Add tag')}</button>
             </div>
             <div className="s-inspector-actions">
+              <button className="s-button s-delete-file" disabled={deleting} onClick={() => void deleteFile(inspected)}><Trash2 size={18} />{t('حذف فایل', 'Delete file')}</button>
               <button className="s-button s-tinted" onClick={() => onTransfer([inspected], 'move')}>
                 <FolderInput size={18} />
                 {t('انتقال به کتابخانه…', 'Move to library…')}
@@ -620,6 +632,12 @@ export function MediaBrowser({
                 run: () => onTransfer([menu], 'export'),
               },
               {
+                label: t('حذف فایل', 'Delete file'),
+                icon: Trash2,
+                run: () => void deleteFile(menu),
+                danger: true,
+              },
+              {
                 label: t('نمایش در پوشه', 'Show in folder'),
                 icon: Folder,
                 run: () =>
@@ -631,6 +649,8 @@ export function MediaBrowser({
               <button
                 key={item.label}
                 role="menuitem"
+                className={item.danger ? 's-delete-file' : undefined}
+                disabled={deleting}
                 onClick={() => {
                   item.run();
                   setMenu(null);

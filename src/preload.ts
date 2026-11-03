@@ -10,6 +10,7 @@ const api: CutoraApi = {
   listFolderMedia: (query) => ipcRenderer.invoke('cutora:studio', 'files', { query }),
   folderThumbnail: (folderId, assetId) => ipcRenderer.invoke('cutora:studio', 'thumbnail', { folderId, assetId }),
   folderPlayback: (folderId, assetId) => ipcRenderer.invoke('cutora:studio', 'playback', { folderId, assetId }),
+  trashFolderFile: (folderId, assetId, locale) => ipcRenderer.invoke('cutora:studio', 'trash', { folderId, assetId, locale }),
   folderReveal: (folderId, assetId) => ipcRenderer.invoke('cutora:studio', 'reveal', { folderId, assetId }),
   renameFolderFile: (folderId, assetId, name) => ipcRenderer.invoke('cutora:studio', 'rename', { folderId, assetId, name }),
   previewFolderTransfer: (folderId, destinationId, assetIds, mode) => ipcRenderer.invoke('cutora:studio', 'preview-transfer', { folderId, destinationId, assetIds, mode }),

@@ -723,6 +723,16 @@ export function StudioApp() {
                   setRenameAsset(a);
                   setRenameValue(splitFileName(a.fileName).stem);
                 }}
+                onDelete={async (a) => {
+                  if (busy) return false;
+                  setBusy(true); setError('');
+                  try {
+                    const deleted = await window.cutora.trashFolderFile(a.folderId, a.assetId, locale);
+                    if (deleted) { setNotice(t('فایل به سطل زبالهٔ ویندوز رفت.', 'File moved to the Windows Recycle Bin.')); changed(); }
+                    return deleted;
+                  } catch (e) { setError(errorText(e)); return false; }
+                  finally { setBusy(false); }
+                }}
                 onTransfer={openTransfer}
               />
             )}

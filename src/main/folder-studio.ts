@@ -111,7 +111,9 @@ export class FolderStudio {
   }
   async jobs() {
     const plans = await this.request<Plan[]>('operations');
+    const trash = await this.request<Array<{ id: string; state: string; relativePath: string }>>('trash-operations');
     return [
+      ...trash.map(op => ({ id: op.id, title: 'حذف فایل', phase: (op.state === 'completed' ? 'completed' : 'needs-review') as StudioProgress['phase'], bytesDone: 0, totalBytes: null, filesDone: op.state === 'completed' ? 1 : 0, filesTotal: 1, message: op.state === 'completed' ? 'فایل به سطل زبالهٔ ویندوز رفت.' : 'نتیجهٔ حذف نیاز به بررسی دارد؛ مسیر فایل و سطل زباله را بررسی کن. عملیات خودکار تکرار نمی‌شود.' })),
       ...this.progress.values(),
       ...plans
         .filter((p) => !this.progress.has(p.id))
@@ -457,6 +459,34 @@ export class FolderStudio {
       this.controllers.delete(id);
       this.writeBusy = false;
     }
+  }
+  async trash(folderId: string, assetId: string, confirm: (file: string) => Promise<boolean>, trashItem: (file: string) => Promise<void>): Promise<boolean> {
+    if (this.busy) throw new Error('اول صبر کن کپی یا بررسی فعلی تموم بشه.');
+    this.writeBusy = true;
+    let operation: Record<string, unknown> | undefined;
+    let id: string | undefined;
+    try {
+      const row = await this.location(folderId, assetId);
+      await validateFolderRoot(row.root);
+      const file = await resolveMediaLocation(row.root, row.relativePath);
+      const before = await lstat(file);
+      if (!await confirm(file)) return false;
+      const current = await resolveMediaLocation(row.root, row.relativePath);
+      const after = await lstat(current);
+      if (current !== file || before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs)
+        throw new Error('فایل هنگام تأیید تغییر کرده؛ دوباره بررسی کن.');
+      id = randomUUID();
+      operation = { id, folderId, assetId, root: row.root, relativePath: row.relativePath, state: 'pending' };
+      await this.request('operation-save', { id, kind: 'trash', state: 'pending', body: operation });
+      await trashItem(file); // OS Recycle Bin only; never fall back to permanent unlink.
+      try { await lstat(file); throw new Error('فایل هنوز در مسیر قبلی است؛ نتیجهٔ حذف نیاز به بررسی دارد.'); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+      await this.request('trash-complete', { ...operation, body: { ...operation, state: 'completed' } });
+      return true;
+    } catch (error) {
+      if (id && operation) await this.request('operation-save', { id, kind: 'trash', state: 'needs-review', body: { ...operation, state: 'needs-review' } }).catch(() => undefined);
+      throw error;
+    } finally { this.writeBusy = false; }
   }
   async rename(folderId: string, assetId: string, newName: unknown) {
     if (this.busy) throw new Error('بعد از تمام شدن کپی یا بررسی، اسم رو عوض کن.');

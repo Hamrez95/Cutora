@@ -63,6 +63,7 @@ export interface StudioApi {
   ): Promise<Omit<LibraryAssetPage, 'items'> & { items: FolderMedia[] }>;
   folderThumbnail(folderId: string, assetId: string): Promise<LibraryThumbnail>;
   folderPlayback(folderId: string, assetId: string): Promise<{ token: string; url: string }>;
+  trashFolderFile(folderId: string, assetId: string, locale: 'fa' | 'en'): Promise<boolean>;
   folderReveal(folderId: string, assetId: string): Promise<void>;
   renameFolderFile(folderId: string, assetId: string, name: string): Promise<void>;
   previewFolderTransfer(

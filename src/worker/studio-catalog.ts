@@ -251,7 +251,9 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
       );
       return true;
     })();
-  if (action === 'file-release')
+  if (action === 'trash-operations')
+    return (db.prepare("SELECT body,state FROM studio_operations WHERE kind='trash' ORDER BY updated_at DESC LIMIT 30").all() as Array<{body:string;state:string}>).map(r => ({...JSON.parse(r.body),state:r.state}));
+  if (action === 'file-release' || action === 'trash-complete')
     return db.transaction(() => {
       db.prepare(
         'DELETE FROM studio_files WHERE folder_id=? AND asset_id=? AND relative_path=?',
@@ -259,6 +261,14 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
       db.prepare(
         "UPDATE replicas SET availability_state='offline' WHERE asset_id=? AND relative_path=? AND role='external' AND external_source_id IN(SELECT source_id FROM external_sources WHERE root_path=?)",
       ).run(p.assetId, p.relativePath, p.root);
+      if (action === 'trash-complete') {
+        const op = db.prepare("SELECT id FROM studio_operations WHERE id=? AND kind='trash' AND state='pending'").get(p.id);
+        if (!op) throw new Error('عملیات حذف ثبت نشده است.');
+        if (path.resolve(String(p.root)).toLowerCase() === path.resolve(path.dirname(db.name), '..', 'originals').toLowerCase()) {
+          db.prepare("DELETE FROM replicas WHERE asset_id=? AND role='original' AND relative_path=?").run(p.assetId,path.join('originals',String(p.relativePath)));
+        }
+        db.prepare("UPDATE studio_operations SET state='completed',body=?,updated_at=? WHERE id=?").run(JSON.stringify(p.body),new Date().toISOString(),p.id);
+      }
       return true;
     })();
   if (action === 'operation-save')

@@ -8,6 +8,7 @@ import {
   rm,
   copyFile,
   realpath,
+  rename,
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,6 +58,31 @@ async function setup() {
   return { root, base, other, catalog, studio, a, b, events };
 }
 describe('real folder libraries', () => {
+  it('confirms exact-file trash, protects changed files, retains other copies and journals failures', async () => {
+    const { root, studio, a, b, base, other } = await setup();
+    const source = path.join(base, 'trash-fixture.mp4');
+    await writeFile(source, 'disposable trash fixture');
+    await copyFile(source, path.join(other, 'trash-fixture.mp4'));
+    await writeFile(path.join(base, 'keep.THM'), 'companion');
+    await studio.scan(a.id); await studio.waitUntilIdle();
+    await studio.scan(b.id); await studio.waitUntilIdle();
+    const item = (await studio.list({folderId:a.id,search:'trash-fixture',offset:0,limit:10})).items[0];
+    const trash = vi.fn(async (file: string) => { await rename(file, path.join(root, 'recycled-fixture')); });
+    expect(await studio.trash(a.id,item.assetId,async()=>false,trash)).toBe(false);
+    expect(trash).not.toHaveBeenCalled();
+    await expect(studio.trash(a.id,item.assetId,async()=>true,async()=>{throw new Error('OS trash unavailable')})).rejects.toThrow('OS trash unavailable');
+    expect(await readFile(source,'utf8')).toBe('disposable trash fixture');
+    expect((await studio.jobs()).some(j=>j.phase==='needs-review')).toBe(true);
+    expect(await studio.trash(a.id,item.assetId,async file=>{expect(file).toBe(await realpath(source));return true},trash)).toBe(true);
+    expect((await studio.list({folderId:a.id,search:'trash-fixture',offset:0,limit:10})).total).toBe(0);
+    expect((await studio.list({folderId:b.id,search:'trash-fixture',offset:0,limit:10})).total).toBe(1);
+    expect(await readFile(path.join(other,'trash-fixture.mp4'),'utf8')).toBe('disposable trash fixture');
+    expect(await readFile(path.join(base,'keep.THM'),'utf8')).toBe('companion');
+    const remaining=(await studio.list({folderId:b.id,search:'trash-fixture',offset:0,limit:10})).items[0];
+    await expect(studio.trash(b.id,remaining.assetId,async file=>{await writeFile(file,'replacement of different size');return true},trash)).rejects.toThrow('تغییر');
+    expect(trash).toHaveBeenCalledTimes(1);
+    expect(studio.busy).toBe(false);
+  });
   it.skipIf(!process.env.CUTORA_STUDIO_SECOND_DISK)(
     'finishes a disposable move with real independent physical storage',
     async () => {

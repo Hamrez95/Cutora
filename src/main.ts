@@ -202,7 +202,7 @@ function installIpcHandlers(): void {
     const p = payload as Record<string, unknown>;
     const id = (key: string) => { if(typeof p[key] !== 'string' || !/^[a-f0-9-]{36}$/i.test(String(p[key]))) throw new Error('شناسه معتبر نیست.'); return p[key] as string; };
     const legacyBusy = importJobs.size + backupJobs.size + externalIndexJobs.size + transferJobs.size + proxyJobs.size > 0;
-    if (['create-folder','scan-folder','rename','preview-transfer','start-transfer'].includes(String(action)) && legacyBusy) throw new Error('اول صبر کن کپی یا بررسی فعلی تموم بشه.');
+    if (['create-folder','scan-folder','rename','trash','preview-transfer','start-transfer'].includes(String(action)) && legacyBusy) throw new Error('اول صبر کن کپی یا بررسی فعلی تموم بشه.');
     if (action === 'days') { const folderId=p.folderId===null?null:id('folderId'); return catalog.request('studio',{action:'days',folderId}); }
     if(action==='update-folder'){const folderId=id('id');if(!isValidLabelName(p.name)||!['lavender','mint','peach'].includes(String(p.color)))throw new Error('اسم یا رنگ کتابخانه معتبر نیست.');await catalog.request('studio',{action:'update-folder',id:folderId,name:String(p.name).trim(),color:p.color});return;}
     if (action === 'folders') return studio.folders();
@@ -210,6 +210,13 @@ function installIpcHandlers(): void {
     if (action === 'jobs') return studio.jobs();
     if (action === 'cancel') return studio.cancel(id('id'));
     if (action === 'scan-folder') return studio.scan(id('id'));
+    if (action === 'trash') {
+      const fa = p.locale !== 'en';
+      return studio.trash(id('folderId'), id('assetId'), async file => {
+        const answer = await dialog.showMessageBox(mainWindow!, { type: 'warning', title: fa ? 'حذف فایل' : 'Delete file', message: fa ? 'این فایل به سطل زبالهٔ ویندوز بره؟' : 'Move this file to the Windows Recycle Bin?', detail: file + '\n\n' + (fa ? 'فایل واقعی از این پوشه برداشته می‌شود. فایل‌های همراه و نسخه‌های دیگر دست نمی‌خورند.' : 'The actual file will be removed from this folder. Companion files and other copies are kept.'), buttons: fa ? ['نه، نگهش دار', 'بله، حذف فایل'] : ['Cancel', 'Delete file'], defaultId: 0, cancelId: 0, noLink: true });
+        return answer.response === 1;
+      }, file => shell.trashItem(file));
+    }
     if (action === 'rename') return studio.rename(id('folderId'), id('assetId'), p.name);
     if (action === 'create-folder') {
       if (studio.busy) throw new Error('اول کار فعلی رو تموم کن.');
