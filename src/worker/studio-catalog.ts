@@ -135,7 +135,7 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
   if (action === 'days')
     return db
       .prepare(
-        "SELECT date(capture_ms/1000,'unixepoch','localtime') AS date,COUNT(*) AS count FROM studio_files WHERE capture_ms IS NOT NULL AND (folder_id=? OR ? IS NULL) GROUP BY date ORDER BY date LIMIT 3660",
+        "SELECT date(COALESCE(capture_ms,modified_ms)/1000,'unixepoch','localtime') AS date,COUNT(*) AS count FROM studio_files WHERE COALESCE(capture_ms,modified_ms) IS NOT NULL AND (folder_id=? OR ? IS NULL) GROUP BY date ORDER BY date LIMIT 3660",
       )
       .all(p.folderId, p.folderId);
   if (action === 'files') {
@@ -159,17 +159,18 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
       );
       args.push(q.tag);
     }
-    // Unknown recording times are kept separate; mtime never silently becomes capture time.
+    // User-selected fallback: file date drives browsing when embedded recording time is missing.
+    // Preserve capture_ms as null so provenance remains distinguishable.
     if (q.date) {
-      where.push("date(s.capture_ms/1000,'unixepoch','localtime')=?");
+      where.push("date(COALESCE(s.capture_ms,s.modified_ms)/1000,'unixepoch','localtime')=?");
       args.push(q.date);
     }
     if (q.fromTime) {
-      where.push("strftime('%H:%M',s.capture_ms/1000,'unixepoch','localtime')>=?");
+      where.push("strftime('%H:%M',COALESCE(s.capture_ms,s.modified_ms)/1000,'unixepoch','localtime')>=?");
       args.push(q.fromTime);
     }
     if (q.toTime) {
-      where.push("strftime('%H:%M',s.capture_ms/1000,'unixepoch','localtime')<=?");
+      where.push("strftime('%H:%M',COALESCE(s.capture_ms,s.modified_ms)/1000,'unixepoch','localtime')<=?");
       args.push(q.toTime);
     }
     const from = `FROM studio_files s JOIN studio_folders f ON f.id=s.folder_id JOIN assets a ON a.asset_id=s.asset_id WHERE ${where.join(' AND ')}`;

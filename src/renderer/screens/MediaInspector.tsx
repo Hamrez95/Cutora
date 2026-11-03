@@ -74,7 +74,7 @@ export function MediaInspector({ asset, thumbnail, onClose }: { asset: LibraryAs
           <div><dt>{t('حجم', 'Size')}</dt><dd>{number(asset.sizeBytes / 1024 / 1024, { maximumFractionDigits: 2 })} MB</dd></div>
           <div><dt>{t('اتصال', 'Availability')}</dt><dd>{asset.availability === 'online' ? t('آنلاین', 'Online') : asset.availability === 'offline' ? t('آفلاین', 'Offline') : t('نامشخص', 'Unknown')}</dd></div>
           <div><dt>{t('خوانایی رسانه', 'Media decoding')}</dt><dd>{asset.mediaHealth === 'valid' ? t('بررسی‌شده', 'Checked') : asset.mediaHealth === 'invalid' ? t('نیاز به بررسی', 'Needs review') : t('هنوز بررسی نشده', 'Not checked yet')}</dd></div>
-          <div><dt>{t('تاریخ فایل', 'File date')}</dt><dd>{asset.modifiedMs === null ? t('نامشخص', 'Unknown') : new Date(asset.modifiedMs).toLocaleDateString(locale === 'fa' ? 'fa-IR' : 'en-US')}</dd></div>
+          <div><dt>{t('تاریخ فایل', 'File date')}</dt><dd>{asset.modifiedMs === null ? t('نامشخص', 'Unknown') : new Date(asset.modifiedMs).toLocaleDateString(locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory')}</dd></div>
         </dl>
         <p className="inspector-path" dir="auto">{asset.relativePath ?? asset.fileName}</p>
         <div className="inspector-labels"><button type="button" className="button button--outline button--small" disabled={busy} onClick={() => void locate('reveal')}>{t('نمایش در پوشه', 'Show in folder')}</button><button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void locate('copy-path')}>{t('کپی مسیر فایل', 'Copy file path')}</button></div>

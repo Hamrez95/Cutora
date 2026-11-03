@@ -47,7 +47,7 @@ async function locateToolPair(configuredFfprobePath?: string | null): Promise<{ 
     const ffprobePath = path.resolve(configuredFfprobePath);
     const ffmpegPath = path.join(path.dirname(ffprobePath), process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
     if (await isExecutable(ffprobePath) && await isExecutable(ffmpegPath)) return { ffmpegPath, ffprobePath };
-    return null;
+    // A moved development tool must not disable the installed runtime fallback.
   }
 
   const executable = (name: string) => process.platform === 'win32' ? `${name}.exe` : name;

@@ -1,7 +1,7 @@
 {
   "name": "cutora",
   "productName": "Cutora",
-  "version": "0.2.2",
+  "version": "0.2.4",
   "description": "آرشیو امن و کتابخانه محلی فیلم‌های شما",
   "main": ".vite/build/main.cjs",
   "private": true,
@@ -20,7 +20,9 @@
     "test:media-tools": "vitest run tests/media-tools.integration.test.ts",
     "test:electron-worker": "electron tests/electron-worker-smoke.cjs",
     "test:watch": "vitest",
-    "test:thumbnail-layout": "electron tests/electron-thumbnail-layout-smoke.cjs"
+    "test:thumbnail-layout": "electron tests/electron-thumbnail-layout-smoke.cjs",
+    "premake": "node scripts/prepare-media-runtime.mjs",
+    "prepackage": "node scripts/prepare-media-runtime.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

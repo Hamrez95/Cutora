@@ -247,7 +247,7 @@ describe('real folder libraries', () => {
     await expect(lstat(path.join(exportDir, 'clip.mp4'))).rejects.toThrow();
     expect(events.some((e) => e.bytesDone > 0)).toBe(true);
   });
-  it('rejects unsafe names and filters capture time without substituting file timestamps', async () => {
+  it('rejects unsafe names and filters by recording time with an explicit file-date fallback', async () => {
     for (const name of [
       '../a.mp4',
       'CON.mp4',
@@ -263,10 +263,23 @@ describe('real folder libraries', () => {
     await studio.scan(a.id);
     await studio.waitUntilIdle();
     const item = (await studio.list({ folderId: a.id, search: '', offset: 0, limit: 10 })).items[0];
+    const fileDate = new Date(item.modifiedMs!).toLocaleDateString('en-CA');
+    expect(item.captureMs).toBeNull();
     expect(
-      (await studio.list({ folderId: a.id, search: '', date: '2026-11-02', offset: 0, limit: 10 }))
-        .total,
-    ).toBe(0);
+      (
+        await studio.list({
+          folderId: a.id,
+          search: '',
+          date: fileDate,
+          offset: 0,
+          limit: 10,
+        })
+      ).total,
+    ).toBe(1);
+    expect(await catalog.request('studio', { action: 'days', folderId: a.id })).toContainEqual({
+      date: fileDate,
+      count: 1,
+    });
     const loc = await studio.location(a.id, item.assetId);
     const captureMs = new Date(2026, 10, 2, 11, 30).getTime();
     await catalog.request('studio', {
@@ -293,8 +306,15 @@ describe('real folder libraries', () => {
       ).total,
     ).toBe(1);
     expect(
-      (await studio.list({ folderId: a.id, search: '', fromTime: '12:00', offset: 0, limit: 10 }))
-        .total,
+      (
+        await studio.list({
+          folderId: a.id,
+          search: '',
+          fromTime: '12:00',
+          offset: 0,
+          limit: 10,
+        })
+      ).total,
     ).toBe(0);
   });
   it('copies camera sidecars with verified bytes, reuses repeated imports, and reconciles a rename interrupted before catalog commit', async () => {

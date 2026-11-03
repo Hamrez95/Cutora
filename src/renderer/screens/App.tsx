@@ -160,7 +160,7 @@ function LibraryOverview({ snapshot, onChooseSource, onChooseLibrary }: {
             <article className="stat-panel">
               <div className="stat-label"><span>{t('بکاپ مستقل', 'Independent backup')}</span><Disc3 size={16} /></div>
               <strong className="stat-value stat-value--text">{t(backupStateLabel(snapshot.backup.state), ({ pending: 'Pending', verified: 'Verified', offline: 'Offline', 'needs-review': 'Needs review', 'not-configured': 'Not configured', unknown: 'Not configured' } as Record<string, string>)[snapshot.backup.state] ?? 'Not configured')}</strong>
-              <span className="stat-caption">{snapshot.backup.state === 'verified' ? `${number(snapshot.backup.assetCount)} ${t('فایل', 'files')} · ${snapshot.backup.verifiedAt ? new Date(snapshot.backup.verifiedAt).toLocaleDateString(t('fa-IR', 'en-US')) : t('تاریخ نامشخص', 'Unknown date')}` : snapshot.backup.message ?? t('دیسک بکاپ جداگانه تنظیم نشده است', 'No separate backup drive configured')}</span>
+              <span className="stat-caption">{snapshot.backup.state === 'verified' ? `${number(snapshot.backup.assetCount)} ${t('فایل', 'files')} · ${snapshot.backup.verifiedAt ? new Date(snapshot.backup.verifiedAt).toLocaleDateString(t('fa-IR-u-ca-persian', 'en-US-u-ca-gregory')) : t('تاریخ نامشخص', 'Unknown date')}` : snapshot.backup.message ?? t('دیسک بکاپ جداگانه تنظیم نشده است', 'No separate backup drive configured')}</span>
             </article>
           </section>
 

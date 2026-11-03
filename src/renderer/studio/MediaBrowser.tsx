@@ -16,6 +16,7 @@ import {
 import type { FolderLibrary, FolderMedia, FolderQuery } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { errorText, MediaThumb } from './Primitives';
+import { DatePicker } from './DatePicker';
 
 interface Props {
   tagMode?: boolean;
@@ -70,7 +71,10 @@ export function MediaBrowser({
   const [height, setHeight] = useState(600);
   const grid = useRef<HTMLDivElement>(null);
   const request = useRef(0);
-  const [playback, setPlayback] = useState<{ url: string; token: string } | null>(null);
+  const [playback, setPlayback] = useState<{
+    url: string;
+    token: string;
+  } | null>(null);
   const [playError, setPlayError] = useState('');
   const query: FolderQuery = {
     ...(folder ? { folderId: folder.id } : {}),
@@ -206,16 +210,15 @@ export function MediaBrowser({
   return (
     <div className="s-browser">
       <div className="s-filterbar">
-        <label>
+        <div className="s-date-filter">
           <CalendarDays size={18} />
-          {t('روز فیلم‌برداری', 'Recorded on')}
-          <input
-            aria-label={t('روز فیلم‌برداری', 'Recording date')}
-            type="date"
+          <span>{t('روز فیلم‌برداری', 'Recorded on')}</span>
+          <DatePicker
+            label={t('روز فیلم‌برداری', 'Recording date')}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={setDate}
           />
-        </label>
+        </div>
         <label>
           <Clock3 size={18} />
           {t('از ساعت', 'From')}
@@ -276,7 +279,7 @@ export function MediaBrowser({
             >
               {t('روز', 'Day')} {number(i + 1)} ·{' '}
               {new Date(d.date + 'T12:00:00').toLocaleDateString(
-                locale === 'fa' ? 'fa-IR' : 'en-US',
+                locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory',
                 { month: 'short', day: 'numeric' },
               )}
             </button>
@@ -292,7 +295,7 @@ export function MediaBrowser({
         </span>
         <span>
           {t(
-            'بر اساس زمان فیلم‌برداری؛ زمان نامعلوم با تاریخ فایل نمایش داده می‌شه.',
+            'روز و ساعت از زمان ضبط خوانده می‌شه؛ اگر نباشه، از تاریخ فایل استفاده می‌کنیم.',
             'Sorted by recording time; unknown times show the file date.',
           )}
         </span>
@@ -376,9 +379,9 @@ export function MediaBrowser({
                         </div>
                         <div className="s-card-meta">
                           <Clock3 size={14} />
-                          {a.captureMs
-                            ? new Date(a.captureMs).toLocaleString(
-                                locale === 'fa' ? 'fa-IR' : 'en-US',
+                          {(a.captureMs ?? a.modifiedMs)
+                            ? new Date((a.captureMs ?? a.modifiedMs)!).toLocaleString(
+                                locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory',
                                 {
                                   month: 'short',
                                   day: 'numeric',
@@ -465,23 +468,27 @@ export function MediaBrowser({
             </button>
             <div className="s-inspector-date">
               <CalendarDays size={18} />
-              {inspected.captureMs
-                ? new Date(inspected.captureMs).toLocaleDateString(
-                    locale === 'fa' ? 'fa-IR' : 'en-US',
+              {(inspected.captureMs ?? inspected.modifiedMs)
+                ? new Date((inspected.captureMs ?? inspected.modifiedMs)!).toLocaleDateString(
+                    locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory',
                   )
                 : t('تاریخ ضبط نامعلوم', 'Unknown recording date')}
               <Clock3 size={17} />
-              {inspected.captureMs
-                ? new Date(inspected.captureMs).toLocaleTimeString(
-                    locale === 'fa' ? 'fa-IR' : 'en-US',
+              {(inspected.captureMs ?? inspected.modifiedMs)
+                ? new Date((inspected.captureMs ?? inspected.modifiedMs)!).toLocaleTimeString(
+                    locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory',
                     { hour: '2-digit', minute: '2-digit' },
                   )
                 : '—'}
             </div>
             <small>
-              {t('تاریخ فایل:', 'File date:')}{' '}
+              {inspected.captureMs == null
+                ? t('بر اساس تاریخ فایل:', 'Using file date:')
+                : t('تاریخ فایل:', 'File date:')}{' '}
               {inspected.modifiedMs
-                ? new Date(inspected.modifiedMs).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')
+                ? new Date(inspected.modifiedMs).toLocaleString(
+                    locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory',
+                  )
                 : '—'}
             </small>
             <h4>{t('تگ‌ها', 'Tags')}</h4>
@@ -587,13 +594,21 @@ export function MediaBrowser({
           <div role="menu" className="s-context-menu" onClick={(e) => e.stopPropagation()}>
             <strong dir="auto">{menu.fileName}</strong>
             {[
-              { label: t('پخش ویدئو', 'Play video'), icon: Play, run: () => setInspected(menu) },
+              {
+                label: t('پخش ویدئو', 'Play video'),
+                icon: Play,
+                run: () => setInspected(menu),
+              },
               {
                 label: t('تغییر اسم واقعی فایل', 'Rename file'),
                 icon: Pencil,
                 run: () => onRename(menu),
               },
-              { label: t('افزودن تگ', 'Add tag'), icon: Tag, run: () => onTag(menu) },
+              {
+                label: t('افزودن تگ', 'Add tag'),
+                icon: Tag,
+                run: () => onTag(menu),
+              },
               {
                 label: t('انتقال به کتابخانه…', 'Move to library…'),
                 icon: FolderInput,

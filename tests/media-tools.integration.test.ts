@@ -35,7 +35,8 @@ describe('FFmpeg local capability gate', () => {
 
       const status = await getMediaToolsStatus();
       expect(status).toMatchObject({ state: 'available', version: '9.0.2', license: 'GPLv3+' });
-      const preview = await probeAndPreviewMedia(videoPath);
+      expect((await getMediaToolsStatus(path.join(workspace, 'removed-tool', 'ffprobe.exe'))).state).toBe('available');
+      const preview = await probeAndPreviewMedia(videoPath, path.join(workspace, 'removed-tool', 'ffprobe.exe'));
       expect(preview.metadata.durationSeconds).toBe(2);
       expect(preview.metadata.streams.map((stream) => `${stream.type}:${stream.codec}`)).toEqual(['video:h264', 'audio:aac']);
       expect(preview.thumbnailDataUrl).toMatch(/^data:image\/jpeg;base64,/);

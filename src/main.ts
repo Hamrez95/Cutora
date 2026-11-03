@@ -1,3 +1,4 @@
+import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { BoundedTaskQueue } from './main/bounded-task-queue';
 import { FolderStudio } from './main/folder-studio';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, session, shell } from 'electron';
@@ -1013,6 +1014,7 @@ if (hasLock) {
       catch { return new Response(null, { status: 404 }); }
     });
     app.setAppUserModelId('com.cutora.local');
+    await repairInstalledDesktopShortcut().catch(() => console.warn('Desktop shortcut repair failed.'));
     settingsPath = path.join(app.getPath('userData'), 'settings.json');
     await mkdir(app.getPath('userData'), { recursive: true });
     installIpcHandlers();
