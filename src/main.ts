@@ -1,5 +1,6 @@
 import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
+import { connectPlan, disconnectPlan, planner } from './main/chatgpt-plan';
 import { ReelFactory } from './main/reel-factory';
 import { MediaAnalysisService } from './main/media-analysis';
 import { localVisionStatus } from './main/local-vision';
@@ -321,7 +322,29 @@ function installIpcHandlers(): void {
     if (process.platform !== 'win32' || !process.env.LOCALAPPDATA || closing) {
       throw new Error('ریل فکتوری در این محیط در دسترس نیست.');
     }
-    const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe');
+    const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe',
+      app.isPackaged ? path.join(process.resourcesPath, 'worker.py') :
+        path.join(app.getAppPath(), 'scripts', 'reel-factory', 'worker.py'));
+    if (action === 'connect') return connectPlan(app.getPath('userData'), url => shell.openExternal(url));
+    if (action === 'disconnect') return disconnectPlan();
+    if (action === 'usage') return shell.openExternal('https://chatgpt.com/settings/usage');
+    if (action === 'send-cloud' && studio && payload && typeof payload === 'object' &&
+        'model' in payload && 'sources' in payload) {
+      const activeStudio = studio;
+      const model = payload.model;
+      return factory.enqueue(payload.sources, (folder, asset) => activeStudio.location(folder, asset), async names => {
+        const access = planner(model);
+        const choice = await dialog.showMessageBox(mainWindow!, {
+          type: 'question', defaultId: 0, cancelId: 0, noLink: true,
+          message: 'متن گفتار و مدت جمله‌ها برای تدوین به ChatGPT ارسال شود؟',
+          detail: [access.model, 'از سهمیه یا اعتبار حساب استفاده می‌شود. فیلم، صدا و مسیر فایل ارسال نمی‌شود.',
+            'حداکثر یک درخواست برای هر ویدیوی گفتاری. مدیریت مصرف در تنظیمات ChatGPT.', ...names].join('\n'),
+          buttons: ['لغو', 'اجازه برای همین دسته'],
+        });
+        if (choice.response !== 1 || planner(model).token !== access.token) throw Error('ارسال لغو شد.');
+        return access;
+      });
+    }
     if (action === 'status') return factory.status(payload);
     if (action === 'open') {
       const failure = await shell.openPath(await factory.directory(payload));

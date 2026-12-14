@@ -71,13 +71,14 @@ export function MediaBrowser({
   const [toTime, setToTime] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [reelBatch, setReelBatch] = useState<ReelBatch | null>(null);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [sendingReels, setSendingReels] = useState(false);
   useEffect(() => {
     const id = localStorage.getItem('cutora-reel-factory-batch');
     let active = true;
     if (id) void window.cutora.reelFactoryStatus(id).then((status) => {
       if (active) setReelBatch((current) => current ?? status);
-    }).catch(() => undefined);
+    }).catch(() => { if (active) setStatusUnavailable(true); });
     return () => { active = false; };
   }, []);
   const activeReelBatch = reelBatch?.items.some(({ state }) =>
@@ -88,8 +89,8 @@ export function MediaBrowser({
     let active = true;
     const timer = setInterval(() => {
       void window.cutora.reelFactoryStatus(reelBatchId).then((status) => {
-        if (active) setReelBatch(status);
-      }).catch(() => undefined);
+        if (active) { setReelBatch(status); setStatusUnavailable(false); }
+      }).catch(() => { if (active) setStatusUnavailable(true); });
     }, 2500);
     return () => { active = false; clearInterval(timer); };
   }, [reelBatchId]);
@@ -243,24 +244,57 @@ export function MediaBrowser({
   };
   const picked = assets.filter((a) => selected.has(`${a.folderId}:${a.assetId}`));
   const pickedVideos = picked.filter((a) => a.mediaKind === 'video');
+  const [models, setModels] = useState<{ slug: string; name: string }[]>([]);
+  const [connecting, setConnecting] = useState(false);
+  const [model, setModel] = useState('');
+  const toggleConnection = async () => {
+    setConnecting(true);
+    try {
+      if (models.length) {
+        await window.cutora.disconnectChatGPT();
+        setModels([]);
+        setModel('');
+      } else {
+        const choices = await window.cutora.connectChatGPT();
+        setModels(choices);
+        setModel(choices[0].slug);
+      }
+    } catch (error) { onError(errorText(error)); }
+    finally { setConnecting(false); }
+  };
   const sendReels = async () => {
     if (sendingReels || !pickedVideos.length) return;
     setSendingReels(true);
     try {
       const batch = await window.cutora.sendToReelFactory(
-        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })),
+        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })), model || undefined,
       );
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       setReelBatch(batch);
+      setStatusUnavailable(false);
     } catch (error) {
       onError(errorText(error));
     } finally { setSendingReels(false); }
   };
   const reelSendButton = (
-    <button className="s-button" disabled={sendingReels || !pickedVideos.length} onClick={() => void sendReels()}>
+    <>
+    <button className="s-button" disabled={sendingReels || connecting} onClick={() => void toggleConnection()}>
+      {connecting ? t('ورود را در مرورگر کامل کنید…', 'Finish in browser…') :
+        models.length ? t('قطع اتصال ChatGPT', 'Disconnect ChatGPT') : t('ورود با ChatGPT', 'Sign in with ChatGPT')}
+    </button>
+    {models.length > 0 && <button className="s-button" onClick={() => void window.cutora.chatGPTUsage()}>
+      {t('مدیریت مصرف', 'Manage usage')}
+    </button>}
+    <select className="s-button" aria-label={t('مدل تدوین', 'Editing model')}
+      disabled={connecting || sendingReels} value={model} onChange={event => setModel(event.target.value)}>
+      <option value="">{t('محلی · Qwen', 'Local · Qwen')}</option>
+      {models.map(m => <option key={m.slug} value={m.slug}>{m.name}</option>)}
+    </select>
+    <button className="s-button" disabled={connecting || sendingReels || !pickedVideos.length} onClick={() => void sendReels()}>
       <Film size={18} />
       {sendingReels ? t('در حال ارسال…', 'Sending…') : t('ارسال به ریل فکتوری', 'Send to Reel Factory')}
     </button>
+    </>
   );
   const rowHeight = 300;
   const rows = Math.ceil(assets.length / columns);
@@ -656,10 +690,11 @@ export function MediaBrowser({
           </button>
         </div>
       )}
+      {statusUnavailable && <p role="alert">{t('وضعیت فعلی ریل فکتوری در دسترس نیست. اطلاعات قبلی ممکن است تغییر کرده باشد.', 'Reel Factory status unavailable. Previous data may be stale.')}</p>}
       {reelBatch && (
         <section className="s-reel-batch">
           <div className="s-selection">
-          <strong>{t('ریل فکتوری', 'Reel Factory')}</strong>
+          <strong>{t('ریل فکتوری', 'Reel Factory')} · {reelBatch.chatgptModel || 'Qwen'}</strong>
           <span>
             {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
             {' · '}
@@ -674,6 +709,7 @@ export function MediaBrowser({
           <button className="s-icon" aria-label={t('بستن پیگیری', 'Dismiss batch status')} onClick={() => {
             localStorage.removeItem('cutora-reel-factory-batch');
             setReelBatch(null);
+            setStatusUnavailable(false);
           }}>
             <X size={18} />
           </button>
@@ -681,6 +717,15 @@ export function MediaBrowser({
           {reelBatch.items.map((item, index) => (
             <div className="s-reel-batch-item" key={index}>
               <span dir="auto">{item.name}</span>
+              {item.state === 'queued' && <small>{t('در صف', 'Queued')}</small>}
+              {item.state === 'preparing' && <small>{t('آماده‌سازی محلی', 'Preparing locally')}</small>}
+              {item.state === 'transcribing' && <small>{t('تشخیص گفتار روی رایانه', 'Transcribing locally')}</small>}
+              {item.state === 'planning' && <small>{t('انتخاب برش‌ها با', 'Selecting cuts with')} {reelBatch.chatgptModel || 'Qwen'}</small>}
+              {item.state === 'rendering' && <small>{t('ساخت پیش‌نمایش', 'Rendering preview')}</small>}
+              {item.reason === 'chatgpt-auth' && <small>{t('ورود به ChatGPT را تکرار کنید', 'Sign in to ChatGPT again')}</small>}
+              {item.reason === 'chatgpt-limit' && <button className="s-button" onClick={() => void window.cutora.chatGPTUsage()}>
+                {t('محدودیت درخواست یا سهمیه · مدیریت مصرف', 'Request or usage limit · Manage usage')}</button>}
+              {item.reason === 'chatgpt-unavailable' && <small>{t('پاسخ معتبر دریافت نشد؛ اتصال و مدل را بررسی کنید', 'No valid response. Check connection and model.')}</small>}
               {item.reason === 'no-speech' && <small>{t('گفتار پیدا نشد', 'No speech detected')}</small>}
               {item.reason === 'plan-unavailable' && <small>{t('متن آماده است؛ سناریو نیاز به بررسی دارد', 'Transcript ready; review the story plan')}</small>}
               {item.reason === 'source-changed' && <small>{t('فایل منبع تغییر کرده', 'Source file changed')}</small>}

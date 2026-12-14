@@ -4,7 +4,7 @@ import type { ForgeConfig } from '@electron-forge/shared-types';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: { unpack: '**/*.node' },
-    extraResource: ['.tools/runtime/ffmpeg', 'assets/cutora.ico'],
+    extraResource: ['.tools/runtime/ffmpeg', 'assets/cutora.ico', 'scripts/reel-factory/worker.py'],
     name: 'Cutora',
     icon: 'assets/cutora.ico',
     executableName: 'Cutora',

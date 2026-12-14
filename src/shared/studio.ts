@@ -52,15 +52,19 @@ export interface FolderTransferPlan {
 }
 export interface ReelSource { folderId: string; assetId: string }
 export interface ReelBatch {
+  chatgptModel?: string;
   id: string;
   items: Array<{
     name: string;
     state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
-    reason?: 'no-speech' | 'plan-unavailable' | 'source-changed' | 'plan-changed' | 'runtime';
+    reason?: 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'plan-unavailable' | 'source-changed' | 'plan-changed' | 'runtime';
   }>;
 }
 export interface StudioApi {
-  sendToReelFactory(sources: ReelSource[]): Promise<ReelBatch>;
+  connectChatGPT(): Promise<{ slug: string; name: string }[]>;
+  disconnectChatGPT(): Promise<void>;
+  chatGPTUsage(): Promise<void>;
+  sendToReelFactory(sources: ReelSource[], model?: string): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   openReelFactoryPreview(id: string, index: number): Promise<void>;

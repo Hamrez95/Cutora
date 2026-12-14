@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ReelBatch, ReelSource } from '../shared/studio';
@@ -27,7 +27,8 @@ export function reelSelection(payload: unknown): ReelSource[] {
 }
 
 export class ReelFactory {
-  constructor(private readonly root: string, private readonly ffmpegPath: string) {}
+  constructor(private readonly root: string, private readonly ffmpegPath: string,
+    private readonly bundledWorker?: string) {}
 
   private batch(id: unknown) {
     if (typeof id !== 'string' || !uuid.test(id)) throw new Error('شناسهٔ دسته معتبر نیست.');
@@ -36,7 +37,7 @@ export class ReelFactory {
 
   private async runtime() {
     const python = path.join(this.root, 'win-venv', 'Scripts', 'python.exe');
-    const worker = path.join(this.root, 'cutora-worker.py');
+    const worker = this.bundledWorker ?? path.join(this.root, 'cutora-worker.py');
     try {
       await Promise.all([python, worker].map(async (file) => {
         await assertNoReparsePath(file);
@@ -80,10 +81,11 @@ export class ReelFactory {
   async approve(id: unknown, index: unknown) {
     const item = await this.item(id, index);
     if (item.batch.items[item.index].state !== 'preview-ready') throw new Error('پیش‌نمایش آمادهٔ تأیید نیست.');
-    await this.launch(await this.runtime(), item.dir, item.batch.id, String(item.index + 1));
+    await this.launch(await this.runtime(), item.dir, undefined, item.batch.id, String(item.index + 1));
   }
 
-  async enqueue(payload: unknown, locate: FolderStudio['location']): Promise<ReelBatch> {
+  async enqueue(payload: unknown, locate: FolderStudio['location'],
+    authorize?: (names: string[]) => Promise<{ model: string; token: string }>): Promise<ReelBatch> {
     const selection = reelSelection(payload);
     const runtime = await this.runtime();
     const inputs = [];
@@ -96,6 +98,14 @@ export class ReelFactory {
       hashes.add(location.sha256);
       inputs.push({ file, sha256: location.sha256, bytes: location.sizeBytes, name: path.basename(file) });
     }
+    if (authorize) {
+      const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
+      if (createHash('sha256').update(code).digest('hex') !==
+          '1cb1cdadefc858f39ba6340abd517be6443d30b6b88c47885763d90a7c95c5b4') {
+        throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
+      }
+    }
+    const access = await authorize?.(inputs.map(item => item.name));
     const id = randomUUID();
     const dir = this.batch(id);
     const parent = path.dirname(dir);
@@ -103,11 +113,11 @@ export class ReelFactory {
     await mkdir(parent, { recursive: true });
     await assertNoReparsePath(parent);
     await mkdir(dir);
-    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs }), { flag: 'wx' });
-    const batch: ReelBatch = { id, items: inputs.map(({ name }) => ({ name, state: 'queued' })) };
+    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, chatgptModel: access?.model }), { flag: 'wx' });
+    const batch: ReelBatch = { id, chatgptModel: access?.model, items: inputs.map(({ name }) => ({ name, state: 'queued' })) };
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
     try {
-      await this.launch(runtime, dir, id);
+      await this.launch(runtime, dir, access && JSON.stringify({ ...access, hashes: [...hashes] }), id);
     } catch (error) {
       await writeFile(path.join(dir, 'status.json'), JSON.stringify({
         id, items: batch.items.map(({ name }) => ({ name, state: 'failed' })),
@@ -117,7 +127,7 @@ export class ReelFactory {
     return batch;
   }
 
-  private async launch(runtime: Awaited<ReturnType<ReelFactory['runtime']>>, dir: string, ...args: string[]) {
+  private async launch(runtime: Awaited<ReturnType<ReelFactory['runtime']>>, dir: string, credentials: string | undefined, ...args: string[]) {
     const logPath = path.join(dir, 'worker.log');
     const log = await open(logPath, 'ax').catch(async (error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST') throw error;
@@ -130,15 +140,21 @@ export class ReelFactory {
           cwd: this.root,
           detached: true,
           windowsHide: true,
-          stdio: ['ignore', log.fd, log.fd],
+          stdio: [credentials ? 'pipe' : 'ignore', log.fd, log.fd],
           env: {
             ...process.env,
+            CUTORA_REEL_ROOT: this.root,
             PATH: [path.isAbsolute(this.ffmpegPath) ? path.dirname(this.ffmpegPath) : '', process.env.PATH]
               .filter(Boolean).join(path.delimiter),
           },
         });
         child.once('error', reject);
-        child.once('spawn', () => { child.unref(); resolve(); });
+        child.stdin?.once('error', reject);
+        child.once('spawn', () => {
+          child.unref();
+          if (credentials && child.stdin) child.stdin.end(credentials + '\n', resolve);
+          else resolve();
+        });
       });
     } finally {
       await log.close();

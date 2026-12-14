@@ -23,7 +23,12 @@ const api: CutoraApi = {
   revealProduction: (id) => ipcRenderer.invoke('cutora:production', 'reveal', { id }),
   openProductionResolve: () => ipcRenderer.invoke('cutora:production', 'open-resolve'),
   copyProductionDirectorRequest: (id,version) => ipcRenderer.invoke('cutora:production','copy-director-request',{id,version}),
-  sendToReelFactory: (sources) => ipcRenderer.invoke('cutora:reel-factory', 'send', sources),
+  connectChatGPT: () => ipcRenderer.invoke('cutora:reel-factory', 'connect'),
+  disconnectChatGPT: () => ipcRenderer.invoke('cutora:reel-factory', 'disconnect'),
+  chatGPTUsage: () => ipcRenderer.invoke('cutora:reel-factory', 'usage'),
+  sendToReelFactory: (sources, model) => model
+    ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model })
+    : ipcRenderer.invoke('cutora:reel-factory', 'send', sources),
   reelFactoryStatus: (id) => ipcRenderer.invoke('cutora:reel-factory', 'status', id),
   openReelFactoryBatch: (id) => ipcRenderer.invoke('cutora:reel-factory', 'open', id),
   openReelFactoryPreview: (id, index) => ipcRenderer.invoke('cutora:reel-factory', 'preview', { id, index }),

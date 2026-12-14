@@ -1,0 +1,68 @@
+"""Synthetic only. Run with the Reel Factory venv and CUTORA_REEL_ROOT set."""
+import json
+import unittest
+from unittest.mock import patch
+
+import worker
+
+ACCESS = {"model": "fixture", "token": "synthetic-only"}
+ROWS = [{"text": "نمونه", "s": 0, "e": 5}, {"text": "پایان", "s": 6, "e": 10}]
+
+
+def completed(ranges):
+    draft = {"ranges": ranges, "title": "عنوان", "caption": "متن"}
+    part = {"type": "output_text", "text": json.dumps(draft)}
+    event = {"type": "response.completed", "response": {
+        "status": "completed", "output": [{"type": "message", "content": [part]}]}}
+    return b"data: " + json.dumps(event).encode() + b"\n"
+
+
+class Stream(list):
+    status = 200
+
+
+@patch.object(worker, "ollama_json", side_effect=AssertionError("local fallback"))
+@patch.object(worker.http.client, "HTTPSConnection")
+class PlanTest(unittest.TestCase):
+    def test_edit(self, https, _):
+        conn = https.return_value
+        conn.getresponse.return_value = Stream([b"event: response.completed", completed([[1, 1], [0, 0]])])
+        with patch.object(worker.transcribe, "load_sentences", return_value=ROWS), \
+                patch.object(worker.transcribe, "load_tokens", return_value=ROWS):
+            plan = worker.make_plan("private-name.mp4", ACCESS)
+        self.assertEqual(plan["segments"], [[1, 1], [0, 0]])
+        self.assertEqual(conn.request.call_count, 1)
+        body = json.loads(conn.request.call_args.args[2])
+        self.assertFalse(body["store"])
+        self.assertTrue(body["stream"])
+        self.assertNotIn("private-name", str(body))
+        self.assertNotIn(ACCESS["token"], str(body))
+        self.assertEqual(body["model"], ACCESS["model"])
+
+    def test_reject_invalid_or_interrupted(self, https, _):
+        for line in (completed([[3, 5]]), completed([[0, 1], [1, 1]]),
+                     b'data: {"type":"response.incomplete"}', b'data: {"type":"response.output_text.delta"}'):
+            https.return_value.getresponse.return_value = Stream([line])
+            with self.assertRaisesRegex(worker.NeedsReview, 'chatgpt-unavailable'):
+                worker.chatgpt_plan(ACCESS, ROWS, ROWS)
+
+    def test_limits(self, https, _):
+        for status, reason in [(401, "auth"), (403, "auth"), (429, "limit"), (500, "unavailable")]:
+            https.return_value.getresponse.return_value.status = status
+            with self.assertRaisesRegex(worker.NeedsReview, "chatgpt-" + reason):
+                worker.chatgpt_plan(ACCESS, ROWS, ROWS)
+        https.return_value.getresponse.return_value = Stream([
+            b'data: {"type":"response.failed","code":"subscription_sharing_usage_limit_exceeded"}'])
+        with self.assertRaisesRegex(worker.NeedsReview, "chatgpt-limit"):
+            worker.chatgpt_plan(ACCESS, ROWS, ROWS)
+
+    def test_silence_no_network(self, https, _):
+        with patch.object(worker.transcribe, "load_sentences", return_value=[]), \
+                patch.object(worker.transcribe, "load_tokens", return_value=[]), \
+                self.assertRaisesRegex(worker.NeedsReview, "no-speech"):
+            worker.make_plan(None, ACCESS)
+        https.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
