@@ -1,0 +1,147 @@
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { ReelBatch, ReelSource } from '../shared/studio';
+import type { FolderStudio } from './folder-studio';
+import { assertNoReparsePath } from './library';
+import { resolveMediaLocation } from './media-location';
+
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+export function reelSelection(payload: unknown): ReelSource[] {
+  if (!Array.isArray(payload) || !payload.length || payload.length > 50) {
+    throw new Error('برای هر دسته ۱ تا ۵۰ ویدیو انتخاب کن.');
+  }
+  const sources = new Map<string, ReelSource>();
+  for (const value of payload) {
+    if (!value || typeof value !== 'object' ||
+      typeof value.folderId !== 'string' || !uuid.test(value.folderId) ||
+      typeof value.assetId !== 'string' || !uuid.test(value.assetId)) {
+      throw new Error('شناسهٔ فایل یا کتابخانه معتبر نیست.');
+    }
+    const { folderId, assetId } = value;
+    sources.set(`${folderId}:${assetId}`, { folderId, assetId });
+  }
+  return [...sources.values()];
+}
+
+export class ReelFactory {
+  constructor(private readonly root: string, private readonly ffmpegPath: string) {}
+
+  private batch(id: unknown) {
+    if (typeof id !== 'string' || !uuid.test(id)) throw new Error('شناسهٔ دسته معتبر نیست.');
+    return path.join(this.root, 'batches', id);
+  }
+
+  private async runtime() {
+    const python = path.join(this.root, 'win-venv', 'Scripts', 'python.exe');
+    const worker = path.join(this.root, 'cutora-worker.py');
+    try {
+      await Promise.all([python, worker].map(async (file) => {
+        await assertNoReparsePath(file);
+        if (!(await lstat(file)).isFile()) throw new Error('Runtime missing');
+      }));
+    } catch {
+      throw new Error('محیط محلی ریل فکتوری آماده نیست. راهنمای راه‌اندازی ویندوز را ببین.');
+    }
+    return { python, worker };
+  }
+
+  async status(id: unknown): Promise<ReelBatch> {
+    const file = path.join(this.batch(id), 'status.json');
+    await assertNoReparsePath(file);
+    return JSON.parse(await readFile(file, 'utf8')) as ReelBatch;
+  }
+
+  async directory(id: unknown) {
+    const dir = this.batch(id);
+    await assertNoReparsePath(dir);
+    if (!(await lstat(dir)).isDirectory()) throw new Error('پوشهٔ دسته پیدا نشد.');
+    return dir;
+  }
+
+  private async item(id: unknown, index: unknown) {
+    const batch = await this.status(id);
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || !batch.items[index]) {
+      throw new Error('شمارهٔ ویدیو معتبر نیست.');
+    }
+    return { dir: await this.directory(id), batch, index };
+  }
+
+  async preview(id: unknown, index: unknown) {
+    const item = await this.item(id, index);
+    const file = path.join(item.dir, `preview-${String(item.index + 1).padStart(2, '0')}.mp4`);
+    await assertNoReparsePath(file);
+    if (!(await lstat(file)).isFile()) throw new Error('پیش‌نمایش پیدا نشد.');
+    return file;
+  }
+
+  async approve(id: unknown, index: unknown) {
+    const item = await this.item(id, index);
+    if (item.batch.items[item.index].state !== 'preview-ready') throw new Error('پیش‌نمایش آمادهٔ تأیید نیست.');
+    await this.launch(await this.runtime(), item.dir, item.batch.id, String(item.index + 1));
+  }
+
+  async enqueue(payload: unknown, locate: FolderStudio['location']): Promise<ReelBatch> {
+    const selection = reelSelection(payload);
+    const runtime = await this.runtime();
+    const inputs = [];
+    const hashes = new Set<string>();
+    for (const source of selection) {
+      const location = await locate(source.folderId, source.assetId);
+      if (location.mediaKind !== 'video') throw new Error('ریل فکتوری فقط ویدیو را می‌پذیرد.');
+      if (hashes.has(location.sha256)) continue;
+      const file = await resolveMediaLocation(location.root, location.relativePath);
+      hashes.add(location.sha256);
+      inputs.push({ file, sha256: location.sha256, bytes: location.sizeBytes, name: path.basename(file) });
+    }
+    const id = randomUUID();
+    const dir = this.batch(id);
+    const parent = path.dirname(dir);
+    await assertNoReparsePath(this.root);
+    await mkdir(parent, { recursive: true });
+    await assertNoReparsePath(parent);
+    await mkdir(dir);
+    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs }), { flag: 'wx' });
+    const batch: ReelBatch = { id, items: inputs.map(({ name }) => ({ name, state: 'queued' })) };
+    await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
+    try {
+      await this.launch(runtime, dir, id);
+    } catch (error) {
+      await writeFile(path.join(dir, 'status.json'), JSON.stringify({
+        id, items: batch.items.map(({ name }) => ({ name, state: 'failed' })),
+      }));
+      throw error;
+    }
+    return batch;
+  }
+
+  private async launch(runtime: Awaited<ReturnType<ReelFactory['runtime']>>, dir: string, ...args: string[]) {
+    const logPath = path.join(dir, 'worker.log');
+    const log = await open(logPath, 'ax').catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error;
+      await assertNoReparsePath(logPath);
+      return open(logPath, 'a');
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(runtime.python, ['-X', 'utf8', '-u', runtime.worker, ...args], {
+          cwd: this.root,
+          detached: true,
+          windowsHide: true,
+          stdio: ['ignore', log.fd, log.fd],
+          env: {
+            ...process.env,
+            PATH: [path.isAbsolute(this.ffmpegPath) ? path.dirname(this.ffmpegPath) : '', process.env.PATH]
+              .filter(Boolean).join(path.delimiter),
+          },
+        });
+        child.once('error', reject);
+        child.once('spawn', () => { child.unref(); resolve(); });
+      });
+    } finally {
+      await log.close();
+    }
+  }
+}

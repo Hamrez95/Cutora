@@ -4,6 +4,7 @@ import { AnalysisPanel } from '../src/renderer/studio/AnalysisPanel';
 import { MotionTitle } from '../src/renderer/production/MotionTitle';
 import type { FolderMedia } from '../src/shared/studio';
 import { StudioApp } from '../src/renderer/studio/StudioApp';
+import { MediaBrowser } from '../src/renderer/studio/MediaBrowser';
 import { LanguageProvider, useLanguage } from "../src/renderer/i18n";
 import ProductionStudio from "../src/renderer/production/ProductionStudio";
 import "@fontsource-variable/inter/wght.css";
@@ -29,7 +30,11 @@ function Harness() {
       >
         Theme
       </button>
-      {location.search.includes('folder-edit')?<StudioApp/>:location.search.includes('analysis')?<AnalysisHarness/>:<ProductionStudio mode="desk" search="" />}
+      {location.search.includes('reel-factory') ? (
+        <MediaBrowser tagMode folder={null} tag="کاشی‌کاری آزمایشی" search="" revision={0}
+          onError={(error) => { document.body.dataset.fixtureError = error; }}
+          onTag={() => {}} onRename={() => {}} onDelete={async () => false} onTransfer={() => {}} />
+      ) : location.search.includes('folder-edit')?<StudioApp/>:location.search.includes('analysis')?<AnalysisHarness/>:<ProductionStudio mode="desk" search="" />}
     </div>
   );
 }

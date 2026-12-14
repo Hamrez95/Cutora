@@ -9,7 +9,7 @@ const {
   FolderStudio,
   CatalogWorkerClient,
   prepareLibrary,
-  ProductionService,
+  ProductionService, ReelFactory,
   MediaAnalysisService, fusionTitle, motionPreview,
 } = require("../.vite/test-worker/studio-native-api.cjs");
 let root = require("node:fs").mkdtempSync(
@@ -79,6 +79,8 @@ app
     const command = (action, p = {}) =>
       catalog.request("production", { action, ...p });
     const analysis = new MediaAnalysisService(catalog,()=>probe,()=>{});
+    const reels = new ReelFactory(path.join(process.env.LOCALAPPDATA || root, 'Cutora-ReelFactory'), probe);
+    let reelBatch;
     let chosenRoot=null;
     const replacement=path.join(root,'replacement');await fs.mkdir(replacement);await fs.copyFile(video,path.join(replacement,'renamed.mp4'));
     ipcMain.handle("production-test", async (e, action, ...a) => {
@@ -112,6 +114,13 @@ app
       if (action === "listFolders") return studio.folders();
       if (action === "listLibraryLabels") return [];
       if (action === "listFolderMedia") return studio.list(a[0]);
+      if (action === "folderDays") return [];
+      if (action === "sendToReelFactory") {
+        reelBatch = await reels.enqueue(a[0], (folderId, assetId) => studio.location(folderId, assetId));
+        return reelBatch;
+      }
+      if (action === "reelFactoryStatus") return reels.status(a[0]);
+      if (action === "approveReelFactoryPreview") return reels.approve(a[0], a[1]);
       if (action === "folderThumbnail") {
         const png = await fs.readFile(path.join(root, "fixture.png"));
         return {
@@ -196,7 +205,7 @@ app
     await until("!!document.querySelector('.p-resolve')");
     await click("ساخت بستهٔ تدوین");
     await until("document.querySelector('.p-resolve .p-success')!==null");
-    await click("کپی درخواست تدوین برای Codex");
+    await click("کپی درخواست تدوین برای جارویس یا Codex");
     await until(
       "document.querySelector('.p-director-handoff')?.textContent.includes('درخواست کپی شد')",
     );
@@ -298,6 +307,47 @@ app
     if((await studio.folders())[0].root!==await fs.realpath(replacement))throw new Error('Folder path was not persisted');
     if(!(await fs.stat(video)).isFile())throw new Error('Old source was altered');
     results.push('folder-edit-path-picker-cancel-save-real-rescan');
+    if (process.env.CUTORA_REEL_FACTORY_SMOKE === '1') {
+      const fixture = path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory', 'fixture');
+      const tagged = path.join(root, 'tagged');
+      await fs.mkdir(tagged);
+      for (const name of ['synthetic-persian.mp4', 'silent.mp4']) await fs.copyFile(path.join(fixture, name), path.join(tagged, name));
+      const reelFolder = await studio.create('Reel Factory fixtures', 'mint', tagged);
+      await studio.scan(reelFolder.id);
+      await studio.waitUntilIdle();
+      const page = await studio.list({ folderId: reelFolder.id, search: '', offset: 0, limit: 10 });
+      for (const asset of page.items) {
+        await catalog.request('add-asset-label', { assetId: asset.assetId, name: 'کاشی‌کاری آزمایشی', kind: 'topic' });
+      }
+      await js("localStorage.setItem('cutora-locale', 'fa')");
+      await win.loadFile(path.resolve('.vite/production-ui/tests/production-ui.html'), { query: { 'reel-factory': '1' } });
+      await until("document.querySelectorAll('.s-media-card').length===2");
+      await click('انتخاب همه');
+      await click('ارسال به ریل فکتوری');
+      await until("!!document.querySelector('.s-reel-batch')");
+      const waitFor = async (condition) => {
+        const stop = Date.now() + 180000;
+        while (Date.now() < stop) {
+          if (await js(condition)) return;
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+        throw new Error('Reel batch timed out: ' + JSON.stringify(await reels.status(reelBatch.id)));
+      };
+      await waitFor("document.querySelector('.s-reel-batch')?.textContent.includes('گفتار پیدا نشد') && document.querySelector('.s-reel-batch')?.textContent.includes('پخش پیش‌نمایش')");
+      await click('تأیید و رندر نهایی');
+      await waitFor("!document.querySelector('.s-reel-batch')?.textContent.includes('پخش پیش‌نمایش') && !document.querySelector('.s-reel-batch')?.textContent.includes('در حال رندر نهایی')");
+      const complete = await reels.status(reelBatch.id);
+      if (complete.items.length !== 2 || !complete.items.some((item) => item.state === 'delivered') ||
+        !complete.items.some((item) => item.reason === 'no-speech')) throw new Error(JSON.stringify(complete));
+      const directory = await reels.directory(reelBatch.id);
+      const delivered = complete.items.findIndex((item) => item.state === 'delivered') + 1;
+      const output = path.join(directory, 'deliverable-' + String(delivered).padStart(2, '0'));
+      for (const name of ['reel.mp4', 'cover.png', 'subtitles.srt', 'title.txt', 'caption.txt']) {
+        if (!(await fs.stat(path.join(output, name))).size) throw new Error('Missing output: ' + name);
+      }
+      console.log('Reel batch:', reelBatch.id);
+      results.push('filtered-two-video-reel-batch-preview-and-final');
+    }
     const overflow = await js(
       "document.documentElement.scrollWidth>window.innerWidth+1",
     );

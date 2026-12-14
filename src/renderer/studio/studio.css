@@ -866,6 +866,43 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.s-reel-batch {
+  position: absolute;
+  inset-inline: 8px;
+  top: 8px;
+  z-index: 4;
+  width: min(660px, calc(100% - 16px));
+  margin-inline: auto;
+  max-height: 45%;
+  overflow: auto;
+  border: 1px solid var(--s-line);
+  border-radius: 16px;
+  background: var(--s-surface);
+  box-shadow: 0 6px 45px #4c326126;
+}
+.s-reel-batch .s-selection {
+  position: static;
+  transform: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.s-reel-batch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--s-line);
+}
+.s-reel-batch-item > span {
+  flex: 1;
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
 .s-tag-collection {
   display: flex;
   gap: 12px;

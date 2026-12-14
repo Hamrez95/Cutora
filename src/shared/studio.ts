@@ -50,7 +50,21 @@ export interface FolderTransferPlan {
   destinationFolderId: string | null;
   state: string;
 }
+export interface ReelSource { folderId: string; assetId: string }
+export interface ReelBatch {
+  id: string;
+  items: Array<{
+    name: string;
+    state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
+    reason?: 'no-speech' | 'plan-unavailable' | 'source-changed' | 'plan-changed' | 'runtime';
+  }>;
+}
 export interface StudioApi {
+  sendToReelFactory(sources: ReelSource[]): Promise<ReelBatch>;
+  reelFactoryStatus(id: string): Promise<ReelBatch>;
+  openReelFactoryBatch(id: string): Promise<void>;
+  openReelFactoryPreview(id: string, index: number): Promise<void>;
+  approveReelFactoryPreview(id: string, index: number, locale: 'fa' | 'en'): Promise<boolean>;
   folderDays(folderId: string | null): Promise<Array<{ date: string; count: number }>>;
   updateFolder(id: string, name: string, color: FolderColor, root?: string): Promise<void>;
   chooseFolderRoot(id: string): Promise<string | null>;

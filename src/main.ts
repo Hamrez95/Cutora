@@ -1,5 +1,6 @@
 import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
+import { ReelFactory } from './main/reel-factory';
 import { MediaAnalysisService } from './main/media-analysis';
 import { localVisionStatus } from './main/local-vision';
 import { probeResolveCapabilities } from './main/resolve-capabilities';
@@ -314,6 +315,42 @@ function installIpcHandlers(): void {
       if(chosen.canceled||!chosen.filePaths[0])return null;
       return service.importOutput(String(p.id),Number(p.version),chosen.filePaths[0]);
     });} finally {productionWork--;}
+  });
+  ipcMain.handle('cutora:reel-factory', async (event, action: unknown, payload: unknown) => {
+    assertTrustedSender(event);
+    if (process.platform !== 'win32' || !process.env.LOCALAPPDATA || closing) {
+      throw new Error('ریل فکتوری در این محیط در دسترس نیست.');
+    }
+    const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe');
+    if (action === 'status') return factory.status(payload);
+    if (action === 'open') {
+      const failure = await shell.openPath(await factory.directory(payload));
+      if (failure) throw new Error('پوشهٔ ریل فکتوری باز نشد.');
+      return;
+    }
+    if (action === 'preview' || action === 'approve') {
+      if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');
+      const { id, index, locale } = payload as Record<string, unknown>;
+      if (action === 'preview') {
+        const failure = await shell.openPath(await factory.preview(id, index));
+        if (failure) throw new Error('پیش‌نمایش باز نشد.');
+        return;
+      }
+      await factory.preview(id, index);
+      const fa = locale !== 'en';
+      const choice = await dialog.showMessageBox(mainWindow!, {
+        type: 'question',
+        message: fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
+        buttons: fa ? ['بازگشت', 'تأیید و رندر'] : ['Back', 'Approve and render'],
+        defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (choice.response !== 1) return false;
+      await factory.approve(id, index);
+      return true;
+    }
+    const activeStudio = studio;
+    if (action !== 'send' || !activeStudio) throw new Error('کتابخانه یا درخواست در دسترس نیست.');
+    return factory.enqueue(payload, (folderId, assetId) => activeStudio.location(folderId, assetId));
   });
   ipcMain.handle('cutora:studio', async (event, action: unknown, payload: unknown = {}) => {
     assertTrustedSender(event);

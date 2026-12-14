@@ -4,6 +4,7 @@ import {
   Check,
   Clock3,
   Copy,
+  Film,
   Folder,
   FolderInput,
   MoreVertical,
@@ -14,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { FolderLibrary, FolderMedia, FolderQuery } from '../../shared/studio';
+import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { errorText, MediaThumb } from './Primitives';
 import { DatePicker } from './DatePicker';
@@ -69,6 +70,29 @@ export function MediaBrowser({
   const [fromTime, setFromTime] = useState('');
   const [toTime, setToTime] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [reelBatch, setReelBatch] = useState<ReelBatch | null>(null);
+  const [sendingReels, setSendingReels] = useState(false);
+  useEffect(() => {
+    const id = localStorage.getItem('cutora-reel-factory-batch');
+    let active = true;
+    if (id) void window.cutora.reelFactoryStatus(id).then((status) => {
+      if (active) setReelBatch((current) => current ?? status);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  const activeReelBatch = reelBatch?.items.some(({ state }) =>
+    ['queued', 'preparing', 'transcribing', 'planning', 'rendering', 'finalizing'].includes(state));
+  const reelBatchId = reelBatch?.id;
+  useEffect(() => {
+    if (!reelBatchId) return;
+    let active = true;
+    const timer = setInterval(() => {
+      void window.cutora.reelFactoryStatus(reelBatchId).then((status) => {
+        if (active) setReelBatch(status);
+      }).catch(() => undefined);
+    }, 2500);
+    return () => { active = false; clearInterval(timer); };
+  }, [reelBatchId]);
   const [inspected, setInspected] = useState<FolderMedia | null>(null);
   const previewVideo=useRef<HTMLVideoElement>(null);
   const [deleting, setDeleting] = useState(false);
@@ -218,6 +242,26 @@ export function MediaBrowser({
     }
   };
   const picked = assets.filter((a) => selected.has(`${a.folderId}:${a.assetId}`));
+  const pickedVideos = picked.filter((a) => a.mediaKind === 'video');
+  const sendReels = async () => {
+    if (sendingReels || !pickedVideos.length) return;
+    setSendingReels(true);
+    try {
+      const batch = await window.cutora.sendToReelFactory(
+        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })),
+      );
+      localStorage.setItem('cutora-reel-factory-batch', batch.id);
+      setReelBatch(batch);
+    } catch (error) {
+      onError(errorText(error));
+    } finally { setSendingReels(false); }
+  };
+  const reelSendButton = (
+    <button className="s-button" disabled={sendingReels || !pickedVideos.length} onClick={() => void sendReels()}>
+      <Film size={18} />
+      {sendingReels ? t('در حال ارسال…', 'Sending…') : t('ارسال به ریل فکتوری', 'Send to Reel Factory')}
+    </button>
+  );
   const rowHeight = 300;
   const rows = Math.ceil(assets.length / columns);
   const start = Math.max(0, Math.floor(top / rowHeight) - 1);
@@ -579,9 +623,7 @@ export function MediaBrowser({
               <Copy size={18} />
               {t('کپی در پوشه خروجی', 'Copy to an output folder')}
             </button>
-            <small>
-              {t('بعدش پوشه رو در داوینچی باز کن.', 'Then open the folder in DaVinci.')}
-            </small>
+            {reelSendButton}
             {picked.length > 0 && (
               <button className="s-button s-quiet" onClick={() => setSelected(new Set())}>
                 {t('برداشتن انتخاب‌ها', 'Clear selection')}
@@ -603,6 +645,7 @@ export function MediaBrowser({
             {number(picked.length)} {t('ویدئو انتخاب شده', 'selected')}
           </strong>
           <span className="s-spacer" />
+          {reelSendButton}
           <button className="s-button" onClick={() => onTransfer(picked, 'move')}>
             <FolderInput size={17} />
             {t('انتقال به کتابخانه…', 'Move to library…')}
@@ -612,6 +655,51 @@ export function MediaBrowser({
             {t('کپی در یک پوشه…', 'Copy to a folder…')}
           </button>
         </div>
+      )}
+      {reelBatch && (
+        <section className="s-reel-batch">
+          <div className="s-selection">
+          <strong>{t('ریل فکتوری', 'Reel Factory')}</strong>
+          <span>
+            {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
+            {' · '}
+            {number(reelBatch.items.filter(({ state }) => state === 'delivered').length)} {t('خروجی نهایی', 'final exports')}
+            {' · '}
+            {number(reelBatch.items.filter(({ state }) => state === 'needs-review' || state === 'failed').length)} {t('نیاز به بررسی', 'need attention')}
+            {activeReelBatch && ` · ${t('در حال پردازش', 'Processing')}`}
+          </span>
+          <button className="s-button" onClick={() => void window.cutora.openReelFactoryBatch(reelBatch.id).catch((error) => onError(errorText(error)))}>
+            {t('باز کردن پوشهٔ دسته', 'Open batch folder')}
+          </button>
+          <button className="s-icon" aria-label={t('بستن پیگیری', 'Dismiss batch status')} onClick={() => {
+            localStorage.removeItem('cutora-reel-factory-batch');
+            setReelBatch(null);
+          }}>
+            <X size={18} />
+          </button>
+          </div>
+          {reelBatch.items.map((item, index) => (
+            <div className="s-reel-batch-item" key={index}>
+              <span dir="auto">{item.name}</span>
+              {item.reason === 'no-speech' && <small>{t('گفتار پیدا نشد', 'No speech detected')}</small>}
+              {item.reason === 'plan-unavailable' && <small>{t('متن آماده است؛ سناریو نیاز به بررسی دارد', 'Transcript ready; review the story plan')}</small>}
+              {item.reason === 'source-changed' && <small>{t('فایل منبع تغییر کرده', 'Source file changed')}</small>}
+              {item.reason === 'plan-changed' && <small>{t('پیش‌نمایش یا طرح تغییر کرده', 'Preview or edit plan changed')}</small>}
+              {item.reason === 'runtime' && <small>{t('خطای اجرا؛ گزارش را در پوشهٔ دسته ببین', 'Runtime error; see the batch log')}</small>}
+              {item.state === 'preview-ready' && (
+                <>
+                  <button className="s-button" onClick={() => void window.cutora.openReelFactoryPreview(reelBatch.id, index).catch((error) => onError(errorText(error)))}>
+                    {t('پخش پیش‌نمایش', 'Play preview')}
+                  </button>
+                  <button className="s-button" onClick={() => void window.cutora.approveReelFactoryPreview(reelBatch.id, index, locale).catch((error) => onError(errorText(error)))}>
+                    {t('تأیید و رندر نهایی', 'Approve and render')}
+                  </button>
+                </>
+              )}
+              {item.state === 'finalizing' && <small>{t('در حال رندر نهایی', 'Rendering final reel')}</small>}
+            </div>
+          ))}
+        </section>
       )}
       {menu && (
         <div
