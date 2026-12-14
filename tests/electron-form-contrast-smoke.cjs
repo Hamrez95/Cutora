@@ -3,7 +3,7 @@ const fs=require('node:fs');const path=require('node:path');
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,webPreferences:{sandbox:true}});
  try{
-  const css=['styles.css','themes.css','studio/studio.css'].map(p=>fs.readFileSync(path.resolve('src/renderer',p),'utf8')).join('\n');
+  const css=['styles.css','themes.css','studio/studio.css','studio/dark-theme.css'].map(p=>fs.readFileSync(path.resolve('src/renderer',p),'utf8')).join('\n');
   await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(`<style>${css}</style><div class="studio"><dialog class="s-modal" open><div class="category-picker"><label class="category-search">Search<input value="کاشی" placeholder="Search categories"></label><form class="category-rename"><input value="نام تازه"></form><form class="category-create"><label>New category<input value="بازسازی"></label><label>Type<select><option>Topic</option></select></label></form></div><label>Filename<input value="نام فایل"></label></dialog></div>`));
   const results=await win.webContents.executeJavaScript(`(()=>{
     const rgb=s=>s.match(/[\\d.]+/g).slice(0,3).map(Number);

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cutora Free Motion"
+  short_description: "Local titles and editable Fusion graphics with honest render QA"
+  default_prompt: "Use $cutora-free-motion to design and verify free, local motion graphics for this approved Cutora edit."

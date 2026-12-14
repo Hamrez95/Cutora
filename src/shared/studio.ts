@@ -16,6 +16,7 @@ export interface FolderMedia extends LibraryAsset {
   duration: number | null;
 }
 export interface FolderQuery {
+  sort?: 'newest' | 'oldest' | 'name' | 'largest' | 'longest';
   folderId?: string;
   search: string;
   tag?: string;
@@ -28,7 +29,7 @@ export interface FolderQuery {
 export interface StudioProgress {
   canResume?: boolean;
   canRelease?: boolean;
-  kind?: 'scan' | 'transfer' | 'legacy';
+  kind?: 'scan' | 'transfer' | 'legacy' | 'production' | 'analysis';
   id: string;
   title: string;
   phase:
@@ -51,7 +52,8 @@ export interface FolderTransferPlan {
 }
 export interface StudioApi {
   folderDays(folderId: string | null): Promise<Array<{ date: string; count: number }>>;
-  updateFolder(id: string, name: string, color: FolderColor): Promise<void>;
+  updateFolder(id: string, name: string, color: FolderColor, root?: string): Promise<void>;
+  chooseFolderRoot(id: string): Promise<string | null>;
   listFolders(): Promise<FolderLibrary[]>;
   createFolder(
     name: string,

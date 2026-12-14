@@ -58,6 +58,43 @@ async function setup() {
   return { root, base, other, catalog, studio, a, b, events };
 }
 describe('real folder libraries', () => {
+  it('changes a library root without moving files, preserves identical-file tags and rejects stale transfer plans',async()=>{
+    const {root,studio,catalog,a,b,base}=await setup();
+    await writeFile(path.join(base,'same.mp4'),'original fixture');
+    await studio.scan(a.id);await studio.waitUntilIdle();
+    const original=(await studio.list({folderId:a.id,search:'',offset:0,limit:10})).items[0];
+    await catalog.request('add-asset-label',{assetId:original.assetId,name:'کاشی',kind:'topic'});
+    const plan=await studio.preview(a.id,b.id,[original.assetId],'copy');
+    const next=path.join(root,'new location');await mkdir(next);
+    await copyFile(path.join(base,'same.mp4'),path.join(next,'renamed.mp4'));
+    await writeFile(path.join(next,'same.mp4'),'different content, same filename');
+    expect(await studio.update(a.id,'مسیر تازه','peach',next)).toBe(true);await studio.waitUntilIdle();
+    const files=(await studio.list({folderId:a.id,search:'',offset:0,limit:10})).items;
+    expect(files).toHaveLength(2);
+    expect(files.find(f=>f.fileName==='renamed.mp4')?.assetId).toBe(original.assetId);
+    expect(files.find(f=>f.fileName==='renamed.mp4')?.labels.some(l=>l.name==='کاشی')).toBe(true);
+    expect(files.find(f=>f.fileName==='same.mp4')?.assetId).not.toBe(original.assetId);
+    expect(files.find(f=>f.fileName==='same.mp4')?.labels).toHaveLength(0);
+    expect(await readFile(path.join(base,'same.mp4'),'utf8')).toBe('original fixture');
+    expect((await studio.folders()).find(f=>f.id===a.id)?.root).toBe(await realpath(next));
+    await expect(studio.run(plan.id)).rejects.toThrow('قابل ادامه');
+    const job=(await studio.jobs()).find(j=>j.id===plan.id);
+    expect(job&&'canResume' in job&&job.canResume).toBe(false);
+    expect(await studio.update(a.id,'تغییر نام','mint',next)).toBe(false);
+    expect((await studio.list({folderId:a.id,search:'',offset:0,limit:10})).total).toBe(2);
+  });
+  it('keeps the old root and index when a replacement is invalid or overlaps another library',async()=>{
+    const {root,studio,a,b,base,other}=await setup();
+    await writeFile(path.join(base,'keep.jpg'),'disposable image');await studio.scan(a.id);await studio.waitUntilIdle();
+    for(const invalid of [path.join(root,'missing'),other,root,path.parse(root).root,'relative/path']){
+      await expect(studio.update(a.id,'تغییر','mint',invalid)).rejects.toThrow();
+      expect((await studio.folders()).find(f=>f.id===a.id)?.root).toBe(await realpath(base));
+      expect((await studio.list({folderId:a.id,search:'',offset:0,limit:10})).total).toBe(1);
+    }
+    await rename(base,path.join(root,'offline-fixture'));
+    expect(await studio.update(a.id,'نام تازه در حالت آفلاین','peach')).toBe(false);
+    expect((await studio.folders()).find(f=>f.id===a.id)?.name).toBe('نام تازه در حالت آفلاین');
+  });
   it('confirms exact-file trash, protects changed files, retains other copies and journals failures', async () => {
     const { root, studio, a, b, base, other } = await setup();
     const source = path.join(base, 'trash-fixture.mp4');

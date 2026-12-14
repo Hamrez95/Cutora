@@ -110,7 +110,7 @@ export function MediaThumb({
   attempt = 0,
   onUnavailable,
 }: {
-  asset: FolderMedia;
+  asset: Pick<FolderMedia, 'assetId' | 'folderId' | 'availability' | 'mediaKind' | 'duration'>;
   playable?: boolean;
   attempt?: number;
   onUnavailable?: () => void;

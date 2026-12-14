@@ -1,0 +1,141 @@
+/* Neutral surfaces from VS Code Dark Modern; Cutora lilac remains the accent.
+   Keep this palette shared by the shell and top-layer dialogs. */
+.studio[data-theme="dark"],
+.studio[data-theme="dark"] .s-modal {
+  --s-bg: #1f1f1f;
+  --s-surface: #252526;
+  --s-raised: #2b2b2b;
+  --s-field: #181818;
+  --s-text: #ededed;
+  --s-muted: #ababab;
+  --s-input-placeholder: #ababab;
+  --s-line: #3c3c3c;
+  --s-tint: #2b2b2b;
+  --s-purple: #b7a4ff;
+  --s-purple-hover: #c9bbff;
+  --s-on-accent: #20182f;
+  --s-lavender: #343044;
+  --s-mint: #243a34;
+  --s-peach: #3d3029;
+  --s-error-bg: #3b2328;
+  --s-error-text: #ffb4bc;
+  --s-error-line: #75424b;
+  --s-success-bg: #203930;
+  --s-success-text: #a2e0bc;
+  color-scheme: dark;
+}
+.studio[data-theme="dark"] {
+  background: var(--s-bg);
+}
+.studio[data-theme="dark"] .s-sidebar {
+  background: #181818;
+}
+.studio[data-theme="dark"] .s-sidebar nav button.selected {
+  background: var(--s-lavender);
+  color: #e0d6ff;
+  box-shadow: inset -3px 0 var(--s-purple);
+}
+.studio[data-theme="dark"]:dir(ltr) .s-sidebar nav button.selected {
+  box-shadow: inset 3px 0 var(--s-purple);
+}
+.studio[data-theme="dark"] .s-search {
+  background: var(--s-field);
+}
+.studio[data-theme="dark"] .s-search input::placeholder {
+  color: var(--s-input-placeholder);
+  opacity: 1;
+}
+.studio[data-theme="dark"] .s-avatar,
+.studio[data-theme="dark"] .p-format-icon {
+  background: var(--s-lavender);
+  color: var(--s-purple);
+}
+.studio[data-theme="dark"] .s-primary,
+.studio[data-theme="dark"] .s-busy-indicator,
+.studio[data-theme="dark"] .s-day-chips button.selected,
+.studio[data-theme="dark"] .s-calendar-week button.is-selected,
+.studio[data-theme="dark"] .s-modal .button--primary,
+.studio[data-theme="dark"] .p-stepper .active,
+.studio[data-theme="dark"] .p-stepper .active > span,
+.studio[data-theme="dark"] .p-day.today > .p-day-number {
+  color: var(--s-on-accent) !important;
+  box-shadow: none;
+}
+.studio[data-theme="dark"] .s-primary:hover {
+  box-shadow: 0 3px 12px #0003;
+}
+.studio[data-theme="dark"] .p-stepper .active > span {
+  background: #20182f18;
+}
+.studio[data-theme="dark"] .p-stepper .complete:not(.active) > span {
+  color: var(--s-success-text);
+  background: var(--s-success-bg);
+}
+.studio[data-theme="dark"] .s-modal {
+  border-color: var(--s-line);
+  box-shadow: 0 24px 80px #0008;
+}
+.studio[data-theme="dark"] .s-modal::backdrop {
+  background: #0009;
+}
+.studio[data-theme="dark"]
+  .s-modal
+  input:not([type="checkbox"]):not([type="radio"]),
+.studio[data-theme="dark"] .s-modal select,
+.studio[data-theme="dark"] .s-modal textarea,
+.studio[data-theme="dark"]
+  .p-studio
+  input:not([type="checkbox"]):not([type="color"]),
+.studio[data-theme="dark"] .p-studio textarea,
+.studio[data-theme="dark"] .p-studio select {
+  background: var(--s-field);
+}
+.studio[data-theme="dark"] .s-modal .category-create,
+.studio[data-theme="dark"] .s-modal .button {
+  background: var(--s-tint);
+  color: var(--s-text);
+  border-color: var(--s-line);
+}
+.studio[data-theme="dark"] .s-modal .button--primary {
+  background: var(--s-purple);
+}
+.studio[data-theme="dark"] .s-modal .category-option small,
+.studio[data-theme="dark"] .s-modal .category-hint {
+  color: var(--s-muted);
+}
+.studio[data-theme="dark"] .s-modal .icon-button {
+  color: var(--s-purple);
+}
+.studio[data-theme="dark"] .s-dialog-error,
+.studio[data-theme="dark"] .s-alert,
+.studio[data-theme="dark"] .s-error,
+.studio[data-theme="dark"] .p-error {
+  background: var(--s-error-bg);
+  color: var(--s-error-text) !important;
+  border-color: var(--s-error-line);
+}
+.studio .p-error .s-button {
+  color: var(--s-text);
+  background: var(--s-surface);
+  border-color: var(--s-line);
+}
+.studio[data-theme="dark"] .p-success {
+  background: var(--s-success-bg);
+  color: var(--s-success-text);
+}
+.studio[data-theme="dark"] .p-panel,
+.studio[data-theme="dark"] .p-editor-footer,
+.studio[data-theme="dark"] .p-stepper,
+.studio[data-theme="dark"] .s-context-menu,
+.studio[data-theme="dark"] .s-calendar-popover {
+  box-shadow: 0 4px 18px #0002;
+}
+.studio[data-theme="dark"] .p-preview,
+.studio[data-theme="dark"] .p-render-preview {
+  background: #121212;
+}
+.studio[data-theme="dark"] .p-studio input:focus,
+.studio[data-theme="dark"] .p-studio textarea:focus,
+.studio[data-theme="dark"] .p-studio select:focus {
+  outline-color: var(--s-purple);
+}

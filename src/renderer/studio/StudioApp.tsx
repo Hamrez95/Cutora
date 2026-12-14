@@ -3,6 +3,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Camera,
+  Clapperboard,
+  CalendarDays,
   Check,
   CheckCheck,
   Clock3,
@@ -35,14 +37,22 @@ import { useLanguage } from '../i18n';
 import { CategoryPicker } from '../screens/CategoryPicker';
 import { CoverArt, errorText, FilmLogo, MediaThumb, Modal, StudioFeedback } from './Primitives';
 import { MediaBrowser } from './MediaBrowser';
+import { LocalTools } from './LocalTools';
 import './studio.css';
+import './dark-theme.css';
 
+const ProductionStudio = lazy(() => import('../production/ProductionStudio'));
 const LegacyApp = lazy(() => import('../screens/App').then((m) => ({ default: m.App })));
-type Screen = 'home' | 'library' | 'tags' | 'jobs';
+type Screen = 'home' | 'library' | 'tags' | 'jobs' | 'production' | 'calendar';
 const colors: FolderColor[] = ['lavender', 'mint', 'peach'];
 export function StudioApp() {
   const { text: t, locale, setLocale, number } = useLanguage();
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreenState] = useState<Screen>('home');
+  const setScreen = (next:Screen) => {
+    const waits:Promise<void>[]=[];
+    window.dispatchEvent(new CustomEvent('cutora:before-navigation',{detail:{waits}}));
+    void Promise.all(waits).then(()=>setScreenState(next)).catch(e=>setError(String(e)));
+  };
   const [folders, setFolders] = useState<FolderLibrary[]>([]);
   const [folder, setFolder] = useState<FolderLibrary | null>(null);
   const [search, setSearch] = useState('');
@@ -71,6 +81,7 @@ export function StudioApp() {
     'create' | 'settings' | 'profile' | 'tag-create' | 'import' | 'folder-edit' | null
   >(null);
   const [editingFolder, setEditingFolder] = useState<FolderLibrary | null>(null);
+  const [newRoot, setNewRoot] = useState('');
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState<FolderColor>('lavender');
   const [newTag, setNewTag] = useState('');
@@ -129,6 +140,7 @@ export function StudioApp() {
     setRevision((v) => v + 1);
     void refresh();
   }, [refresh]);
+  useEffect(()=>{ window.addEventListener('cutora:labels-updated',changed);return ()=>window.removeEventListener('cutora:labels-updated',changed);},[changed]);
   useEffect(() => {
     void refresh();
     void window.cutora
@@ -323,6 +335,8 @@ export function StudioApp() {
               {t('کپی و انتقال', 'Copies and transfers')}
               {active && <i className="s-dot" />}
             </button>
+            <button className={screen === 'production' ? 'selected' : ''} onClick={() => { setScreen('production'); setSearch(''); }}><Clapperboard size={24}/>{t('میز محتوا', 'Content desk')}</button>
+            <button className={screen === 'calendar' ? 'selected' : ''} onClick={() => { setScreen('calendar'); setSearch(''); }}><CalendarDays size={24}/>{t('تقویم انتشار', 'Release calendar')}</button>
           </nav>
           <button className="s-settings-link" onClick={() => setDialog('settings')}>
             <Settings size={24} />
@@ -434,7 +448,8 @@ export function StudioApp() {
             key={screen}
             className={`s-content ${screen === 'library' || screen === 'tags' ? 's-content--browser' : ''}`}
           >
-            <header className="s-page-heading">
+            {(screen === 'production' || screen === 'calendar') && <Suspense fallback={<p>{t('در حال آماده‌شدن…','Loading…')}</p>}><ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch}/></Suspense>}
+            {screen !== 'production' && screen !== 'calendar' && <header className="s-page-heading">
               <div>
                 {screen === 'library' && (
                   <button
@@ -510,7 +525,7 @@ export function StudioApp() {
                   )
                 )}
               </div>
-            </header>
+            </header>}
             {screen === 'home' && (
               <>
                 <section className="s-folder-grid">
@@ -538,6 +553,7 @@ export function StudioApp() {
                             aria-label={t('ویرایش کتابخانه', 'Edit library')}
                             onClick={() => {
                               setEditingFolder(f);
+                              setNewRoot(f.root);
                               setNewName(f.name);
                               setNewColor(f.color);
                               setDialog('folder-edit');
@@ -914,7 +930,7 @@ export function StudioApp() {
               onSubmit={(e) => {
                 e.preventDefault();
                 void action(async () => {
-                  await window.cutora.updateFolder(editingFolder.id, newName, newColor);
+                  await window.cutora.updateFolder(editingFolder.id, newName, newColor, newRoot.trim()===editingFolder.root?undefined:newRoot.trim());
                   setDialog(null);
                   changed();
                 });
@@ -930,7 +946,15 @@ export function StudioApp() {
                   onChange={(e) => setNewName(e.target.value)}
                 />
               </label>
-              <p dir="auto">{editingFolder.root}</p>
+              <label>
+                {t('آدرس پوشهٔ کتابخانه', 'Library folder path')}
+                <input required dir="ltr" maxLength={4096} value={newRoot} disabled={busy} onChange={e=>setNewRoot(e.target.value)} spellCheck={false}/>
+              </label>
+              <button type="button" className="s-button s-tinted" disabled={busy} onClick={()=>void action(async()=>{const root=await window.cutora.chooseFolderRoot(editingFolder.id);if(root!==null)setNewRoot(root);})}>
+                <Folder size={18}/>{t('انتخاب پوشهٔ جدید', 'Choose a new folder')}
+              </button>
+              <p>{t('می‌تونی آدرس رو بنویسی یا پوشه رو انتخاب کنی. بعد از ذخیره، فایل‌های این پوشه دوباره خونده می‌شن؛ هیچ فایلی جابه‌جا یا حذف نمی‌شه.', 'Type a path or choose a folder. Saving rescans that folder; no files are moved or deleted.')}</p>
+              {newRoot.trim()!==editingFolder.root&&<p role="status">{t('لیست کتابخانه از پوشهٔ جدید ساخته می‌شه. تگ‌ها برای فایل‌های با محتوای یکسان حفظ می‌شن. پیش‌نمایش کپی یا انتقالِ قبلی رو دوباره بساز.', 'The library list will be rebuilt from the new folder. Identical files keep their tags. Create a fresh preview for any previous copy or move.')}</p>}
               <div className="s-color-options">
                 {colors.map((c) => (
                   <button
@@ -946,7 +970,7 @@ export function StudioApp() {
                 ))}
               </div>
               <footer>
-                <button className="s-button s-primary" disabled={busy || !newName.trim()}>
+                <button className="s-button s-primary" disabled={busy || !newName.trim() || !newRoot.trim()}>
                   {t('ذخیره تغییرات', 'Save changes')}
                 </button>
               </footer>
@@ -1045,6 +1069,7 @@ export function StudioApp() {
         )}
         {dialog === 'settings' && (
           <Modal title={t('تنظیمات', 'Settings')} onClose={closeDialog}>
+            <LocalTools/>
             <div className="s-setting-row">
               <div>
                 <h3>{t('ظاهر برنامه', 'Appearance')}</h3>

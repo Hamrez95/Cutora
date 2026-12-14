@@ -18,6 +18,7 @@ import type { FolderLibrary, FolderMedia, FolderQuery } from '../../shared/studi
 import { useLanguage } from '../i18n';
 import { errorText, MediaThumb } from './Primitives';
 import { DatePicker } from './DatePicker';
+import { AnalysisPanel } from './AnalysisPanel';
 
 interface Props {
   tagMode?: boolean;
@@ -64,10 +65,12 @@ export function MediaBrowser({
     };
   }, [folder?.id, revision]);
   const [date, setDate] = useState('');
+  const [sort, setSort] = useState<NonNullable<FolderQuery['sort']>>('newest');
   const [fromTime, setFromTime] = useState('');
   const [toTime, setToTime] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [inspected, setInspected] = useState<FolderMedia | null>(null);
+  const previewVideo=useRef<HTMLVideoElement>(null);
   const [deleting, setDeleting] = useState(false);
   const deleteFile = async (asset: FolderMedia) => {
     if (deleting) return;
@@ -90,6 +93,7 @@ export function MediaBrowser({
   const query: FolderQuery = {
     ...(folder ? { folderId: folder.id } : {}),
     search,
+    sort,
     tag: tag || undefined,
     date: date || undefined,
     fromTime: fromTime || undefined,
@@ -259,6 +263,16 @@ export function MediaBrowser({
         >
           {t('همه روزها', 'All days')}
         </button>
+        <label>
+          {t('ترتیب نمایش', 'Sort by')}
+          <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+            <option value="newest">{t('زمان ضبط · جدیدترین', 'Recording time · newest')}</option>
+            <option value="oldest">{t('زمان ضبط · قدیمی‌ترین', 'Recording time · oldest')}</option>
+            <option value="name">{t('نام فایل', 'File name')}</option>
+            <option value="largest">{t('حجم · بزرگ‌ترین', 'Size · largest')}</option>
+            <option value="longest">{t('مدت · طولانی‌ترین', 'Duration · longest')}</option>
+          </select>
+        </label>
         <span className="s-spacer" />
         {thumbnailErrors && (
           <button
@@ -398,9 +412,11 @@ export function MediaBrowser({
                                   day: 'numeric',
                                   hour: '2-digit',
                                   minute: '2-digit',
+                                  second: '2-digit',
                                 },
                               )
                             : t('زمان ضبط نامعلوم', 'Recording time unknown')}
+                          {a.captureMs == null && a.modifiedMs != null && <span>{t('تاریخ فایل', 'File date')}</span>}
                           {a.availability === 'offline' && <span>{t('آفلاین', 'Offline')}</span>}
                         </div>
                         <div className="s-tags-line">
@@ -442,6 +458,7 @@ export function MediaBrowser({
                   <audio src={playback.url} controls />
                 ) : (
                   <video
+                    ref={previewVideo}
                     src={playback.url}
                     controls
                     playsInline
@@ -488,7 +505,7 @@ export function MediaBrowser({
               {(inspected.captureMs ?? inspected.modifiedMs)
                 ? new Date((inspected.captureMs ?? inspected.modifiedMs)!).toLocaleTimeString(
                     locale === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-gregory',
-                    { hour: '2-digit', minute: '2-digit' },
+                    { hour: '2-digit', minute: '2-digit', second: '2-digit' },
                   )
                 : '—'}
             </div>
@@ -509,6 +526,7 @@ export function MediaBrowser({
               ))}
               <button onClick={() => onTag(inspected)}>+ {t('افزودن تگ', 'Add tag')}</button>
             </div>
+            {['video','image'].includes(inspected.mediaKind)&&<AnalysisPanel key={inspected.assetId} asset={inspected} seek={seconds=>{if(previewVideo.current)previewVideo.current.currentTime=seconds;}} accepted={name=>setInspected(a=>a?{...a,labels:[...a.labels,{name,kind:'topic'}]}:a)}/>}
             <div className="s-inspector-actions">
               <button className="s-button s-delete-file" disabled={deleting} onClick={() => void deleteFile(inspected)}><Trash2 size={18} />{t('حذف فایل', 'Delete file')}</button>
               <button className="s-button s-tinted" onClick={() => onTransfer([inspected], 'move')}>

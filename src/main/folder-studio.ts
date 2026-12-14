@@ -173,6 +173,28 @@ export class FolderStudio {
     if (!row) throw new Error('ویدئو در این کتابخانه پیدا نشد.');
     return row;
   }
+  async update(folderId: string, name: unknown, color: unknown, rootPath?: unknown): Promise<boolean> {
+    if (this.busy) throw new Error('اول صبر کن کپی یا بررسی فعلی تموم بشه.');
+    this.writeBusy = true;
+    try {
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 64 || /[\u0000-\u001f]/.test(name) || !['lavender','mint','peach'].includes(String(color)))
+        throw new Error('اسم یا رنگ کتابخانه معتبر نیست.');
+      const folder = await this.request<FolderLibrary | undefined>('folder', {id:folderId});
+      if (!folder) throw new Error('کتابخانه پیدا نشد.');
+      let root=folder.root;
+      if (rootPath !== undefined) {
+        if (typeof rootPath !== 'string' || rootPath.length>4096 || !path.isAbsolute(rootPath)) throw new Error('آدرس کامل یک پوشه را وارد کن.');
+        try {root=await validateFolderRoot(rootPath);} catch {throw new Error('این پوشه در دسترس نیست یا مسیرش معتبر نیست؛ یک پوشهٔ موجود و قابل دسترسی انتخاب کن.');}
+      }
+      const changed=path.resolve(root).toLowerCase()!==path.resolve(folder.root).toLowerCase();
+      if(changed) for(const other of await this.folders()) {
+        if(other.id!==folderId&&(within(other.root,root)||within(root,other.root))) throw new Error('این پوشه یا یکی از پوشه‌های داخلش قبلاً کتابخانه شده.');
+      }
+      await this.request('update-folder',{id:folderId,name:name.trim(),color,root:changed?root:folder.root});
+      if(changed) await this.beginScan(folderId);
+      return changed;
+    } finally {this.writeBusy=false;}
+  }
   async list(query: FolderQuery) {
     if (
       !query ||
@@ -285,7 +307,7 @@ export class FolderStudio {
             throw new Error('یک فایل موقع خواندن تغییر کرد؛ دوباره بررسی کن.');
           let captureMs: number | null = null;
           let duration: number | null = null;
-          if (this.ffprobe() && extensions[path.extname(file).toLowerCase()] !== 'image') {
+          if (['video', 'audio'].includes(extensions[path.extname(file).toLowerCase()])) {
             try {
               const m = await probeMediaFile(file, this.ffprobe());
               captureMs = m.recordedAtMs ?? null;
@@ -405,7 +427,7 @@ export class FolderStudio {
         const mediaKind = extensions[path.extname(file).toLowerCase()] || 'unknown';
         let captureMs: number | null = null;
         let duration: number | null = null;
-        if (this.ffprobe() && ['video', 'audio'].includes(mediaKind)) {
+        if (['video', 'audio'].includes(mediaKind)) {
           try {
             const m = await probeMediaFile(file, this.ffprobe());
             captureMs = m.recordedAtMs ?? null;

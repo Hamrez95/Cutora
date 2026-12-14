@@ -23,20 +23,7 @@
   overflow: hidden;
   color-scheme: light;
 }
-.studio[data-theme='dark'] {
-  --s-bg: #211d30;
-  --s-surface: #2b263c;
-  --s-text: #f2edff;
-  --s-muted: #b8adc9;
-  --s-line: #443a57;
-  --s-tint: #3a2e53;
-  --s-purple: #b498f4;
-  --s-purple-hover: #c8afff;
-  --s-lavender: #44335d;
-  --s-mint: #284d46;
-  --s-peach: #573c3b;
-  color-scheme: dark;
-}
+
 .studio *,
 .s-modal * {
   box-sizing: border-box;
@@ -1618,20 +1605,10 @@
   border: 1px solid #e7b4b4;
   border-radius: 12px;
 }
-.studio[data-theme='dark'] .s-modal {
-  --s-input-placeholder: #b8adc9;
-  --s-surface: #2b263c;
-  --s-text: #f2edff;
-  --s-muted: #b8adc9;
-  --s-line: #443a57;
-  --s-tint: #3a2e53;
-  --s-lavender: #44335d;
-  --s-mint: #284d46;
-  --s-peach: #573c3b;
-}
+
 .studio[data-theme='dark'] .s-modal input:not([type='checkbox']):not([type='radio']),
 .studio[data-theme='dark'] .s-modal select {
-  background: #211d30;
+  background: var(--s-field);
 }
 .studio[data-theme='dark'] .s-modal .category-picker {
   color: var(--s-text);

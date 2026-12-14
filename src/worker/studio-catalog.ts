@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
+import { validateSrt, type MediaAnalysis } from '../shared/analysis';
 
 export function initializeStudio(db: Database.Database) {
   const migrating = !db.prepare('SELECT 1 FROM schema_migrations WHERE version=9').get();
@@ -8,6 +9,8 @@ export function initializeStudio(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS studio_folders(id TEXT PRIMARY KEY,name TEXT NOT NULL,root TEXT NOT NULL UNIQUE COLLATE NOCASE,color TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending');
     CREATE TABLE IF NOT EXISTS studio_files(folder_id TEXT NOT NULL REFERENCES studio_folders(id),asset_id TEXT NOT NULL REFERENCES assets(asset_id),relative_path TEXT NOT NULL,modified_ms REAL,capture_ms REAL,duration REAL,PRIMARY KEY(folder_id,relative_path));
     CREATE INDEX IF NOT EXISTS studio_files_asset ON studio_files(asset_id);
+    CREATE TABLE IF NOT EXISTS media_analysis(asset_id TEXT PRIMARY KEY REFERENCES assets(asset_id),source_sha256 TEXT NOT NULL,body TEXT NOT NULL,search_text TEXT NOT NULL,updated_at TEXT NOT NULL);
+    INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(11,datetime('now'));
     CREATE TABLE IF NOT EXISTS studio_operations(id TEXT PRIMARY KEY,kind TEXT NOT NULL,state TEXT NOT NULL,body TEXT NOT NULL,updated_at TEXT NOT NULL);
     INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(9,datetime('now'));
   `);
@@ -32,6 +35,27 @@ export function initializeStudio(db: Database.Database) {
 
 export function studioCommand(db: Database.Database, p: Record<string, unknown>): unknown {
   const action = p.action;
+  if (action === 'analysis-get') {
+    const row = db.prepare('SELECT m.body FROM media_analysis m JOIN assets a ON a.asset_id=m.asset_id AND a.sha256=m.source_sha256 WHERE m.asset_id=?').get(p.assetId) as { body: string } | undefined;
+    return row ? JSON.parse(row.body) : null;
+  }
+  if (action === 'analysis-save') {
+    const v = p.value as MediaAnalysis;
+    if (!v || v.schema !== 1 || v.engine !== 'ffmpeg-scenes-v1' || !Number.isFinite(v.duration) || v.duration <= 0 || v.duration > 14400 || !Array.isArray(v.samples) || v.samples.length > 18 || !Array.isArray(v.cuts) || v.cuts.length > 500 || JSON.stringify(v).length > 8_000_000) throw new Error('نتیجهٔ بررسی معتبر نیست.');
+    if (!db.prepare('SELECT 1 FROM assets WHERE asset_id=? AND sha256=?').get(v.assetId,v.sourceHash)) throw new Error('هویت فایل با نتیجهٔ بررسی یکی نیست.');
+    if (v.samples.some(s => !Number.isFinite(s.seconds) || s.seconds < 0 || s.seconds >= v.duration || typeof s.description !== 'string' || !Array.isArray(s.tags) || s.tags.some(t=>typeof t !== 'string' || t.length>64) || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail)) || v.cuts.some(t=>!Number.isFinite(t)||t<=0||t>=v.duration)) throw new Error('فریم یا زمان بررسی معتبر نیست.');
+    const previous=studioCommand(db,{action:'analysis-get',assetId:v.assetId}) as MediaAnalysis|null;
+    const value={...v,transcript:previous?.transcript ?? null};
+    db.prepare('INSERT INTO media_analysis(asset_id,source_sha256,body,search_text,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(asset_id) DO UPDATE SET source_sha256=excluded.source_sha256,body=excluded.body,search_text=excluded.search_text,updated_at=excluded.updated_at').run(v.assetId,v.sourceHash,JSON.stringify(value),v.samples.map(s=>s.description+' '+s.tags.join(' ')).join('\n'),new Date().toISOString());
+    return value;
+  }
+  if (action === 'analysis-captions') {
+    const value=studioCommand(db,{action:'analysis-get',assetId:p.assetId}) as MediaAnalysis|null;
+    if(!value)throw new Error('اول فایل را بررسی کن.');
+    value.transcript=validateSrt(String(p.srt ?? ''),value.duration);
+    db.prepare('UPDATE media_analysis SET body=?,updated_at=? WHERE asset_id=?').run(JSON.stringify(value),new Date().toISOString(),p.assetId);
+    return value;
+  }
   if (action === 'sync-originals')
     return db.transaction(() => {
       const originals = db
@@ -61,10 +85,24 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
         `SELECT f.*,COUNT(DISTINCT CASE WHEN a.media_kind IN ('video','image','audio') THEN s.asset_id END) AS assetCount FROM studio_folders f LEFT JOIN studio_files s ON s.folder_id=f.id LEFT JOIN assets a ON a.asset_id=s.asset_id GROUP BY f.id ORDER BY f.rowid`,
       )
       .all();
-  if (action === 'update-folder')
-    return db
-      .prepare('UPDATE studio_folders SET name=?,color=? WHERE id=?')
-      .run(p.name, p.color, p.id);
+  if (action === 'update-folder') return db.transaction(()=>{
+    const old=db.prepare('SELECT root FROM studio_folders WHERE id=?').get(p.id) as {root:string}|undefined;
+    if(!old)throw new Error('کتابخانه پیدا نشد.');
+    const root=p.root??old.root;
+    if(root!==old.root){
+      // Old paths must never be rebound to a different file with the same name.
+      // Assets, tags, projects and old external replicas remain intact.
+      db.prepare('DELETE FROM studio_files WHERE folder_id=?').run(p.id);
+      for(const row of db.prepare("SELECT id,body FROM studio_operations WHERE kind='transfer' AND state!='completed'").all() as Array<{id:string;body:string}>){
+        const plan=JSON.parse(row.body);
+        if(plan.sourceFolderId===p.id||plan.destinationFolderId===p.id){
+          plan.state='needs-review';
+          db.prepare('UPDATE studio_operations SET state=?,body=?,updated_at=? WHERE id=?').run('needs-review',JSON.stringify(plan),new Date().toISOString(),row.id);
+        }
+      }
+    }
+    return db.prepare('UPDATE studio_folders SET name=?,color=?,root=?,state=CASE WHEN root!=? THEN \'pending\' ELSE state END WHERE id=?').run(p.name,p.color,root,root,p.id);
+  })();
   if (action === 'folder') return db.prepare('SELECT * FROM studio_folders WHERE id=?').get(p.id);
   if (action === 'create-folder') {
     const id = randomUUID();
@@ -140,6 +178,14 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
       .all(p.folderId, p.folderId);
   if (action === 'files') {
     const q = p.query as Record<string, unknown>;
+    const sortOrders = new Map([
+      ['newest', 'COALESCE(s.capture_ms,s.modified_ms) DESC NULLS LAST'],
+      ['oldest', 'COALESCE(s.capture_ms,s.modified_ms) ASC NULLS LAST'],
+      ['name', 's.relative_path COLLATE NOCASE ASC'],
+      ['largest', 'a.size_bytes DESC'],
+      ['longest', 's.duration DESC NULLS LAST'],
+    ]);
+    const order = sortOrders.get(String(q.sort)) ?? sortOrders.get('newest');
     const where = [
       "a.media_kind IN ('video','image','audio')",
       's.relative_path=(SELECT MIN(ss.relative_path) FROM studio_files ss WHERE ss.folder_id=s.folder_id AND ss.asset_id=s.asset_id)',
@@ -150,8 +196,8 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
       args.push(q.folderId);
     }
     if (q.search) {
-      where.push('(instr(lower(s.relative_path),lower(?))>0 OR instr(lower(f.name),lower(?))>0)');
-      args.push(q.search, q.search);
+      where.push('(instr(lower(s.relative_path),lower(?))>0 OR instr(lower(f.name),lower(?))>0 OR EXISTS(SELECT 1 FROM media_analysis ma WHERE ma.asset_id=a.asset_id AND ma.source_sha256=a.sha256 AND instr(lower(ma.search_text),lower(?))>0))');
+      args.push(q.search, q.search, q.search);
     }
     if (q.tag) {
       where.push(
@@ -177,7 +223,7 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
     const total = (db.prepare(`SELECT COUNT(*) AS n ${from}`).get(...args) as { n: number }).n;
     const rows = db
       .prepare(
-        `SELECT a.asset_id AS assetId,s.folder_id AS folderId,f.name AS folderName,s.relative_path AS relativePath,a.size_bytes AS sizeBytes,a.media_kind AS mediaKind,a.media_health AS mediaHealth,s.modified_ms AS modifiedMs,s.capture_ms AS captureMs,s.duration,EXISTS(SELECT 1 FROM favorites v WHERE v.asset_id=a.asset_id) AS favorite ${from} ORDER BY COALESCE(s.capture_ms,s.modified_ms) DESC,s.relative_path LIMIT ? OFFSET ?`,
+        `SELECT a.asset_id AS assetId,s.folder_id AS folderId,f.name AS folderName,s.relative_path AS relativePath,a.size_bytes AS sizeBytes,a.media_kind AS mediaKind,a.media_health AS mediaHealth,s.modified_ms AS modifiedMs,s.capture_ms AS captureMs,s.duration,EXISTS(SELECT 1 FROM favorites v WHERE v.asset_id=a.asset_id) AS favorite ${from} ORDER BY ${order},s.relative_path,s.folder_id LIMIT ? OFFSET ?`,
       )
       .all(...args, q.limit, q.offset) as Array<Record<string, unknown>>;
     const labels = db.prepare(
@@ -288,6 +334,8 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
         .prepare("SELECT body FROM studio_operations WHERE kind='rename' AND state='pending'")
         .all() as Array<{ body: string }>
     ).map((r) => JSON.parse(r.body));
+  if(action==='production-operations') return (db.prepare("SELECT body,state FROM studio_operations WHERE kind='production' ORDER BY updated_at DESC LIMIT 30").all() as Array<{body:string;state:string}>).map(r=>({...JSON.parse(r.body),phase:r.state==='pending'?'needs-review':r.state}));
+  if(action==='analysis-operations') return (db.prepare("SELECT body,state FROM studio_operations WHERE kind='analysis' ORDER BY updated_at DESC LIMIT 30").all() as Array<{body:string;state:string}>).map(r=>({...JSON.parse(r.body),phase:r.state==='pending'?'needs-review':r.state}));
   if (action === 'operations')
     return (
       db
