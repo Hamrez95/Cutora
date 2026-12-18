@@ -90,3 +90,6 @@ release-artifacts/
 *.sqlite-shm
 *.sqlite-wal
 cutora-data/
+
+# Local Graphify AST index and cache
+graphify-out/
