@@ -1,5 +1,6 @@
 """Local Cutora batch entry point for the pinned Windows Reel Factory runtime."""
 
+from copy import deepcopy
 import hashlib
 import http.client
 import json
@@ -156,11 +157,24 @@ def chatgpt_plan(access, sentences, tokens):
         conn.close()
 
 
-def make_plan(project, access=None):
+def make_plan(project, access=None, cache=None):
     sentences = transcribe.load_sentences(project)
     tokens = transcribe.load_tokens(project)
     if not sentences or not tokens:
         raise NeedsReview("no-speech")
+    # Lifetime is a single authorized dispatch. Timing affects validated word indices.
+    if cache is None:
+        return select_plan(sentences, tokens, access)
+    key = hashlib.sha256(json.dumps(
+        [access["model"] if access is not None else None, sentences, tokens],
+        sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")).digest()
+    if key not in cache:
+        cache[key] = select_plan(sentences, tokens, access)
+    return deepcopy(cache[key])
+
+
+def select_plan(sentences, tokens, access):
     if access is not None:
         return assemble_plan(*chatgpt_plan(access, sentences, tokens))
     model = "qwen3.5:4b"
@@ -246,7 +260,7 @@ def validate_draft(draft, sentences, tokens):
     return title, caption, spans
 
 
-def prepare(item, slug, progress, model_factory, access=None):
+def prepare(item, slug, progress, model_factory, access=None, plan_cache=None):
     source = verify_source(item)
     progress("preparing")
     project = ingest.init(str(source), slug)
@@ -256,7 +270,7 @@ def prepare(item, slug, progress, model_factory, access=None):
     progress("transcribing")
     transcribe_local(project, model_factory())
     progress("planning")
-    plan = make_plan(project, access)
+    plan = make_plan(project, access, plan_cache)
     verify_source(item)
     progress("rendering")
     rid = plan["id"]
@@ -304,6 +318,7 @@ def dispatch(batch_id, batch):
                 update(status_file, status, i, "needs-review", "chatgpt-auth")
             return
     model = None
+    plan_cache = {}
 
     def get_model():
         nonlocal model
@@ -323,7 +338,7 @@ def dispatch(batch_id, batch):
 
             status["items"][i].pop("reason", None)
             try:
-                project, preview = prepare(media, slug, progress, get_model, access)
+                project, preview = prepare(media, slug, progress, get_model, access, plan_cache)
                 preview_copy = batch / f"preview-{i + 1:02}.mp4"
                 shutil.copyfile(preview, preview_copy)
                 save_json(str(batch / f"project-{i + 1:02}.json"), {
