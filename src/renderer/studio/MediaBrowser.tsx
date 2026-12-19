@@ -789,6 +789,8 @@ export function MediaBrowser({
               {item.reason === 'chatgpt-limit' && <button className="s-button" onClick={() => void window.cutora.chatGPTUsage()}>
                 {t('محدودیت درخواست یا سهمیه · مدیریت مصرف', 'Request or usage limit · Manage usage')}</button>}
               {item.reason === 'chatgpt-unavailable' && <small>{t('پاسخ معتبر دریافت نشد؛ اتصال و مدل را بررسی کنید', 'No valid response. Check connection and model.')}</small>}
+              {item.engine === 'local-visual' && <small>{t('انتخاب نما روی رایانه، بدون درخواست مدل تدوین', 'Local shot selection, no editing-model requests')}</small>}
+              {item.reason === 'visual-unavailable' && <small>{t('نمای مناسب برای پیش‌نمایش پیدا نشد', 'No usable shot found for preview')}</small>}
               {item.reason === 'no-speech' && <small>{t('گفتار پیدا نشد', 'No speech detected')}</small>}
               {item.reason === 'plan-unavailable' && <small>{t('متن آماده است؛ سناریو نیاز به بررسی دارد', 'Transcript ready; review the story plan')}</small>}
               {item.reason === 'source-changed' && <small>{t('فایل منبع تغییر کرده', 'Source file changed')}</small>}

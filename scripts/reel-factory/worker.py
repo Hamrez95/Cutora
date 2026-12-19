@@ -58,9 +58,10 @@ def verify_source(item):
     return source
 
 
-def decode_video(file):
+def decode_video(file, audio_optional=False):
     subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-nostdin", "-i", str(file),
-                    "-map", "0:v:0", "-map", "0:a:0", "-f", "null", os.devnull], check=True)
+                    "-map", "0:v:0", "-map", "0:a:0?" if audio_optional else "0:a:0",
+                    "-f", "null", os.devnull], check=True, timeout=180)
 
 
 def transcribe_local(project, model):
@@ -296,6 +297,101 @@ def prepare(item, slug, progress, model_factory, access=None, plan_cache=None, r
     return project, preview
 
 
+def visual_window(source):
+    raw = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "format=duration:stream=duration", "-of", "json", str(source)], timeout=15)
+    probe = json.loads(raw)
+    if not probe.get("streams"):
+        raise NeedsReview("visual-unavailable")
+    stream_duration = probe["streams"][0].get("duration")
+    duration = float(stream_duration if stream_duration not in (None, "N/A") else probe["format"]["duration"])
+    if not 3 <= duration <= 3600:
+        raise NeedsReview("visual-unavailable")
+
+    # Coarse sampling across the whole clip. Keep the decode and memory bounded.
+    fps = min(2, 120 / duration)
+    width, height = 48, 36
+    stride = width * height
+    samples = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(source), "-map", "0:v:0",
+         "-vf", f"fps={fps:.8f},scale={width}:{height},format=gray", "-frames:v", "120",
+         "-an", "-threads", "1", "-f", "rawvideo", "pipe:1"], timeout=180)
+    frames = [samples[i:i + stride] for i in range(0, len(samples) - stride + 1, stride)]
+    if not frames:
+        raise NeedsReview("visual-unavailable")
+
+    def rank(index):
+        frame = frames[index]
+        mean = sum(frame) / stride
+        if not 20 <= mean <= 235:
+            return -1
+        edges = sum(abs(frame[i] - frame[i - 1]) for i in range(1, stride) if i % width) / stride
+        previous = frames[max(0, index - 1)]
+        change = sum(abs(a - b) for a, b in zip(frame, previous)) / stride
+        # Avoid preferring a hard cut or flash over ordinary subject movement.
+        return min(edges, 24) + (min(change, 16) if change < 35 else -5)
+
+    chosen = max(range(len(frames)), key=rank)
+    if rank(chosen) <= 0:
+        raise NeedsReview("visual-unavailable")
+    length = min(duration, 10.0)
+    start = min(max(0.0, chosen / fps - length / 2), max(0.0, duration - length))
+    return {"start": round(start, 3), "length": round(length, 3), "samples": len(frames)}
+
+
+def render_visual(source, target, window, height):
+    width = height * 9 // 16
+    with tempfile.TemporaryDirectory(prefix=".visual-", dir=target.parent) as temp:
+        output = Path(temp) / "render.mp4"
+        filters = (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                   f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25")
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(window["start"]),
+                        "-i", str(source), "-t", str(window["length"]), "-map", "0:v:0",
+                        "-map", "0:a:0?", "-vf", filters, "-c:v", "libx264", "-threads", "2",
+                        "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                        "-movflags", "+faststart", str(output)], check=True, timeout=180)
+        decode_video(output, audio_optional=True)
+        os.replace(output, target)
+
+
+def prepare_visual(media, batch, index):
+    source = verify_source(media)
+    window = visual_window(source)
+    preview = batch / f"preview-{index:02}.mp4"
+    render_visual(source, preview, window, height=640)
+    verify_source(media)
+    save_json(str(batch / f"project-{index:02}.json"), {
+        "kind": "local-visual-v1", "sourceHash": media["sha256"],
+        "previewHash": digest_file(preview), "window": window,
+    })
+
+
+def finalize_visual(media, batch, index, stored):
+    source = verify_source(media)
+    preview = batch / f"preview-{index:02}.mp4"
+    if stored["sourceHash"] != media["sha256"] or stored["previewHash"] != digest_file(preview):
+        raise NeedsReview("plan-changed")
+    # Bind approval to the chosen cut, not just to the preview file.
+    window = visual_window(source)
+    if window != stored["window"]:
+        raise NeedsReview("plan-changed")
+    destination = batch / f"deliverable-{index:02}"
+    if destination.exists():
+        raise NeedsReview("plan-changed")
+    with tempfile.TemporaryDirectory(prefix=".visual-final-", dir=batch) as temp:
+        package = Path(temp) / "package"
+        package.mkdir()
+        output = package / "reel.mp4"
+        render_visual(source, output, window, height=1920)
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(output),
+                        "-frames:v", "1", "-threads", "1", str(package / "cover.png")],
+                       check=True, timeout=30)
+        save_json(str(package / "local-visual.json"), {"mode": "local-visual-v1", "window": window})
+        verify_source(media)
+        os.replace(package, destination)
+
+
 def save_status(status_file, status):
     fd, filename = tempfile.mkstemp(prefix=".status-", suffix=".tmp", dir=status_file.parent)
     try:
@@ -391,6 +487,18 @@ def dispatch(batch_id, batch):
                 })
                 update(status_file, status, i, "preview-ready")
             except NeedsReview as error:
+                if str(error) == "no-speech" and access is None:
+                    try:
+                        status["items"][i]["engine"] = "local-visual"
+                        progress("rendering")
+                        prepare_visual(media, batch, i + 1)
+                        progress("preview-ready")
+                    except NeedsReview as visual_error:
+                        update(status_file, status, i, "needs-review", str(visual_error))
+                    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                        print(f"{slug}: Cannot create local visual preview")
+                        update(status_file, status, i, "needs-review", "visual-unavailable")
+                    continue
                 transcript = Path(Project(slug).path("transcript/source.srt"))
                 if transcript.is_file() and str(error) == "plan-unavailable":
                     shutil.copyfile(transcript, batch / f"transcript-{i + 1:02}.srt")
@@ -417,8 +525,12 @@ def finalize(batch_id, batch, index):
             manifest = load_json(str(batch / "input.json"))
             media = manifest["inputs"][index]
             verify_source(media)
-            project = Project(f"cutora-{batch_id}-{index + 1:02}")
             stored = load_json(str(batch / f"project-{index + 1:02}.json"))
+            if stored.get("kind") == "local-visual-v1":
+                finalize_visual(media, batch, index + 1, stored)
+                update(status_file, status, index, "delivered")
+                return
+            project = Project(f"cutora-{batch_id}-{index + 1:02}")
             rid = "r01"
             original = Path(project.reel_dir(rid, "finals", deliver.finals_name(project, rid) + " (preview).mp4"))
             if (stored["previewHash"] != digest_file(original)
