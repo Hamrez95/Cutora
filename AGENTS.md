@@ -7,7 +7,7 @@ Before implementation, group up to three ready tasks and tell Hamidreza in Persi
 
 - Read `START.md`, `docs/decisions/USER_DECISIONS.md`, and `docs/implementation/STATUS.md` before implementing or resuming.
 - The human's latest instruction wins. Current handoff instructions supersede historical review-only STOP statements in `docs/planning/` and `docs/reference/ORIGINAL_BRIEF.md` when the human asks to execute START on the target PC.
-- This repository currently contains planning and concept mockups, not working application code. Do not present design as implementation.
+- This repository contains an implemented desktop app as well as planning and historical concept mockups. Check STATUS for verified functionality; never present plans as implementation.
 - Keep UI and user-facing reports in natural Persian; product name is Cutora / کاتورا. Existing mockups retain the old HomeVlog Studio label as historical design references.
 
 ## Scope and autonomy

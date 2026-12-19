@@ -60,11 +60,17 @@ export interface ReelBatch {
     reason?: 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'plan-unavailable' | 'source-changed' | 'plan-changed' | 'runtime';
   }>;
 }
+export interface ReelHistory {
+  batches: Array<{ id: string; createdAt: number; chatgptModel?: string; items: number }>;
+  unreadable: number;
+  truncated: boolean;
+}
 export interface StudioApi {
   connectChatGPT(): Promise<{ slug: string; name: string }[]>;
   disconnectChatGPT(): Promise<void>;
   chatGPTUsage(): Promise<void>;
   sendToReelFactory(sources: ReelSource[], model?: string): Promise<ReelBatch>;
+  reelFactoryHistory(): Promise<ReelHistory>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   openReelFactoryPreview(id: string, index: number): Promise<void>;

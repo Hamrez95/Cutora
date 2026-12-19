@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch } from '../../shared/studio';
+import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { errorText, MediaThumb } from './Primitives';
 import { DatePicker } from './DatePicker';
@@ -72,6 +72,35 @@ export function MediaBrowser({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [reelBatch, setReelBatch] = useState<ReelBatch | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<ReelHistory | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [switchingBatch, setSwitchingBatch] = useState(false);
+  const refreshHistory = async () => {
+    setHistoryLoading(true);
+    setHistoryError(false);
+    try {
+      setHistory(await window.cutora.reelFactoryHistory());
+    } catch {
+      setHistoryError(true);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+  const selectReelBatch = async (id: string) => {
+    setSwitchingBatch(true);
+    try {
+      const status = await window.cutora.reelFactoryStatus(id);
+      localStorage.setItem('cutora-reel-factory-batch', status.id);
+      setStatusUnavailable(false);
+      setReelBatch(status);
+    } catch {
+      setHistoryError(true);
+    } finally {
+      setSwitchingBatch(false);
+    }
+  };
   const [sendingReels, setSendingReels] = useState(false);
   useEffect(() => {
     const id = localStorage.getItem('cutora-reel-factory-batch');
@@ -89,7 +118,7 @@ export function MediaBrowser({
     let active = true;
     const timer = setInterval(() => {
       void window.cutora.reelFactoryStatus(reelBatchId).then((status) => {
-        if (active) { setReelBatch(status); setStatusUnavailable(false); }
+        if (active) { setReelBatch(current => current?.id === status.id ? status : current); setStatusUnavailable(false); }
       }).catch(() => { if (active) setStatusUnavailable(true); });
     }, 2500);
     return () => { active = false; clearInterval(timer); };
@@ -271,6 +300,7 @@ export function MediaBrowser({
       );
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       setReelBatch(batch);
+      if (historyOpen && !historyLoading) void refreshHistory();
       setStatusUnavailable(false);
     } catch (error) {
       onError(errorText(error));
@@ -690,6 +720,35 @@ export function MediaBrowser({
           </button>
         </div>
       )}
+      <section className="s-reel-batch">
+        <div className="s-selection">
+          <button type="button" className="s-button" aria-expanded={historyOpen} aria-controls="reel-history-list" onClick={() => {
+            setHistoryOpen(!historyOpen);
+            if (!historyOpen && !historyLoading) void refreshHistory();
+          }}>{t('تاریخچهٔ ریل فکتوری', 'Reel Factory history')}</button>
+          {historyOpen && <button type="button" className="s-button" disabled={historyLoading || switchingBatch} onClick={() => void refreshHistory()}>
+            {t('به‌روزرسانی', 'Refresh')}
+          </button>}
+        </div>
+        {historyOpen && <div id="reel-history-list" aria-busy={historyLoading || switchingBatch}>
+          {historyLoading && <p role="status">{t('در حال خواندن تاریخچه…', 'Loading history…')}</p>}
+          {historyError && <p role="alert">{t('تاریخچه یا دسته در دسترس نبود. دوباره به‌روزرسانی کن.', 'History or batch unavailable. Try refreshing.')}</p>}
+          {history && <>
+            {!history.batches.length && history.unreadable === 0 && <p>{t('هنوز دسته‌ای ثبت نشده.', 'No batches yet.')}</p>}
+            {history.unreadable > 0 && <p role="status">{number(history.unreadable)} {t('دسته فعلاً خوانده نشد.', 'batches could not be read.')}</p>}
+            {history.truncated && <p>{t('۵۰ دستهٔ اخیر نمایش داده می‌شوند.', 'Showing the latest 50 batches.')}</p>}
+            {history.batches.map(batch => (
+              <div className="s-reel-batch-item" key={batch.id}>
+                <span>{batch.createdAt ? new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(batch.createdAt) : batch.id.slice(0, 8)}</span>
+                <small>{number(batch.items)} {t('ویدیو', 'videos')} · {batch.chatgptModel || 'Qwen'}</small>
+                <button type="button" className="s-button" disabled={switchingBatch || reelBatch?.id === batch.id} onClick={() => void selectReelBatch(batch.id)}>
+                  {reelBatch?.id === batch.id ? t('در حال نمایش', 'Viewing') : t('نمایش وضعیت', 'View status')}
+                </button>
+              </div>
+            ))}
+          </>}
+        </div>}
+      </section>
       {statusUnavailable && <p role="alert">{t('وضعیت فعلی ریل فکتوری در دسترس نیست. اطلاعات قبلی ممکن است تغییر کرده باشد.', 'Reel Factory status unavailable. Previous data may be stale.')}</p>}
       {reelBatch && (
         <section className="s-reel-batch">

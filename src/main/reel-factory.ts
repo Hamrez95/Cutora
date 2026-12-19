@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ReelBatch, ReelSource } from '../shared/studio';
+import type { ReelBatch, ReelHistory, ReelSource } from '../shared/studio';
 import type { FolderStudio } from './folder-studio';
 import { assertNoReparsePath } from './library';
 import { resolveMediaLocation } from './media-location';
@@ -55,6 +55,50 @@ export class ReelFactory {
     return JSON.parse(await readFile(file, 'utf8')) as ReelBatch;
   }
 
+  async history(): Promise<ReelHistory> {
+    const parent = path.join(this.root, 'batches');
+    const entries = await (async () => {
+      try {
+        await assertNoReparsePath(parent);
+        return await readdir(parent, { withFileTypes: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+        throw error;
+      }
+    })();
+    const candidates = entries.filter(entry => entry.isDirectory() && uuid.test(entry.name));
+    const dated = [];
+    for (const entry of candidates) {
+      try {
+        const dir = await this.directory(entry.name);
+        dated.push({ id: entry.name, createdAt: (await lstat(dir)).birthtimeMs });
+      } catch {
+        // A removed or inaccessible entry must not hide other batches.
+      }
+    }
+    dated.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+    const batches = [];
+    let unreadable = 0;
+    for (const entry of dated.slice(0, 50)) {
+      try {
+        const batch = await this.status(entry.id);
+        if (batch.id !== entry.id || !Array.isArray(batch.items) ||
+            !batch.items.length || batch.items.length > 50 ||
+            batch.items.some(item => !item || typeof item.name !== 'string' || typeof item.state !== 'string')) {
+          throw new Error('Invalid batch');
+        }
+        // Return only display metadata; never expose the input manifest or source paths.
+        batches.push({
+          id: batch.id, createdAt: entry.createdAt, chatgptModel: batch.chatgptModel,
+          items: batch.items.length,
+        });
+      } catch {
+        unreadable++;
+      }
+    }
+    return { batches, unreadable, truncated: dated.length > 50 };
+  }
+
   async directory(id: unknown) {
     const dir = this.batch(id);
     await assertNoReparsePath(dir);
@@ -101,7 +145,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '1cb1cdadefc858f39ba6340abd517be6443d30b6b88c47885763d90a7c95c5b4') {
+          '7121eb6f8751f8e289123c6202747729580465260d97cc5354ae120ecb38b7b1') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
