@@ -1753,3 +1753,21 @@
 
 .studio .s-delete-file { color: #a52e49; background: #fff0f3; }
 .studio[data-theme='dark'] .s-delete-file { color: #ffb4c5; background: #502b3a; }
+
+.s-reel-inline-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--s-line);
+}
+
+.s-reel-inline-preview video {
+  display: block;
+  width: 100%;
+  max-height: 28vh;
+  background: #101015;
+  border-radius: 10px;
+}

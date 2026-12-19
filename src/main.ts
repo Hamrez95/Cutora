@@ -352,9 +352,23 @@ function installIpcHandlers(): void {
       if (failure) throw new Error('پوشهٔ ریل فکتوری باز نشد.');
       return;
     }
-    if (action === 'preview' || action === 'approve') {
+    if (action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');
       const { id, index, locale } = payload as Record<string, unknown>;
+      if (action === 'prepare-preview') {
+        const libraryRoot = settings.libraryRoot;
+        if (!libraryRoot) throw new Error('کتابخانه برای پیش‌نمایش آماده نیست.');
+        const file = await factory.preview(id, index);
+        if (libraryRoot !== settings.libraryRoot) throw new Error('کتابخانه تغییر کرد.');
+        for (const [key, value] of playbackTokens) if (value.expires < Date.now()) playbackTokens.delete(key);
+        if (playbackTokens.size >= 16) throw new Error('چند پیش‌نمایش باز است؛ یکی را ببند.');
+        const token = randomUUID();
+        playbackTokens.set(token, {
+          libraryRoot, root: path.dirname(file), relativePath: path.basename(file),
+          mime: 'video/mp4', expires: Date.now() + 30 * 60_000,
+        });
+        return { token, url: `cutora-media://play/${token}` };
+      }
       if (action === 'preview') {
         const failure = await shell.openPath(await factory.preview(id, index));
         if (failure) throw new Error('پیش‌نمایش باز نشد.');

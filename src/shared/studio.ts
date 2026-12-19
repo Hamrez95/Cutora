@@ -75,6 +75,7 @@ export interface StudioApi {
   reelFactoryHistory(): Promise<ReelHistory>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
+  prepareReelFactoryPreview(id: string, index: number): Promise<{ token: string; url: string }>;
   openReelFactoryPreview(id: string, index: number): Promise<void>;
   approveReelFactoryPreview(id: string, index: number, locale: 'fa' | 'en'): Promise<boolean>;
   folderDays(folderId: string | null): Promise<Array<{ date: string; count: number }>>;

@@ -116,6 +116,9 @@ export class ReelFactory {
 
   async preview(id: unknown, index: unknown) {
     const item = await this.item(id, index);
+    if (!['preview-ready', 'finalizing', 'delivered'].includes(item.batch.items[item.index].state)) {
+      throw new Error('پیش‌نمایش آماده نیست.');
+    }
     const file = path.join(item.dir, `preview-${String(item.index + 1).padStart(2, '0')}.mp4`);
     await assertNoReparsePath(file);
     if (!(await lstat(file)).isFile()) throw new Error('پیش‌نمایش پیدا نشد.');
