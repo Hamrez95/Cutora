@@ -1,6 +1,7 @@
 """Synthetic tests without the Windows runtime, private footage or network."""
 import importlib.util
 import json
+from contextlib import nullcontext
 from tempfile import TemporaryDirectory
 import os
 from pathlib import Path
@@ -90,6 +91,30 @@ class PlanCacheTest(unittest.TestCase):
             self.w.make_plan(None, {"model": "b"}, self.cache, reserve)
         self.assertEqual(reserve.call_count, 2)
         self.assertEqual(len(self.cache), 1)
+
+    def test_cloud_replay_without_consent_preserves_completed_work(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            status = root / "status.json"
+            status.write_text(json.dumps({"items": [
+                {"state": "delivered", "modelRequests": 1},
+                {"state": "preview-ready"},
+                {"state": "planning", "modelRequests": 1},
+                {"state": "queued"},
+            ]}))
+            (root / "input.json").write_text(json.dumps({"schema": 1, "id": "test", "chatgptModel": "test"}))
+            with patch.object(self.w, "load_json", side_effect=lambda path: json.loads(Path(path).read_text())), \
+                    patch.object(self.w, "slot", return_value=nullcontext()), patch.object(sys, "stdin", Mock(**{"readline.return_value": ""})), \
+                    patch.object(self.w, "prepare") as prepare, patch.object(self.w, "chatgpt_plan") as cloud:
+                self.w.dispatch("test", root)
+                prepare.assert_not_called()
+                cloud.assert_not_called()
+            self.assertEqual(json.loads(status.read_text())["items"], [
+                {"state": "delivered", "modelRequests": 1},
+                {"state": "preview-ready"},
+                {"state": "needs-review", "reason": "interrupted", "modelRequests": 1},
+                {"state": "needs-review", "reason": "chatgpt-auth"},
+            ])
 
     def test_caption_style_is_applied_after_cache_without_new_requests_or_cut_changes(self):
         plan = self.plan()
