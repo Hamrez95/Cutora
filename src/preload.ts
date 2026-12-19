@@ -32,6 +32,7 @@ const api: CutoraApi = {
   reelFactoryHistory: () => ipcRenderer.invoke('cutora:reel-factory', 'history'),
   reelFactoryStatus: (id) => ipcRenderer.invoke('cutora:reel-factory', 'status', id),
   openReelFactoryBatch: (id) => ipcRenderer.invoke('cutora:reel-factory', 'open', id),
+  prepareReelFactoryPreview: (id, index) => ipcRenderer.invoke('cutora:reel-factory', 'prepare-preview', { id, index }),
   openReelFactoryPreview: (id, index) => ipcRenderer.invoke('cutora:reel-factory', 'preview', { id, index }),
   approveReelFactoryPreview: (id, index, locale) => ipcRenderer.invoke('cutora:reel-factory', 'approve', { id, index, locale }),
   folderDays: (folderId) => ipcRenderer.invoke('cutora:studio', 'days', { folderId }),

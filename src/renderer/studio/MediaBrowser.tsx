@@ -95,6 +95,8 @@ export function MediaBrowser({
       localStorage.setItem('cutora-reel-factory-batch', status.id);
       setStatusUnavailable(false);
       setReelBatch(status);
+      setHistoryOpen(false);
+      setReelPreviewIndex(null);
     } catch {
       setHistoryError(true);
     } finally {
@@ -123,6 +125,23 @@ export function MediaBrowser({
     }, 2500);
     return () => { active = false; clearInterval(timer); };
   }, [reelBatchId]);
+  const [reelPreviewIndex, setReelPreviewIndex] = useState<number | null>(null);
+  const [reelPreview, setReelPreview] = useState<{ token: string; url: string } | null>(null);
+  const [reelPreviewError, setReelPreviewError] = useState(false);
+  useEffect(() => {
+    if (!reelBatchId || reelPreviewIndex === null || historyOpen) return;
+    let active = true;
+    let token: string | undefined;
+    const release = (value: string) => void window.cutora.releaseMediaPlayback(value).catch(() => undefined);
+    setReelPreview(null);
+    setReelPreviewError(false);
+    void window.cutora.prepareReelFactoryPreview(reelBatchId, reelPreviewIndex).then(value => {
+      if (!active) { release(value.token); return; }
+      token = value.token;
+      setReelPreview(value);
+    }).catch(() => { if (active) setReelPreviewError(true); });
+    return () => { active = false; if (token) release(token); };
+  }, [reelBatchId, reelPreviewIndex, historyOpen]);
   const [inspected, setInspected] = useState<FolderMedia | null>(null);
   const previewVideo=useRef<HTMLVideoElement>(null);
   const [deleting, setDeleting] = useState(false);
@@ -300,6 +319,7 @@ export function MediaBrowser({
       );
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       setReelBatch(batch);
+      setReelPreviewIndex(null);
       if (historyOpen && !historyLoading) void refreshHistory();
       setStatusUnavailable(false);
     } catch (error) {
@@ -748,10 +768,9 @@ export function MediaBrowser({
             ))}
           </>}
         </div>}
-      </section>
-      {statusUnavailable && <p role="alert">{t('وضعیت فعلی ریل فکتوری در دسترس نیست. اطلاعات قبلی ممکن است تغییر کرده باشد.', 'Reel Factory status unavailable. Previous data may be stale.')}</p>}
-      {reelBatch && (
-        <section className="s-reel-batch">
+      {statusUnavailable && !historyOpen && <p role="alert">{t('وضعیت فعلی ریل فکتوری در دسترس نیست. اطلاعات قبلی ممکن است تغییر کرده باشد.', 'Reel Factory status unavailable. Previous data may be stale.')}</p>}
+      {reelBatch && !historyOpen && (
+        <div>
           <div className="s-selection">
           <strong>{t('ریل فکتوری', 'Reel Factory')} · {reelBatch.chatgptModel || 'Qwen'}</strong>
           <span>
@@ -768,6 +787,7 @@ export function MediaBrowser({
           <button className="s-icon" aria-label={t('بستن پیگیری', 'Dismiss batch status')} onClick={() => {
             localStorage.removeItem('cutora-reel-factory-batch');
             setReelBatch(null);
+            setReelPreviewIndex(null);
             setStatusUnavailable(false);
           }}>
             <X size={18} />
@@ -798,7 +818,7 @@ export function MediaBrowser({
               {item.reason === 'runtime' && <small>{t('خطای اجرا؛ گزارش را در پوشهٔ دسته ببین', 'Runtime error; see the batch log')}</small>}
               {item.state === 'preview-ready' && (
                 <>
-                  <button className="s-button" onClick={() => void window.cutora.openReelFactoryPreview(reelBatch.id, index).catch((error) => onError(errorText(error)))}>
+                  <button className="s-button" onClick={() => setReelPreviewIndex(index)}>
                     {t('پخش پیش‌نمایش', 'Play preview')}
                   </button>
                   <button className="s-button" onClick={() => void window.cutora.approveReelFactoryPreview(reelBatch.id, index, locale).catch((error) => onError(errorText(error)))}>
@@ -809,8 +829,25 @@ export function MediaBrowser({
               {item.state === 'finalizing' && <small>{t('در حال رندر نهایی', 'Rendering final reel')}</small>}
             </div>
           ))}
-        </section>
+          {reelPreviewIndex !== null && (
+            <div className="s-reel-inline-preview">
+              <strong dir="auto">{reelBatch.items[reelPreviewIndex]?.name}</strong>
+              <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
+                {t('بستن پیش‌نمایش', 'Close preview')}
+              </button>
+              {reelPreviewError
+                ? <p role="alert">{t('پخش در برنامه ممکن نشد.', 'Could not play in the app.')} <button className="s-button" onClick={() => {
+                  void window.cutora.openReelFactoryPreview(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)));
+                }}>{t('پخش با برنامهٔ سیستم', 'Open in system player')}</button></p>
+                : reelPreview
+                  ? <video key={reelPreview.token} src={reelPreview.url} controls playsInline preload="metadata"
+                    aria-label={t('پیش‌نمایش ریل', 'Reel preview')} onError={() => setReelPreviewError(true)} />
+                  : <p role="status">{t('در حال آماده‌سازی پخش…', 'Preparing playback…')}</p>}
+            </div>
+          )}
+        </div>
       )}
+      </section>
       {menu && (
         <div
           className="s-menu-overlay"

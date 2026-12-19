@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ReelFactory } from '../src/main/reel-factory';
+import { streamMedia } from '../src/main/media-stream';
 
 const id = 'a0b1c2d3-0123-4567-89ab-0123456789ab';
 const invalid = '00000000-0000-0000-0000-000000000000';
@@ -39,6 +40,23 @@ describe('Reel Factory history', () => {
     }
     await mkdir(path.join(parent, 'not-a-batch'));
     expect(await new ReelFactory(root, 'ffmpeg').history()).toEqual({ batches: [], unreadable: 1, truncated: false });
+  });
+
+  it('serves an approved-state preview by index and rejects queued and malformed selections', async () => {
+    const dir = path.join(root, 'batches', id);
+    await mkdir(dir, { recursive: true });
+    const status = path.join(dir, 'status.json');
+    await writeFile(path.join(dir, 'preview-01.mp4'), '0123456789');
+    const factory = new ReelFactory(root, 'ffmpeg');
+    await writeFile(status, JSON.stringify({ id, items: [{ name: 'synthetic.mp4', state: 'queued' }] }));
+    await expect(factory.preview(id, 0)).rejects.toThrow('پیش‌نمایش آماده نیست');
+    await writeFile(status, JSON.stringify({ id, items: [{ name: 'synthetic.mp4', state: 'preview-ready' }] }));
+    for (const index of [-1, 0.5, 1, '0', '../']) await expect(factory.preview(id, index)).rejects.toThrow();
+    await expect(factory.preview('../', 0)).rejects.toThrow();
+    const response = await streamMedia(await factory.preview(id, 0), 'video/mp4',
+      new Request('https://fixture.invalid/media', { headers: { Range: 'bytes=3-5' } }));
+    expect(response.status).toBe(206);
+    expect(await response.text()).toBe('345');
   });
 
   it('pins the packaged cloud worker to the exact reviewed script', async () => {
