@@ -1,5 +1,8 @@
 # Cutora: repository instructions
 
+## Model recommendation and usage
+Before implementation, group up to three ready tasks and tell Hamidreza in Persian which available model and effort are sufficient, why, and when to escalate. Suggest Luna for routine changes and Sol Medium for multi-file logic if available and suitable. Never silently switch. Follow [the cost guide](docs/planning/TOKEN_ECONOMY.md) on every ticket, including new ones. Use local Graphify only for dependency questions, focused tests and small synthetic fixtures. Track model calls per video separately from developer quota.
+
 ## Start and authority
 
 - Read `START.md`, `docs/decisions/USER_DECISIONS.md`, and `docs/implementation/STATUS.md` before implementing or resuming.
