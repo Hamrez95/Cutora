@@ -268,7 +268,23 @@ def validate_draft(draft, sentences, tokens):
     return title, caption, spans
 
 
-def prepare(item, slug, progress, model_factory, access=None, plan_cache=None, reserve=None):
+def configure_captions(plan, style):
+    if style not in ("default", "plain", "color", "fill"):
+        raise ValueError("Invalid caption style")
+    if style == "default":
+        return plan
+    # Styling is applied to a copy after edit selection; it must not alter cuts or the plan cache.
+    styled = deepcopy(plan)
+    captions = styled["captions"]
+    captions["karaoke"] = style != "plain"
+    if style == "plain":
+        captions.pop("mode", None)
+    else:
+        captions["mode"] = style
+    return styled
+
+
+def prepare(item, slug, progress, model_factory, access=None, plan_cache=None, reserve=None, caption_style="default"):
     source = verify_source(item)
     progress("preparing")
     project = ingest.init(str(source), slug)
@@ -278,7 +294,7 @@ def prepare(item, slug, progress, model_factory, access=None, plan_cache=None, r
     progress("transcribing")
     transcribe_local(project, model_factory())
     progress("planning")
-    plan = make_plan(project, access, plan_cache, reserve)
+    plan = configure_captions(make_plan(project, access, plan_cache, reserve), caption_style)
     verify_source(item)
     progress("rendering")
     rid = plan["id"]
@@ -477,7 +493,8 @@ def dispatch(batch_id, batch):
             status["items"][i].setdefault("modelRequests", 0)
             try:
                 project, preview = prepare(media, slug, progress, get_model, access, plan_cache,
-                                           lambda: reserve_request(status_file, status, i))
+                                           lambda: reserve_request(status_file, status, i),
+                                           manifest.get("captionStyle", "default"))
                 preview_copy = batch / f"preview-{i + 1:02}.mp4"
                 shutil.copyfile(preview, preview_copy)
                 save_json(str(batch / f"project-{i + 1:02}.json"), {

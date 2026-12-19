@@ -91,6 +91,18 @@ class PlanCacheTest(unittest.TestCase):
         self.assertEqual(reserve.call_count, 2)
         self.assertEqual(len(self.cache), 1)
 
+    def test_caption_style_is_applied_after_cache_without_new_requests_or_cut_changes(self):
+        plan = self.plan()
+        variants = [self.w.configure_captions(plan, style) for style in ("plain", "color", "fill")]
+        self.assertEqual([v["captions"].get("mode") for v in variants], [None, "color", "fill"])
+        self.assertEqual([v["captions"]["karaoke"] for v in variants], [False, True, True])
+        self.assertEqual([v["segments"] for v in variants], [plan["segments"]] * 3)
+        variants[0]["segments"].clear()
+        self.assertEqual(self.plan(), plan)
+        self.w.chatgpt_plan.assert_called_once()
+        with self.assertRaises(ValueError):
+            self.w.configure_captions(plan, "arbitrary")
+
     def test_reservation_failure_blocks_cloud_http(self):
         real = self.w_original_chatgpt_plan
         with patch.object(self.w.http.client, "HTTPSConnection") as http:

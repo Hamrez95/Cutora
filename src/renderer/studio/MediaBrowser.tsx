@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelHistory } from '../../shared/studio';
+import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { errorText, MediaThumb } from './Primitives';
 import { DatePicker } from './DatePicker';
@@ -295,6 +295,11 @@ export function MediaBrowser({
   const [models, setModels] = useState<{ slug: string; name: string }[]>([]);
   const [connecting, setConnecting] = useState(false);
   const [model, setModel] = useState('');
+  const [captionStyle, setCaptionStyle] = useState<ReelCaptionStyle>('default');
+  const captionChoices: Record<ReelCaptionStyle, string> = {
+    default: t('زیرنویس پیش‌فرض', 'Default captions'), plain: t('عبارتی', 'Phrase captions'),
+    color: t('کلمه‌ای: تغییر رنگ', 'Word-by-word: color'), fill: t('کلمه‌ای: پرشدن', 'Word-by-word: fill'),
+  };
   const toggleConnection = async () => {
     setConnecting(true);
     try {
@@ -315,7 +320,7 @@ export function MediaBrowser({
     setSendingReels(true);
     try {
       const batch = await window.cutora.sendToReelFactory(
-        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })), model || undefined,
+        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })), model || undefined, captionStyle,
       );
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       setReelBatch(batch);
@@ -339,6 +344,13 @@ export function MediaBrowser({
       disabled={connecting || sendingReels} value={model} onChange={event => setModel(event.target.value)}>
       <option value="">{t('محلی · Qwen', 'Local · Qwen')}</option>
       {models.map(m => <option key={m.slug} value={m.slug}>{m.name}</option>)}
+    </select>
+    <select className="s-button" aria-label={t('سبک زیرنویس ریل', 'Reel caption style')}
+      disabled={sendingReels} value={captionStyle} onChange={event => {
+        const value = event.target.value;
+        if (value === 'default' || value === 'plain' || value === 'color' || value === 'fill') setCaptionStyle(value);
+      }}>
+      {Object.entries(captionChoices).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select>
     <button className="s-button" disabled={connecting || sendingReels || !pickedVideos.length} onClick={() => void sendReels()}>
       <Film size={18} />
@@ -773,6 +785,7 @@ export function MediaBrowser({
         <div>
           <div className="s-selection">
           <strong>{t('ریل فکتوری', 'Reel Factory')} · {reelBatch.chatgptModel || 'Qwen'}</strong>
+          {reelBatch.captionStyle && reelBatch.captionStyle !== 'default' && <small>{captionChoices[reelBatch.captionStyle]}</small>}
           <span>
             {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
             {' · '}

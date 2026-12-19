@@ -343,7 +343,7 @@ function installIpcHandlers(): void {
         });
         if (choice.response !== 1 || planner(model).token !== access.token) throw Error('ارسال لغو شد.');
         return access;
-      });
+      }, 'captionStyle' in payload ? payload.captionStyle : undefined);
     }
     if (action === 'history') return factory.history();
     if (action === 'status') return factory.status(payload);
@@ -388,7 +388,9 @@ function installIpcHandlers(): void {
     }
     const activeStudio = studio;
     if (action !== 'send' || !activeStudio) throw new Error('کتابخانه یا درخواست در دسترس نیست.');
-    return factory.enqueue(payload, (folderId, assetId) => activeStudio.location(folderId, assetId));
+    const request = payload && typeof payload === 'object' && 'sources' in payload ? payload : null;
+    return factory.enqueue(request ? request.sources : payload, (folderId, assetId) => activeStudio.location(folderId, assetId),
+      undefined, request && 'captionStyle' in request ? request.captionStyle : undefined);
   });
   ipcMain.handle('cutora:studio', async (event, action: unknown, payload: unknown = {}) => {
     assertTrustedSender(event);

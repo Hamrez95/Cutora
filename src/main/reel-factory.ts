@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ReelBatch, ReelHistory, ReelSource } from '../shared/studio';
+import type { ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource } from '../shared/studio';
 import type { FolderStudio } from './folder-studio';
 import { assertNoReparsePath } from './library';
 import { resolveMediaLocation } from './media-location';
@@ -24,6 +24,12 @@ export function reelSelection(payload: unknown): ReelSource[] {
     sources.set(`${folderId}:${assetId}`, { folderId, assetId });
   }
   return [...sources.values()];
+}
+
+export function reelCaptionStyle(value: unknown): ReelCaptionStyle {
+  if (value === undefined || value === 'default') return 'default';
+  if (value === 'plain' || value === 'color' || value === 'fill') return value;
+  throw new Error('سبک زیرنویس معتبر نیست.');
 }
 
 export class ReelFactory {
@@ -132,8 +138,9 @@ export class ReelFactory {
   }
 
   async enqueue(payload: unknown, locate: FolderStudio['location'],
-    authorize?: (names: string[]) => Promise<{ model: string; token: string }>): Promise<ReelBatch> {
+    authorize?: (names: string[]) => Promise<{ model: string; token: string }>, style?: unknown): Promise<ReelBatch> {
     const selection = reelSelection(payload);
+    const captionStyle = reelCaptionStyle(style);
     const runtime = await this.runtime();
     const inputs = [];
     const hashes = new Set<string>();
@@ -148,7 +155,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '4f19be161d9a49675427e3768b3e7ac17a5071eac74af4e271ac9c852608f53c') {
+          '0559d12432bd672b6a8adb4ed88f8eb78a11a841eb8e9d11bd67a0dc6e9be4cb') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
@@ -160,14 +167,14 @@ export class ReelFactory {
     await mkdir(parent, { recursive: true });
     await assertNoReparsePath(parent);
     await mkdir(dir);
-    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, chatgptModel: access?.model }), { flag: 'wx' });
-    const batch: ReelBatch = { id, chatgptModel: access?.model, items: inputs.map(({ name }) => ({ name, state: 'queued' })) };
+    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
+    const batch: ReelBatch = { id, chatgptModel: access?.model, captionStyle, items: inputs.map(({ name }) => ({ name, state: 'queued' })) };
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
     try {
       await this.launch(runtime, dir, access && JSON.stringify({ ...access, hashes: [...hashes] }), id);
     } catch (error) {
       await writeFile(path.join(dir, 'status.json'), JSON.stringify({
-        id, items: batch.items.map(({ name }) => ({ name, state: 'failed' })),
+        id, captionStyle, chatgptModel: access?.model, items: batch.items.map(({ name }) => ({ name, state: 'failed' })),
       }));
       throw error;
     }

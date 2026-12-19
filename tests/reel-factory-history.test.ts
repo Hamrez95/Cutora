@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ReelFactory } from '../src/main/reel-factory';
+import { reelCaptionStyle, ReelFactory } from '../src/main/reel-factory';
 import { streamMedia } from '../src/main/media-stream';
 
 const id = 'a0b1c2d3-0123-4567-89ab-0123456789ab';
@@ -57,6 +57,12 @@ describe('Reel Factory history', () => {
       new Request('https://fixture.invalid/media', { headers: { Range: 'bytes=3-5' } }));
     expect(response.status).toBe(206);
     expect(await response.text()).toBe('345');
+  });
+
+  it('only accepts renderer and upstream-supported caption styles', () => {
+    expect(reelCaptionStyle(undefined)).toBe('default');
+    for (const style of ['plain', 'color', 'fill']) expect(reelCaptionStyle(style)).toBe(style);
+    for (const style of [null, '{}', '../', {}, 'extra']) expect(() => reelCaptionStyle(style)).toThrow();
   });
 
   it('pins the packaged cloud worker to the exact reviewed script', async () => {
