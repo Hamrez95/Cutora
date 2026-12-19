@@ -26,9 +26,9 @@ const api: CutoraApi = {
   connectChatGPT: () => ipcRenderer.invoke('cutora:reel-factory', 'connect'),
   disconnectChatGPT: () => ipcRenderer.invoke('cutora:reel-factory', 'disconnect'),
   chatGPTUsage: () => ipcRenderer.invoke('cutora:reel-factory', 'usage'),
-  sendToReelFactory: (sources, model) => model
-    ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model })
-    : ipcRenderer.invoke('cutora:reel-factory', 'send', sources),
+  sendToReelFactory: (sources, model, captionStyle) => model
+    ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model, captionStyle })
+    : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle }),
   reelFactoryHistory: () => ipcRenderer.invoke('cutora:reel-factory', 'history'),
   reelFactoryStatus: (id) => ipcRenderer.invoke('cutora:reel-factory', 'status', id),
   openReelFactoryBatch: (id) => ipcRenderer.invoke('cutora:reel-factory', 'open', id),

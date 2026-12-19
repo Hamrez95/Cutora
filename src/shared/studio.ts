@@ -50,9 +50,11 @@ export interface FolderTransferPlan {
   destinationFolderId: string | null;
   state: string;
 }
+export type ReelCaptionStyle = 'default' | 'plain' | 'color' | 'fill';
 export interface ReelSource { folderId: string; assetId: string }
 export interface ReelBatch {
   chatgptModel?: string;
+  captionStyle?: ReelCaptionStyle;
   id: string;
   items: Array<{
     name: string;
@@ -71,7 +73,7 @@ export interface StudioApi {
   connectChatGPT(): Promise<{ slug: string; name: string }[]>;
   disconnectChatGPT(): Promise<void>;
   chatGPTUsage(): Promise<void>;
-  sendToReelFactory(sources: ReelSource[], model?: string): Promise<ReelBatch>;
+  sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle): Promise<ReelBatch>;
   reelFactoryHistory(): Promise<ReelHistory>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
