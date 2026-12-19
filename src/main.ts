@@ -345,6 +345,7 @@ function installIpcHandlers(): void {
         return access;
       });
     }
+    if (action === 'history') return factory.history();
     if (action === 'status') return factory.status(payload);
     if (action === 'open') {
       const failure = await shell.openPath(await factory.directory(payload));
