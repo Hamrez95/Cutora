@@ -1,5 +1,7 @@
 """Synthetic tests without the Windows runtime, private footage or network."""
 import importlib.util
+import json
+from tempfile import TemporaryDirectory
 import os
 from pathlib import Path
 import sys
@@ -20,6 +22,7 @@ class PlanCacheTest(unittest.TestCase):
         self.words = [{"s": 0, "e": 4}]
         self.w.transcribe.load_sentences.return_value = self.rows
         self.w.transcribe.load_tokens.return_value = self.words
+        self.w_original_chatgpt_plan = self.w.chatgpt_plan
         self.w.chatgpt_plan = Mock(return_value=("عنوان", "متن", [[0, 0]]))
         self.cache = {}
 
@@ -55,6 +58,46 @@ class PlanCacheTest(unittest.TestCase):
             for _ in range(2):
                 self.assertTrue(self.w.make_plan(None, None, self.cache)["local"])
             local.assert_called_once()
+
+    def test_usage_is_durable_and_bounded_by_provider(self):
+        for model, cap in [("test-model", 1), (None, 2)]:
+            with self.subTest(model=model), TemporaryDirectory() as tmp:
+                file = Path(tmp) / "status.json"
+                batch = {"chatgptModel": model, "items": [{"modelRequests": 0}, {"modelRequests": 0}]}
+                for request in range(1, cap + 1):
+                    self.w.reserve_request(file, batch, 0)
+                    self.assertEqual(json.loads(file.read_text())["items"][0]["modelRequests"], request)
+                with self.assertRaisesRegex(self.w.NeedsReview, "plan-budget"):
+                    self.w.reserve_request(file, batch, 0)
+                self.assertEqual(json.loads(file.read_text())["items"][0]["modelRequests"], cap)
+                self.w.reserve_request(file, batch, 1)
+                self.assertEqual(batch["items"][1]["modelRequests"], 1)
+
+    def test_cache_hit_does_not_reserve_and_error_does(self):
+        reserve = Mock()
+        def fake_model(_access, _sentences, _words, reserve):
+            reserve()
+            return ("عنوان", "متن", [[0, 0]])
+        self.w.chatgpt_plan.side_effect = fake_model
+        for _ in range(2):
+            self.w.make_plan(None, {"model": "a"}, self.cache, reserve)
+        reserve.assert_called_once()
+        def broken_model(_access, _sentences, _words, reserve):
+            reserve()
+            raise self.w.NeedsReview("chatgpt-limit")
+        self.w.chatgpt_plan.side_effect = broken_model
+        with self.assertRaisesRegex(self.w.NeedsReview, "chatgpt-limit"):
+            self.w.make_plan(None, {"model": "b"}, self.cache, reserve)
+        self.assertEqual(reserve.call_count, 2)
+        self.assertEqual(len(self.cache), 1)
+
+    def test_reservation_failure_blocks_cloud_http(self):
+        real = self.w_original_chatgpt_plan
+        with patch.object(self.w.http.client, "HTTPSConnection") as http:
+            reserve = Mock(side_effect=self.w.NeedsReview("plan-budget"))
+            with self.assertRaisesRegex(self.w.NeedsReview, "plan-budget"):
+                real({"model": "test", "token": "synthetic"}, self.rows, self.words, reserve)
+            http.assert_not_called()
 
 
 if __name__ == "__main__":

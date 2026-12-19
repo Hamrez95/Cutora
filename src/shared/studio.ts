@@ -56,8 +56,9 @@ export interface ReelBatch {
   id: string;
   items: Array<{
     name: string;
+    modelRequests?: number;
     state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
-    reason?: 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'plan-unavailable' | 'source-changed' | 'plan-changed' | 'runtime';
+    reason?: 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'runtime';
   }>;
 }
 export interface ReelHistory {

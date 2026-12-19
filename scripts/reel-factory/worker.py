@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import wave
 
@@ -123,7 +124,7 @@ def read_response(stream):
     raise NeedsReview("chatgpt-unavailable")
 
 
-def chatgpt_plan(access, sentences, tokens):
+def chatgpt_plan(access, sentences, tokens, reserve=None):
     # Only numbered text and durations cross the boundary. No tools, filenames or source paths.
     rows = [[i, round(s["e"] - s["s"], 2), s["text"]] for i, s in enumerate(sentences)]
     prompt = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
@@ -139,6 +140,8 @@ def chatgpt_plan(access, sentences, tokens):
         ),
         "input": [{"role": "user", "content": prompt}],
     }
+    if reserve is not None:
+        reserve()
     conn = http.client.HTTPSConnection("api.openai.com", timeout=120)
     try:
         conn.request("POST", "/v1/responses", json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -157,26 +160,26 @@ def chatgpt_plan(access, sentences, tokens):
         conn.close()
 
 
-def make_plan(project, access=None, cache=None):
+def make_plan(project, access=None, cache=None, reserve=None):
     sentences = transcribe.load_sentences(project)
     tokens = transcribe.load_tokens(project)
     if not sentences or not tokens:
         raise NeedsReview("no-speech")
     # Lifetime is a single authorized dispatch. Timing affects validated word indices.
     if cache is None:
-        return select_plan(sentences, tokens, access)
+        return select_plan(sentences, tokens, access, reserve)
     key = hashlib.sha256(json.dumps(
         [access["model"] if access is not None else None, sentences, tokens],
         sort_keys=True, ensure_ascii=False, separators=(",", ":")
     ).encode("utf-8")).digest()
     if key not in cache:
-        cache[key] = select_plan(sentences, tokens, access)
+        cache[key] = select_plan(sentences, tokens, access, reserve)
     return deepcopy(cache[key])
 
 
-def select_plan(sentences, tokens, access):
+def select_plan(sentences, tokens, access, reserve=None):
     if access is not None:
-        return assemble_plan(*chatgpt_plan(access, sentences, tokens))
+        return assemble_plan(*chatgpt_plan(access, sentences, tokens, reserve))
     model = "qwen3.5:4b"
     text = "\n".join(f"{i}: {s['text']}" for i, s in enumerate(sentences))
     if len(text) > 16000:
@@ -211,6 +214,8 @@ def select_plan(sentences, tokens, access):
             "prompt": f"Valid sentence numbers: 0 through {len(sentences) - 1} inclusively.\n\n{text}",
         }
         for attempt in range(2):
+            if reserve is not None:
+                reserve()
             try:
                 result = ollama_json("POST", "/api/generate", request)
                 title, caption, spans = validate_draft(json.loads(result["response"]), sentences, tokens)
@@ -219,8 +224,10 @@ def select_plan(sentences, tokens, access):
                 if attempt:
                     raise
                 request["prompt"] += f"\nValidation: {error}. If unsure, select one contiguous range of at least three seconds."
-    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, RuntimeError) as error:
-        print(f"Draft unavailable: {error}")
+    except NeedsReview:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, RuntimeError):
+        print("Local draft unavailable")
         raise NeedsReview("plan-unavailable") from error
     return assemble_plan(title, caption, spans)
 
@@ -260,7 +267,7 @@ def validate_draft(draft, sentences, tokens):
     return title, caption, spans
 
 
-def prepare(item, slug, progress, model_factory, access=None, plan_cache=None):
+def prepare(item, slug, progress, model_factory, access=None, plan_cache=None, reserve=None):
     source = verify_source(item)
     progress("preparing")
     project = ingest.init(str(source), slug)
@@ -270,7 +277,7 @@ def prepare(item, slug, progress, model_factory, access=None, plan_cache=None):
     progress("transcribing")
     transcribe_local(project, model_factory())
     progress("planning")
-    plan = make_plan(project, access, plan_cache)
+    plan = make_plan(project, access, plan_cache, reserve)
     verify_source(item)
     progress("rendering")
     rid = plan["id"]
@@ -289,12 +296,46 @@ def prepare(item, slug, progress, model_factory, access=None, plan_cache=None):
     return project, preview
 
 
+def save_status(status_file, status):
+    fd, filename = tempfile.mkstemp(prefix=".status-", suffix=".tmp", dir=status_file.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(status, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Windows readers can briefly hold the old file open without delete sharing.
+        for delay in (0.02, 0.05, 0.1, 0.2, None):
+            try:
+                os.replace(filename, status_file)
+                break
+            except PermissionError:
+                if delay is None:
+                    raise
+                time.sleep(delay)
+    finally:
+        Path(filename).unlink(missing_ok=True)
+
+
+def reserve_request(status_file, status, index):
+    row = status["items"][index]
+    usage = row["modelRequests"]
+    ceiling = 1 if status.get("chatgptModel") else 2
+    if type(usage) is not int or usage < 0 or usage >= ceiling:
+        raise NeedsReview("plan-budget")
+    row["modelRequests"] = usage + 1
+    try:
+        save_status(status_file, status)
+    except OSError:
+        row["modelRequests"] = usage
+        raise
+
+
 def update(status_file, status, i, state, reason=None):
     item = status["items"][i]
     item["state"] = state
     if reason:
         item["reason"] = reason
-    save_json(str(status_file), status)
+    save_status(status_file, status)
 
 
 def dispatch(batch_id, batch):
@@ -329,7 +370,7 @@ def dispatch(batch_id, batch):
     with slot("cutora-batch", 1):
         status = load_json(str(status_file))
         for i, media in enumerate(manifest["inputs"]):
-            if status["items"][i]["state"] == "preview-ready":
+            if status["items"][i]["state"] != "queued":
                 continue
             slug = f"cutora-{batch_id}-{i + 1:02}"
 
@@ -337,8 +378,10 @@ def dispatch(batch_id, batch):
                 update(status_file, status, i, state)
 
             status["items"][i].pop("reason", None)
+            status["items"][i].setdefault("modelRequests", 0)
             try:
-                project, preview = prepare(media, slug, progress, get_model, access, plan_cache)
+                project, preview = prepare(media, slug, progress, get_model, access, plan_cache,
+                                           lambda: reserve_request(status_file, status, i))
                 preview_copy = batch / f"preview-{i + 1:02}.mp4"
                 shutil.copyfile(preview, preview_copy)
                 save_json(str(batch / f"project-{i + 1:02}.json"), {

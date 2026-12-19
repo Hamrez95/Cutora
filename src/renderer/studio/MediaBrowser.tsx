@@ -776,6 +776,10 @@ export function MediaBrowser({
           {reelBatch.items.map((item, index) => (
             <div className="s-reel-batch-item" key={index}>
               <span dir="auto">{item.name}</span>
+              {Number.isInteger(item.modelRequests) && <small>
+                {t('درخواست مدل', 'Model requests')}: {number(item.modelRequests!)}
+              </small>}
+              {item.reason === 'plan-budget' && <small>{t('سقف درخواست این ویدیو پر شد', 'Model request cap reached for this video')}</small>}
               {item.state === 'queued' && <small>{t('در صف', 'Queued')}</small>}
               {item.state === 'preparing' && <small>{t('آماده‌سازی محلی', 'Preparing locally')}</small>}
               {item.state === 'transcribing' && <small>{t('تشخیص گفتار روی رایانه', 'Transcribing locally')}</small>}
