@@ -828,6 +828,7 @@ export function MediaBrowser({
               {item.reason === 'plan-unavailable' && <small>{t('متن آماده است؛ سناریو نیاز به بررسی دارد', 'Transcript ready; review the story plan')}</small>}
               {item.reason === 'source-changed' && <small>{t('فایل منبع تغییر کرده', 'Source file changed')}</small>}
               {item.reason === 'plan-changed' && <small>{t('پیش‌نمایش یا طرح تغییر کرده', 'Preview or edit plan changed')}</small>}
+              {item.reason === 'interrupted' && <small>{t('پردازش قبلی قطع شد؛ برای جلوگیری از تکرار خودکار متوقف مانده.', 'The earlier run stopped; no automatic retry was made.')}</small>}
               {item.reason === 'runtime' && <small>{t('خطای اجرا؛ گزارش را در پوشهٔ دسته ببین', 'Runtime error; see the batch log')}</small>}
               {item.state === 'preview-ready' && (
                 <>

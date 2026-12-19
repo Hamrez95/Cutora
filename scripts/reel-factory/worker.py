@@ -450,8 +450,22 @@ def update(status_file, status, i, state, reason=None):
     save_status(status_file, status)
 
 
+def reconcile_interrupted(status_file, status, *, unauthorized=False):
+    """Only call with the same cross-process lock used by dispatch and finalize."""
+    changed = False
+    interrupted = {"preparing", "transcribing", "planning", "rendering", "finalizing"}
+    for row in status["items"]:
+        if row["state"] in interrupted:
+            row.update(state="needs-review", reason="interrupted")
+            changed = True
+        elif unauthorized and row["state"] == "queued":
+            row.update(state="needs-review", reason="chatgpt-auth")
+            changed = True
+    if changed:
+        save_status(status_file, status)
+
+
 def dispatch(batch_id, batch):
-    from faster_whisper import WhisperModel
 
     status_file = batch / "status.json"
     manifest = load_json(str(batch / "input.json"))
@@ -466,9 +480,8 @@ def dispatch(batch_id, batch):
                     or access["hashes"] != [item["sha256"] for item in manifest["inputs"]]):
                 raise ValueError()
         except (ValueError, KeyError, TypeError, OSError):
-            status = load_json(str(status_file))
-            for i in range(len(status["items"])):
-                update(status_file, status, i, "needs-review", "chatgpt-auth")
+            with slot("cutora-batch", 1):
+                reconcile_interrupted(status_file, load_json(str(status_file)), unauthorized=True)
             return
     model = None
     plan_cache = {}
@@ -476,11 +489,13 @@ def dispatch(batch_id, batch):
     def get_model():
         nonlocal model
         if model is None:
+            from faster_whisper import WhisperModel
             model = WhisperModel(str(MODEL), device="cpu", compute_type="int8", local_files_only=True)
         return model
 
     with slot("cutora-batch", 1):
         status = load_json(str(status_file))
+        reconcile_interrupted(status_file, status)
         for i, media in enumerate(manifest["inputs"]):
             if status["items"][i]["state"] != "queued":
                 continue
@@ -535,7 +550,7 @@ def finalize(batch_id, batch, index):
     with slot("cutora-batch", 1):
         status = load_json(str(status_file))
         index -= 1
-        if not 0 <= index < len(status["items"]) or status["items"][index]["state"] not in ("preview-ready", "finalizing"):
+        if not 0 <= index < len(status["items"]) or status["items"][index]["state"] != "preview-ready":
             return
         update(status_file, status, index, "finalizing")
         try:
