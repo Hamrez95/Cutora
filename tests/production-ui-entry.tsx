@@ -31,7 +31,7 @@ function Harness() {
         Theme
       </button>
       {location.search.includes('reel-factory') ? (
-        <MediaBrowser tagMode folder={null} tag="کاشی‌کاری آزمایشی" search="" revision={0}
+        <MediaBrowser tagMode folder={null} tags={["کاشی‌کاری آزمایشی"]} search="" revision={0}
           onError={(error) => { document.body.dataset.fixtureError = error; }}
           onTag={() => {}} onRename={() => {}} onDelete={async () => false} onTransfer={() => {}} />
       ) : location.search.includes('folder-edit')?<StudioApp/>:location.search.includes('analysis')?<AnalysisHarness/>:<ProductionStudio mode="desk" search="" />}

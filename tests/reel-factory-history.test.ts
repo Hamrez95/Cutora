@@ -8,6 +8,7 @@ import { streamMedia } from '../src/main/media-stream';
 
 const id = 'a0b1c2d3-0123-4567-89ab-0123456789ab';
 const invalid = '00000000-0000-0000-0000-000000000000';
+const emptyUsage = { chatgpt: { reserved: 0, unknownItems: 0 }, local: { reserved: 0, unknownItems: 0 } };
 let root: string;
 
 beforeEach(async () => { root = await mkdtemp(path.join(await realpath(tmpdir()), 'cutora-reel-history-')); });
@@ -21,13 +22,15 @@ describe('Reel Factory history', () => {
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch));
     await writeFile(path.join(dir, 'input.json'), '{"file":"/private/media.mp4"}');
     const history = await new ReelFactory(root, 'ffmpeg').history();
-    expect(history.batches).toEqual([{ id, createdAt: expect.any(Number), chatgptModel: 'test-model', items: 1 }]);
+    expect(history.batches).toEqual([{ id, createdAt: expect.any(Number), chatgptModel: 'test-model', items: 1,
+      usage: { reserved: 0, unknownItems: 1 } }]);
+    expect(history.usage.chatgpt).toEqual({ reserved: 0, unknownItems: 1 });
     expect(JSON.stringify(history)).not.toContain('private');
     expect(await new ReelFactory(root, 'ffmpeg').status(id)).toEqual(batch);
   });
 
   it('returns an empty result for a new installation', async () => {
-    expect(await new ReelFactory(root, 'ffmpeg').history()).toEqual({ batches: [], unreadable: 0, truncated: false });
+    expect(await new ReelFactory(root, 'ffmpeg').history()).toEqual({ batches: [], usage: emptyUsage, unreadable: 0, truncated: false });
   });
 
   it('counts malformed status as unreadable and ignores external directories', async () => {
@@ -39,7 +42,7 @@ describe('Reel Factory history', () => {
       await symlink(dir, path.join(parent, id), 'dir');
     }
     await mkdir(path.join(parent, 'not-a-batch'));
-    expect(await new ReelFactory(root, 'ffmpeg').history()).toEqual({ batches: [], unreadable: 1, truncated: false });
+    expect(await new ReelFactory(root, 'ffmpeg').history()).toEqual({ batches: [], usage: emptyUsage, unreadable: 1, truncated: false });
   });
 
   it('serves an approved-state preview by index and rejects queued and malformed selections', async () => {
@@ -81,4 +84,41 @@ it('identifies local stories without exposing source names or cuts', async () =>
   const history = await new ReelFactory(root, 'ffmpeg').history();
   expect(history.batches[0]?.story).toBe(true);
   expect(JSON.stringify(history)).not.toContain('private');
+});
+
+it('sums known reservations by provider without counting invalid, missing, or comparison records', async () => {
+  for (const [batchId, chatgptModel, counts] of [
+    [id, 'test-model', [1, null, 0]],
+    [invalid, undefined, [2, 1, 0, undefined, -1, 1.5, '2', 4]],
+  ] as const) {
+    const dir = path.join(root, 'batches', batchId);
+    await mkdir(dir, { recursive: true });
+    const items = counts.map(modelRequests => ({ name: 'private.mp4', state: 'delivered', modelRequests,
+      captionComparisons: { clean: { state: 'ready' }, fill: { state: 'ready' } } }));
+    await writeFile(path.join(dir, 'status.json'), JSON.stringify({ id: batchId, chatgptModel, items }));
+  }
+  const factory = new ReelFactory(root, 'ffmpeg');
+  const first = await factory.history();
+  expect(first.usage).toEqual({
+    chatgpt: { reserved: 1, unknownItems: 1 },
+    local: { reserved: 3, unknownItems: 5 },
+  });
+  expect(first.batches.find(row => row.id === id)?.usage).toEqual(first.usage.chatgpt);
+  expect(await factory.history()).toEqual(first);
+  expect(JSON.stringify(first)).not.toContain('private.mp4');
+});
+
+it('only totals the entries actually read when history is truncated', async () => {
+  for (let index = 0; index < 51; index++) {
+    const batchId = `abcdef01-0000-0000-0000-${String(index).padStart(12, '0')}`;
+    const dir = path.join(root, 'batches', batchId);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'status.json'), JSON.stringify({
+      id: batchId, items: [{ name: 'synthetic.mp4', state: 'failed', modelRequests: 1 }],
+    }));
+  }
+  const history = await new ReelFactory(root, 'ffmpeg').history();
+  expect(history.truncated).toBe(true);
+  expect(history.batches).toHaveLength(50);
+  expect(history.usage.local).toEqual({ reserved: 50, unknownItems: 0 });
 });

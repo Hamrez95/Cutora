@@ -1,3 +1,4 @@
+import { reelUsage } from '../shared/reel-usage';
 import { validateStories } from '../shared/reel-story';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -95,8 +96,9 @@ export class ReelFactory {
       }
     }
     dated.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
-    const batches = [];
-    let unreadable = 0;
+    const batches: ReelHistory['batches'] = [];
+    const usage = { chatgpt: reelUsage([]), local: reelUsage([]) };
+    let unreadable = candidates.length - dated.length;
     for (const entry of dated.slice(0, 50)) {
       try {
         const batch = await this.status(entry.id);
@@ -105,16 +107,20 @@ export class ReelFactory {
             batch.items.some(item => !item || typeof item.name !== 'string' || typeof item.state !== 'string')) {
           throw new Error('Invalid batch');
         }
+        const batchUsage = reelUsage(batch.items);
+        const provider = batch.chatgptModel ? usage.chatgpt : usage.local;
+        provider.reserved += batchUsage.reserved;
+        provider.unknownItems += batchUsage.unknownItems;
         // Return only display metadata; never expose the input manifest or source paths.
         batches.push({
           id: batch.id, createdAt: entry.createdAt, chatgptModel: batch.chatgptModel, ...(batch.items[0]?.engine === 'local-story' ? { story: true } : {}),
-          items: batch.items.length,
+          items: batch.items.length, usage: batchUsage,
         });
       } catch {
         unreadable++;
       }
     }
-    return { batches, unreadable, truncated: dated.length > 50 };
+    return { batches, usage, unreadable, truncated: dated.length > 50 };
   }
 
   async directory(id: unknown) {
@@ -215,8 +221,8 @@ export class ReelFactory {
     await mkdir(dir);
     await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, stories, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
     const batch: ReelBatch = { id, chatgptModel: access?.model, captionStyle, items: stories
-      ? stories.map(({title}) => ({ name: title, state: 'queued', engine: 'local-story' }))
-      : inputs.map(({ name }) => ({ name, state: 'queued' })) };
+      ? stories.map(({title}) => ({ name: title, state: 'queued', engine: 'local-story', modelRequests: 0 }))
+      : inputs.map(({ name }) => ({ name, state: 'queued', modelRequests: 0 })) };
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
     try {
       await this.launch(runtime, dir, access && JSON.stringify({ ...access, hashes: [...hashes] }), id);
