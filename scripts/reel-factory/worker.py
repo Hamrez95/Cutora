@@ -455,6 +455,13 @@ def reconcile_interrupted(status_file, status, *, unauthorized=False):
     changed = False
     interrupted = {"preparing", "transcribing", "planning", "rendering", "finalizing"}
     for row in status["items"]:
+        for variant in row.get("captionComparisons", {}).values():
+            if variant.get("exportState") == "finalizing":
+                variant.update(exportState="failed", reason="interrupted")
+                changed = True
+            if variant.get("state") == "rendering":
+                variant.update(state="failed", reason="interrupted")
+                changed = True
         if row["state"] in interrupted:
             row.update(state="needs-review", reason="interrupted")
             changed = True
@@ -546,7 +553,7 @@ def digest_file(file):
 
 
 def caption_comparison(batch_id, batch, index, style):
-    if style not in ("plain", "color", "fill"):
+    if style not in ("plain", "color", "fill", "clean"):
         raise ValueError("Invalid comparison style")
     status_file = batch / "status.json"
     rid = "r01"
@@ -573,7 +580,7 @@ def caption_comparison(batch_id, batch, index, style):
                 raise NeedsReview("plan-changed")
             existing = variants.get(style, {})
             if (existing.get("state") == "ready" and existing.get("baseHash") == base_hash
-                    and result.is_file() and digest_file(result) == existing.get("renderHash")):
+                    and existing.get("snapshotHash") and result.is_file() and digest_file(result) == existing.get("renderHash")):
                 return
             variants[style] = {"state": "rendering"}
             save_status(status_file, status)
@@ -581,23 +588,40 @@ def caption_comparison(batch_id, batch, index, style):
             # Use only the already-cut reel project. No ingest, ASR, model plan, or source re-encode.
             # The original approved project remains untouched even on a failed render.
             with tempfile.TemporaryDirectory(prefix=".caption-compare-", dir=batch) as temp:
-                variant = Project(temp)
+                snapshot = Path(temp) / "snapshot"
+                snapshot.mkdir()
+                variant = Project(str(snapshot))
                 save_json(variant.path("project.json"), project.meta)
                 local_config = Path(project.path("config.json"))
                 if local_config.is_file():
                     shutil.copyfile(local_config, variant.path("config.json"))
-                    variant = Project(temp)
+                    variant = Project(str(snapshot))
                 copy_reel_project(Path(project.reel_dir(rid, "project")), Path(variant.reel_dir(rid, "project")))
-                save_json(variant.reel_dir(rid, "plan.json"), configure_captions(load_json(str(plan_file)), style))
-                builder.build(variant, rid)
-                generated = Path(render.preview(variant, rid))
+                plan = load_json(str(plan_file))
+                if style == "clean":
+                    save_json(variant.reel_dir(rid, "plan.json"), plan)
+                    generated = Path(temp) / "clean.mp4"
+                    clean_reel(variant, generated, preview=True)
+                else:
+                    save_json(variant.reel_dir(rid, "plan.json"), configure_captions(plan, style))
+                    builder.build(variant, rid)
+                    generated = Path(render.preview(variant, rid))
                 decode_video(generated)
                 verify_source(source)
                 if digest_file(original_preview) != base_hash or digest_file(plan_file) != stored["planHash"]:
                     raise NeedsReview("plan-changed")
                 digest = digest_file(generated)
-                os.replace(generated, result)
-                variants[style] = {"state": "ready", "baseHash": base_hash, "renderHash": digest}
+                staged = Path(temp) / "ready.mp4"
+                os.replace(generated, staged)
+                fingerprint = snapshot_hash(snapshot)
+                cache = batch / f"snapshot-{index:02}-{style}-{fingerprint}"
+                if not cache.exists():
+                    os.rename(snapshot, cache)
+                elif snapshot_hash(cache) != fingerprint:
+                    raise NeedsReview("plan-changed")
+                os.replace(staged, result)
+                variants[style] = {"state": "ready", "baseHash": base_hash, "renderHash": digest,
+                                   "snapshotHash": fingerprint}
         except NeedsReview as error:
             variants[style] = {"state": "failed", "reason": str(error)}
         except (Exception, SystemExit):
@@ -632,6 +656,92 @@ def copy_reel_project(source, target):
             if total > 2 * 1024**3:
                 raise ValueError("Reel project is too large for comparison")
             shutil.copyfile(item, dest / file)
+
+
+def snapshot_hash(root):
+    digest = hashlib.sha256()
+    for entry in [root, *sorted(root.rglob("*"))]:
+        if entry.is_symlink() or getattr(entry.lstat(), "st_file_attributes", 0) & 0x400:
+            raise NeedsReview("plan-changed")
+        if entry.is_file():
+            digest.update(entry.relative_to(root).as_posix().encode("utf-8") + b"\0")
+            digest.update(bytes.fromhex(digest_file(entry)))
+        elif not entry.is_dir():
+            raise NeedsReview("plan-changed")
+    return digest.hexdigest()
+
+
+def clean_reel(project, output, preview=False):
+    # The plate contains the approved cuts but no overlay. Its audio is a separate WAV.
+    assets = Path(project.reel_dir("r01", "project", "assets"))
+    video = ["-vf", "scale=-2:640", "-c:v", "libx264", "-threads", "2"] if preview else ["-c:v", "copy"]
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(assets / "plate.mp4"),
+                    "-i", str(assets / "voice.wav"), "-map", "0:v:0", "-map", "1:a:0",
+                    *video, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output)],
+                   check=True, timeout=180)
+
+
+def export_comparison(batch_id, batch, index, style, approved_hash):
+    if style not in ("plain", "color", "fill", "clean") or not re.fullmatch("[a-f0-9]{64}", approved_hash):
+        raise ValueError("Invalid caption approval")
+    status_file = batch / "status.json"
+    with slot("cutora-batch", 1):
+        status = load_json(str(status_file))
+        if not 1 <= index <= len(status["items"]):
+            return
+        row = status["items"][index - 1]
+        entry = row.get("captionComparisons", {}).get(style, {})
+        if (row["state"] not in ("preview-ready", "delivered") or entry.get("state") != "ready"
+                or entry.get("exportState") in ("delivered", "finalizing") or entry.get("renderHash") != approved_hash):
+            return
+        entry["exportState"] = "finalizing"
+        save_status(status_file, status)
+        try:
+            manifest = load_json(str(batch / "input.json"))
+            source = manifest["inputs"][index - 1]
+            verify_source(source)
+            stored = load_json(str(batch / f"project-{index:02}.json"))
+            project = Project(f"cutora-{batch_id}-{index:02}")
+            fingerprint = entry.get("snapshotHash", "")
+            if not re.fullmatch("[a-f0-9]{64}", fingerprint):
+                raise NeedsReview("plan-changed")
+            cache = batch / f"snapshot-{index:02}-{style}-{fingerprint}"
+            target = batch / f"deliverable-{index:02}-caption-{style}"
+            preview = batch / f"preview-{index:02}-caption-{style}.mp4"
+            if (target.exists() or digest_file(preview) != approved_hash or stored["previewHash"] != entry["baseHash"]
+                    or digest_file(batch / f"preview-{index:02}.mp4") != entry["baseHash"]
+                    or digest_file(Path(project.reel_dir("r01", "plan.json"))) != stored["planHash"]
+                    or digest_file(Path(project.reel_dir("r01", "project", "index.html"))) != stored["buildHash"]
+                    or snapshot_hash(cache) != fingerprint):
+                raise NeedsReview("plan-changed")
+            with tempfile.TemporaryDirectory(prefix=".export-", dir=batch) as temp:
+                work = Path(temp) / "work"
+                copy_reel_project(cache, work)
+                if snapshot_hash(work) != fingerprint:
+                    raise NeedsReview("plan-changed")
+                variant = Project(str(work))
+                package = Path(temp) / "package"
+                package.mkdir()
+                output = package / "reel.mp4"
+                if style == "clean":
+                    clean_reel(variant, output)
+                else:
+                    render.approve(variant, "reel", "r01", note="Cutora " + approved_hash)
+                    master = Path(deliver.master(variant, "r01"))
+                    if master.exists():
+                        raise NeedsReview("plan-changed")
+                    render.final(variant, "r01")
+                    shutil.copyfile(master, output)
+                decode_video(output)
+                verify_source(source)
+                save_json(str(package / "approval.json"), {"style": style, "previewHash": approved_hash,
+                          "snapshotHash": fingerprint, "outputHash": digest_file(output)})
+                os.rename(package, target)
+            entry["exportState"] = "delivered"
+        except (Exception, SystemExit) as error:
+            entry["exportState"] = "failed"
+            entry["reason"] = str(error) if isinstance(error, NeedsReview) else "runtime"
+        save_status(status_file, status)
 
 
 def finalize(batch_id, batch, index):
@@ -677,11 +787,13 @@ def finalize(batch_id, batch, index):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3, 5) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", sys.argv[1]):
+    if len(sys.argv) not in (2, 3, 5, 6) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", sys.argv[1]):
         raise SystemExit("Expected a Cutora batch identifier")
     identifier = sys.argv[1]
     directory = ROOT / "batches" / identifier
-    if len(sys.argv) == 5 and sys.argv[2] == "caption-comparison":
+    if len(sys.argv) == 6 and sys.argv[2] == "export-comparison":
+        export_comparison(identifier, directory, int(sys.argv[3]), sys.argv[4], sys.argv[5])
+    elif len(sys.argv) == 5 and sys.argv[2] == "caption-comparison":
         caption_comparison(identifier, directory, int(sys.argv[3]), sys.argv[4])
     elif len(sys.argv) == 3:
         finalize(identifier, directory, int(sys.argv[2]))

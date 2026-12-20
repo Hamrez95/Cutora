@@ -125,7 +125,7 @@ export class ReelFactory {
     if (!['preview-ready', 'finalizing', 'delivered'].includes(item.batch.items[item.index].state)) {
       throw new Error('پیش‌نمایش آماده نیست.');
     }
-    const variant = style === undefined ? undefined : reelCaptionStyle(style);
+    const variant = style === undefined || style === 'clean' ? style : reelCaptionStyle(style);
     if (variant !== undefined && (variant === 'default' || item.batch.items[item.index].captionComparisons?.[variant]?.state !== 'ready')) {
       throw new Error('نسخهٔ مقایسه هنوز آماده نیست.');
     }
@@ -137,7 +137,7 @@ export class ReelFactory {
   }
 
   async compareCaptions(id: unknown, index: unknown, style: unknown) {
-    const variant = reelCaptionStyle(style);
+    const variant = style === 'clean' ? style : reelCaptionStyle(style);
     const item = await this.item(id, index);
     const row = item.batch.items[item.index];
     if (variant === 'default' || row.engine === 'local-visual' ||
@@ -146,8 +146,22 @@ export class ReelFactory {
       'caption-comparison', String(item.index + 1), variant);
   }
 
-  async approve(id: unknown, index: unknown) {
+  async approve(id: unknown, index: unknown, style?: unknown, hash?: unknown) {
     const item = await this.item(id, index);
+    if (style !== undefined) {
+      const key = style === 'clean' ? style : reelCaptionStyle(style);
+      const row = item.batch.items[item.index];
+      const entry = key === 'default' ? undefined : row.captionComparisons?.[key];
+      if (key === 'default' || !['preview-ready', 'delivered'].includes(row.state) || row.engine === 'local-visual'
+          || entry?.state !== 'ready' || !entry.snapshotHash || typeof hash !== 'string'
+          || !/^[a-f0-9]{64}$/.test(hash) || hash !== entry.renderHash
+          || entry.exportState === 'delivered' || entry.exportState === 'finalizing') {
+        throw new Error('نسخهٔ انتخابی آمادهٔ تأیید نیست.');
+      }
+      await this.preview(id, index, key);
+      return this.launch(await this.runtime(), item.dir, undefined, item.batch.id,
+        'export-comparison', String(item.index + 1), key, hash);
+    }
     if (item.batch.items[item.index].state !== 'preview-ready') throw new Error('پیش‌نمایش آمادهٔ تأیید نیست.');
     await this.launch(await this.runtime(), item.dir, undefined, item.batch.id, String(item.index + 1));
   }
@@ -170,7 +184,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '5c5d539ceb4cd978e6d7008f94317b6a9c570f5d62bfbaad7e759d541dd3ac0c') {
+          'b63edf2eef8dc3a0f2de6c2ad83d89fa1f784eaa89455b19621342856739454f') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

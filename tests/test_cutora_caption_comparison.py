@@ -50,6 +50,7 @@ class CaptionComparisonTests(unittest.TestCase):
             "buildHash": self.w.digest_file(rel / "project/index.html"),
             "planHash": self.w.digest_file(rel / "plan.json"),
         })
+        self.decode_video = self.w.decode_video
         self.w.decode_video = Mock()
         self.w.builder.build = Mock(side_effect=self.assert_variant)
         self.w.render.preview = Mock(side_effect=self.render_variant)
@@ -111,3 +112,57 @@ class CaptionComparisonTests(unittest.TestCase):
         self.assertEqual(self.status()["captionComparisons"]["color"]["state"], "failed")
         self.assertEqual(self.status()["state"], "preview-ready")
         self.assertFalse((self.batch / "preview-01-caption-color.mp4").exists())
+
+    def test_selected_snapshot_only_and_duplicate_approval(self):
+        self.w.caption_comparison("test", self.batch, 1, "color")
+        entry = self.status()["captionComparisons"]["color"]
+        self.w.deliver.master.side_effect = lambda p, rid: p.path("master.mp4")
+
+        def final(p, rid):
+            self.assertEqual(self.w.load_json(p.reel_dir(rid, "plan.json"))["captions"]["mode"], "color")
+            Path(p.path("master.mp4")).write_bytes(b"selected-master")
+
+        self.w.render.final.side_effect = final
+        self.w.export_comparison("test", self.batch, 1, "color", "a" * 64)
+        self.w.render.final.assert_not_called()
+        for _ in range(2):
+            self.w.export_comparison("test", self.batch, 1, "color", entry["renderHash"])
+        self.assertEqual((self.batch / "deliverable-01-caption-color/reel.mp4").read_bytes(), b"selected-master")
+        self.w.render.final.assert_called_once()
+        self.assertEqual(self.status()["state"], "preview-ready")
+        self.assertEqual(self.status()["modelRequests"], 1)
+        self.w.make_plan.assert_not_called()
+
+    def test_snapshot_tampering_blocks_final(self):
+        self.w.caption_comparison("test", self.batch, 1, "fill")
+        entry = self.status()["captionComparisons"]["fill"]
+        next(self.batch.glob("snapshot-*/reels/r01/project/assets/voice.wav")).write_bytes(b"changed")
+        self.w.export_comparison("test", self.batch, 1, "fill", entry["renderHash"])
+        self.assertEqual(self.status()["captionComparisons"]["fill"]["reason"], "plan-changed")
+        self.w.render.approve.assert_not_called()
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "needs FFmpeg")
+    def test_real_clean_video_with_audio(self):
+        import subprocess
+        assets = self.base / "reels/r01/project/assets"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=360x640:r=25:d=5",
+                        "-c:v", "libx264", "-threads", "2", str(assets / "plate.mp4")], check=True)
+        if os.environ.get("CUTORA_SYNTHETIC_WAV"):
+            (assets / "voice.wav").write_bytes(Path(os.environ["CUTORA_SYNTHETIC_WAV"]).read_bytes())
+        else:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=d=5",
+                            str(assets / "voice.wav")], check=True)
+        self.w.decode_video = self.decode_video
+        self.w.caption_comparison("test", self.batch, 1, "clean")
+        entry = self.status()["captionComparisons"]["clean"]
+        self.assertEqual(entry["state"], "ready")
+        self.w.export_comparison("test", self.batch, 1, "clean", entry["renderHash"])
+        output = self.batch / "deliverable-01-caption-clean/reel.mp4"
+        self.decode_video(output)
+        pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(output), "-map", "0:a:0",
+                                       "-f", "s16le", "-"])
+        self.assertTrue(any(pcm))
+        self.w.make_plan.assert_not_called()
+        self.w.transcribe_local.assert_not_called()
+        self.w.builder.build.assert_not_called()
+        self.assertEqual(self.status()["modelRequests"], 1)

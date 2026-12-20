@@ -354,7 +354,7 @@ function installIpcHandlers(): void {
     }
     if (action === 'compare-captions' || action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');
-      const { id, index, locale, style } = payload as Record<string, unknown>;
+      const { id, index, locale, style, hash } = payload as Record<string, unknown>;
       if (action === 'compare-captions') return factory.compareCaptions(id, index, style);
       if (action === 'prepare-preview') {
         const libraryRoot = settings.libraryRoot;
@@ -371,20 +371,22 @@ function installIpcHandlers(): void {
         return { token, url: `cutora-media://play/${token}` };
       }
       if (action === 'preview') {
-        const failure = await shell.openPath(await factory.preview(id, index));
+        const failure = await shell.openPath(await factory.preview(id, index, style));
         if (failure) throw new Error('پیش‌نمایش باز نشد.');
         return;
       }
-      await factory.preview(id, index);
+      await factory.preview(id, index, style);
       const fa = locale !== 'en';
       const choice = await dialog.showMessageBox(mainWindow!, {
         type: 'question',
+        detail: style === undefined ? (fa ? 'نسخهٔ اولیه' : 'Original preview') :
+          (fa ? ({ clean: 'بدون زیرنویس با صدای اصلی', plain: 'عبارتی', color: 'تغییر رنگ کلمه', fill: 'پرشدن کلمه' } as Record<string, string>)[String(style)] : String(style)),
         message: fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
         buttons: fa ? ['بازگشت', 'تأیید و رندر'] : ['Back', 'Approve and render'],
         defaultId: 0, cancelId: 0, noLink: true,
       });
       if (choice.response !== 1) return false;
-      await factory.approve(id, index);
+      await factory.approve(id, index, style, hash);
       return true;
     }
     const activeStudio = studio;
