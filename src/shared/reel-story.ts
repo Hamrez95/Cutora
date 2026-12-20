@@ -2,18 +2,19 @@ import type { FolderMedia } from './studio';
 
 export interface Story {
   title: string;
+  aspect?: 'portrait' | 'landscape' | 'square';
   pace: 'quick' | 'normal' | 'slow';
   color: 'natural' | 'warm' | 'mono';
   motion: 'cut' | 'fade';
   captions: boolean;
-  shots: { source: number; part: 'all' | 'first' | 'last'; text: string }[];
+  shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number }[];
 }
 
 export function proposeStories(files: FolderMedia[], series: boolean, fa: boolean, tags: string[] = []): Story[] {
   if (files.length < 2 || files.length > 12) throw Error(fa ? 'بین ۲ تا ۱۲ ویدیو انتخاب کن.' : 'Select 2–12 clips.');
   const ids = files.map((_, i) => i);
   const draft = (title: string, sources: number[], part: Story['shots'][number]['part']): Story => ({
-    title, color: 'natural', motion: 'cut', pace: 'normal', captions: false,
+    title, aspect: 'portrait', color: 'natural', motion: 'cut', pace: 'normal', captions: false,
     shots: sources.map(source => ({ source, part, text: '' })),
   });
   if (!series) return [draft(fa ? 'روایت مشترک' : 'Shared story', ids, 'all')];
@@ -34,21 +35,23 @@ export function validateStories(value: unknown, count: number): Story[] {
   if (!Array.isArray(value) || ![1, 3].includes(value.length) || count < 2 || count > 12) return fail();
   const used = new Set<string>();
   const result = value.map((story: Story) => {
-    if (!story || typeof story.title !== 'string' || !story.title.trim() || story.title.length > 90 ||
+    if (!story || typeof story.title !== 'string' || !['portrait', 'landscape', 'square'].includes(story.aspect ?? 'portrait') || !story.title.trim() || story.title.length > 90 ||
         !['quick','normal','slow'].includes(story.pace) || !['natural','warm','mono'].includes(story.color)
         || !['cut','fade'].includes(story.motion) || typeof story.captions !== 'boolean'
         || !Array.isArray(story.shots) || !story.shots.length || story.shots.length > count) return fail();
-    const shots = story.shots.map(({ source, part, text }) => {
+    const shots = story.shots.map(({ source, part, text, offset, seconds }) => {
       const key = source + ':' + part;
       if (!Number.isInteger(source) || source < 0 || source >= count || used.has(key)
           || !(value.length === 1 ? part === 'all' : part === 'first' || part === 'last')
           || typeof text !== 'string' || text.length > 80) return fail();
+      if ((offset !== undefined && (!Number.isFinite(offset) || offset < 0 || offset > 86400)) ||
+          (seconds !== undefined && (!Number.isFinite(seconds) || seconds < 1.52 || seconds > 15))) return fail();
       used.add(key);
-      return { source, part, text };
+      return { source, part, text, offset, seconds };
     });
     if (new Set(shots.map(s => s.source)).size !== shots.length) return fail();
     const {title, pace, color, motion, captions} = story;
-    return {title, pace, color, motion, captions, shots};
+    return {title, pace, color, motion, captions, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

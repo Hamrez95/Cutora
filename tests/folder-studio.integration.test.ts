@@ -504,6 +504,10 @@ it.skipIf(!process.env.CUTORA_STORY_TEST_ROOT)('scans four generated clips, prop
   stories[0].captions=true;
   stories[0].shots[0].text='کاشی Atlas 60';
   stories[1].color='mono';
+  stories[1].aspect='square';
+  stories[2].aspect='landscape';
+  stories[2].shots[0].offset=0.16;
+  stories[2].shots[0].seconds=1.6;
   stories[2].motion='fade';
   const {id}=await factory.enqueue(files,studio.location.bind(studio),undefined,'default',stories);
   const folder=await factory.directory(id);
@@ -516,6 +520,9 @@ it.skipIf(!process.env.CUTORA_STORY_TEST_ROOT)('scans four generated clips, prop
   expect(rows.map(r=>r.state)).toEqual(['preview-ready','preview-ready','delivered']);
   expect(rows.map(r=>r.modelRequests)).toEqual([0,0,0]);
   const story=JSON.parse(await readFile(path.join(folder,'deliverable-03','story.json'),'utf8'));
+  expect(story.plan.cuts[0]).toMatchObject({start:2.16,length:1.6});
+  const dimensions=execFileSync("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","csv=p=0",path.join(folder,"deliverable-03","reel.mp4")]);
+  expect(dimensions.toString().trim()).toBe("1920,1080");
   expect(story.plan.cuts.map((c:{sha256:string})=>c.sha256)).toEqual(digests);
   for (const [i,hash] of digests.entries())
     expect(createHash('sha256').update(await readFile(path.join(base,i+'.mp4'))).digest('hex')).toBe(hash);

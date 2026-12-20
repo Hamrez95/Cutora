@@ -22,3 +22,15 @@ it('preserves shot order but rejects malformed or duplicate selections', () => {
   drafts[0].shots[1].source = 3;
   expect(() => validateStories(drafts,4)).toThrow();
 });
+
+it('accepts explicit frame and range, rejects non-finite offsets and unbounded durations', () => {
+  const d = proposeStories(files,false,true);
+  d[0].aspect='landscape';
+  Object.assign(d[0].shots[0],{offset:1.04,seconds:2.4});
+  expect(validateStories(d,4)[0]).toMatchObject({aspect:'landscape'});
+  d[0].shots[0].seconds=19;
+  expect(()=>validateStories(d,4)).toThrow();
+  d[0].shots[0].seconds=2;
+  d[0].shots[0].offset=NaN;
+  expect(()=>validateStories(d,4)).toThrow();
+});

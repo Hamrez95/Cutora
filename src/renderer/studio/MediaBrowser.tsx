@@ -403,6 +403,11 @@ export function MediaBrowser({
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)}</legend>
               <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
+              <label>{t('قاب', 'Frame')}
+                <select value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
+                  <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
+                </select>
+              </label>
               <label>{t('ریتم', 'Pace')}
                 <select value={draft.pace} onChange={e => change({pace:e.target.value as Story['pace']})}>
                   <option value="quick">{t('سریع', 'Quick')}</option><option value="normal">{t('معمولی', 'Normal')}</option><option value="slow">{t('آرام', 'Slow')}</option>
@@ -421,6 +426,14 @@ export function MediaBrowser({
               <label><input type="checkbox" checked={draft.captions} onChange={e => change({captions:e.target.checked})}/>{t('نوشته روی نما', 'Shot labels')}</label>
               {draft.shots.map((shot, j) => <div key={shot.source}>
                 <span dir="auto">{pickedVideos[shot.source]?.fileName}</span>
+                <small>{shot.part === 'all' ? t('کل فایل', 'Full source') : shot.part === 'first' ? t('نیمهٔ اول', 'First half') : t('نیمهٔ دوم', 'Second half')}</small>
+                {(['offset', 'seconds'] as const).map(field => <label key={field}>
+                  {field === 'offset' ? t('شروع در این بخش (ثانیه)', 'Offset in section (s)') : t('مدت (ثانیه)', 'Length (s)')}
+                  <input type="number" step="0.04" min={field === 'offset' ? 0 : 1.52} max={field === 'offset' ? 86400 : 15}
+                    placeholder={t('خودکار', 'Auto')} value={shot[field] ?? ''}
+                    onChange={event => change({shots:draft.shots.map((s,k) => k === j ?
+                      {...s, [field]:event.target.value === '' ? undefined : event.target.valueAsNumber} : s)})} />
+                </label>)}
                 {j > 0 && <button className="s-button" onClick={() => {
                   const shots = [...draft.shots];
                   [shots[j-1], shots[j]] = [shots[j], shots[j-1]];
@@ -883,9 +896,9 @@ export function MediaBrowser({
               {Number.isInteger(item.modelRequests) && <small>
                 {t('درخواست مدل', 'Model requests')}: {number(item.modelRequests!)}
               </small>}
-              {item.reason === 'story-footage' && <small>{t('برای این روایت نما کافی نیست. فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
+              {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
-                {item.cuts.map(c => <div dir="ltr" key={c.source}>#{c.source + 1} · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
+                {item.cuts.map(c => <div dir="ltr" key={c.source}><bdi>{c.name || `#${c.source + 1}`}</bdi> · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
               </details>}
               {item.reason === 'plan-budget' && <small>{t('سقف درخواست این ویدیو پر شد', 'Model request cap reached for this video')}</small>}
               {item.state === 'queued' && <small>{t('در صف', 'Queued')}</small>}
