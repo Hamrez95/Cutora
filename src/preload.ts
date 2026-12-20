@@ -29,6 +29,7 @@ const api: CutoraApi = {
   sendToReelFactory: (sources, model, captionStyle, stories) => model
     ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model, captionStyle })
     : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories }),
+  controlReelQueue: (id, command) => ipcRenderer.invoke('cutora:reel-factory', 'control', { id, command }),
   reelFactoryHistory: () => ipcRenderer.invoke('cutora:reel-factory', 'history'),
   reelFactoryStatus: (id) => ipcRenderer.invoke('cutora:reel-factory', 'status', id),
   openReelFactoryBatch: (id) => ipcRenderer.invoke('cutora:reel-factory', 'open', id),

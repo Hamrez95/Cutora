@@ -62,6 +62,17 @@ export class ReelFactory {
     return JSON.parse(await readFile(file, 'utf8')) as ReelBatch;
   }
 
+  async control(id: unknown, command: unknown) {
+    if (command !== 'pause' && command !== 'resume' && command !== 'cancel') throw Error('فرمان نامعتبر است.');
+    const dir = await this.directory(id);
+    const batch = await this.status(id);
+    if (batch.id !== id || batch.chatgptModel) throw Error('این عملیات فقط برای صف محلی است.');
+    const eligible = batch.items.some(row => command === 'resume' ? row.state === 'paused' :
+      row.state === 'queued' || (command === 'cancel' && row.state === 'paused'));
+    if (!eligible) return;
+    await this.launch(await this.runtime(), dir, undefined, batch.id, command);
+  }
+
   async history(): Promise<ReelHistory> {
     const parent = path.join(this.root, 'batches');
     const entries = await (async () => {
@@ -96,7 +107,7 @@ export class ReelFactory {
         }
         // Return only display metadata; never expose the input manifest or source paths.
         batches.push({
-          id: batch.id, createdAt: entry.createdAt, chatgptModel: batch.chatgptModel,
+          id: batch.id, createdAt: entry.createdAt, chatgptModel: batch.chatgptModel, story: batch.items[0]?.engine === 'local-story',
           items: batch.items.length,
         });
       } catch {
@@ -190,7 +201,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          'a3c69a3c99491f69b68dbe03172d37d0bf2c0ece6678982277795411a68d62d3') {
+          'ffb1a2e17ba9da64c973a7fb9d33a00cd52c864c9bfad02eeb66bc216f89f6a1') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

@@ -563,10 +563,57 @@ def render_story(inputs, plan, target, height):
         os.replace(output, target)
 
 
+def checkpoint(batch, status_file, status):
+    # A running source finishes before the next checkpoint. Never interrupt a write or model call.
+    if (batch / "cancel.pending").exists():
+        state = "cancelled"
+    elif (batch / "pause.pending").exists():
+        state = "paused"
+    else:
+        return False
+    changed = False
+    for row in status["items"]:
+        if row["state"] == "queued" or (state == "cancelled" and row["state"] == "paused"):
+            row["state"] = state
+            changed = True
+    if changed:
+        save_status(status_file, status)
+    return True
+
+
+def control_queue(batch_id, batch, action):
+    manifest = load_json(str(batch / "input.json"))
+    if (manifest.get("schema") != 1 or manifest.get("id") != batch_id or manifest.get("chatgptModel")
+            or action not in ("pause", "cancel", "resume")):
+        raise ValueError("Invalid local queue control")
+    file = batch / "status.json"
+    if action != "resume":
+        try:
+            (batch / (action + ".pending")).touch(exist_ok=False)
+        except FileExistsError:
+            pass
+    with slot("cutora-batch", 1):
+        status = load_json(str(file))
+        reconcile_interrupted(file, status)
+        if action != "resume" or (batch / "cancel.pending").exists():
+            checkpoint(batch, file, status)
+            return
+        if not any(r["state"] == "paused" for r in status["items"]):
+            return
+        (batch / "pause.pending").unlink(missing_ok=True)
+        for row in status["items"]:
+            if row["state"] == "paused":
+                row["state"] = "queued"
+        save_status(file, status)
+    dispatch(batch_id, batch)
+
+
 def prepare_story(batch, manifest, status, status_file):
     if manifest.get("chatgptModel") or len(manifest["stories"]) != len(status["items"]):
         raise ValueError("Invalid local story manifest")
     for i, spec in enumerate(manifest["stories"]):
+        if checkpoint(batch, status_file, status):
+            break
         row = status["items"][i]
         if row["state"] != "queued":
             continue
@@ -644,6 +691,8 @@ def dispatch(batch_id, batch):
         status = load_json(str(status_file))
         reconcile_interrupted(status_file, status)
         for i, media in enumerate(manifest["inputs"]):
+            if access is None and checkpoint(batch, status_file, status):
+                break
             if status["items"][i]["state"] != "queued":
                 continue
             slug = f"cutora-{batch_id}-{i + 1:02}"
@@ -939,6 +988,8 @@ if __name__ == "__main__":
         export_comparison(identifier, directory, int(sys.argv[3]), sys.argv[4], sys.argv[5])
     elif len(sys.argv) == 5 and sys.argv[2] == "caption-comparison":
         caption_comparison(identifier, directory, int(sys.argv[3]), sys.argv[4])
+    elif len(sys.argv) == 3 and sys.argv[2] in ("pause", "cancel", "resume"):
+        control_queue(identifier, directory, sys.argv[2])
     elif len(sys.argv) == 3:
         finalize(identifier, directory, int(sys.argv[2]))
     elif len(sys.argv) == 2:
