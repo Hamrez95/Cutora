@@ -107,7 +107,7 @@ export class ReelFactory {
         }
         // Return only display metadata; never expose the input manifest or source paths.
         batches.push({
-          id: batch.id, createdAt: entry.createdAt, chatgptModel: batch.chatgptModel, story: batch.items[0]?.engine === 'local-story',
+          id: batch.id, createdAt: entry.createdAt, chatgptModel: batch.chatgptModel, ...(batch.items[0]?.engine === 'local-story' ? { story: true } : {}),
           items: batch.items.length,
         });
       } catch {
