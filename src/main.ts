@@ -393,7 +393,8 @@ function installIpcHandlers(): void {
     if (action !== 'send' || !activeStudio) throw new Error('کتابخانه یا درخواست در دسترس نیست.');
     const request = payload && typeof payload === 'object' && 'sources' in payload ? payload : null;
     return factory.enqueue(request ? request.sources : payload, (folderId, assetId) => activeStudio.location(folderId, assetId),
-      undefined, request && 'captionStyle' in request ? request.captionStyle : undefined);
+      undefined, request && 'captionStyle' in request ? request.captionStyle : undefined,
+      request && 'stories' in request ? request.stories : undefined);
   });
   ipcMain.handle('cutora:studio', async (event, action: unknown, payload: unknown = {}) => {
     assertTrustedSender(event);

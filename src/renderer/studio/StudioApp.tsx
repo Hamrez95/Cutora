@@ -57,7 +57,7 @@ export function StudioApp() {
   const [folder, setFolder] = useState<FolderLibrary | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [tag, setTag] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [labels, setLabels] = useState<LibraryLabel[]>([]);
   const [recent, setRecent] = useState<FolderMedia[]>([]);
   const [revision, setRevision] = useState(0);
@@ -476,7 +476,7 @@ export function StudioApp() {
                   {screen === 'home' ? (
                     t('هر پوشه، یک جای مشخص برای ویدئوها', 'A home for every folder of videos')
                   ) : screen === 'tags' ? (
-                    t('روی هر تگ بزن تا ویدئوهاش رو ببینی.', 'Pick a tag to see its videos.')
+                    t('یک یا چند تگ انتخاب کن. ویدیوهای هر کدام نمایش داده می‌شوند.', 'Pick a tag to see its videos.')
                   ) : screen === 'jobs' ? (
                     t(
                       'کپی، انتقال و بررسی فایل‌ها رو اینجا دنبال کن.',
@@ -708,15 +708,17 @@ export function StudioApp() {
             )}
             {screen === 'tags' && (
               <div className="s-tag-collection">
-                <button className={`s-tag-tile ${!tag ? 'active' : ''}`} onClick={() => setTag('')}>
+                <button className={`s-tag-tile ${!tags.length ? 'active' : ''}`} onClick={() => setTags([])}>
                   <Tag size={23} />
                   {t('همه تگ‌ها', 'All tags')}
                 </button>
                 {labels.map((l, i) => (
                   <button
                     key={l.kind + l.name}
-                    className={`s-tag-tile ${colors[i % 3]} ${tag === l.name ? 'active' : ''}`}
-                    onClick={() => setTag(l.name)}
+                    className={`s-tag-tile ${colors[i % 3]} ${tags.includes(l.name) ? 'active' : ''}`}
+                    aria-pressed={tags.includes(l.name)}
+                    disabled={tags.length >= 12 && !tags.includes(l.name)}
+                    onClick={() => setTags(prev => prev.includes(l.name) ? prev.filter(x => x !== l.name) : [...prev, l.name])}
                   >
                     <Tag size={23} />
                     <strong>{l.name}</strong>
@@ -730,7 +732,7 @@ export function StudioApp() {
                 key={screen + String(folder?.id)}
                 tagMode={screen === 'tags'}
                 folder={folder}
-                tag={screen === 'tags' ? tag : ''}
+                tags={screen === 'tags' ? tags : []}
                 search={debouncedSearch}
                 revision={revision}
                 onError={setError}

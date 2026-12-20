@@ -472,12 +472,140 @@ def reconcile_interrupted(status_file, status, *, unauthorized=False):
         save_status(status_file, status)
 
 
+def story_plan(inputs, spec):
+    """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
+    if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
+            or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
+            or not 1 <= len(spec["shots"]) <= 12):
+        raise NeedsReview("story-footage")
+    cuts = []
+    used = set()
+    for shot in spec["shots"]:
+        i, part, label = shot["source"], shot["part"], shot["text"]
+        if (type(i) is not int or i in used or not 0 <= i < len(inputs) or part not in ("all", "first", "last")
+                or not isinstance(label, str) or len(label) > 80):
+            raise NeedsReview("story-footage")
+        used.add(i)
+        source = verify_source(inputs[i])
+        info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+            "stream=codec_type,duration:format=duration", "-of", "json", str(source)], timeout=15))
+        video = next((s for s in info["streams"] if s["codec_type"] == "video"), None)
+        if not video:
+            raise NeedsReview("story-footage")
+        duration = video.get("duration")
+        total = int(25 * float(duration if duration not in (None, "N/A") else info["format"]["duration"]))
+        half = total // 2
+        available = total if part == "all" else half
+        frames = min(available, {"quick": 60, "normal": 100, "slow": 150}[spec["pace"]])
+        if frames < 38:
+            raise NeedsReview("story-footage")
+        start = (half if part == "last" else 0) + (available - frames) // 2
+        cuts.append({"source": i, "sha256": inputs[i]["sha256"], "start": start / 25, "length": frames / 25,
+                     "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
+    return {"cuts": cuts, "spec": spec, "fps": 25}
+
+
+def render_story(inputs, plan, target, height):
+    width = height * 9 // 16
+    spec = plan["spec"]
+    with tempfile.TemporaryDirectory(prefix=".story-", dir=target.parent) as tmp:
+        args = ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2"]
+        filters, pairs = [], []
+        for n, cut_info in enumerate(plan["cuts"]):
+            source = verify_source(inputs[cut_info["source"]])
+            length = cut_info["length"]
+            args.extend(["-threads", "1", "-ss", str(cut_info["start"]), "-t", str(length), "-i", str(source)])
+            video = (f"[{n}:v:0]setpts=PTS-STARTPTS,fps=25,scale={width}:{height}:"
+                     f"force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:"
+                     "(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
+            if spec["color"] == "mono":
+                video += ",hue=s=0"
+            elif spec["color"] == "warm":
+                video += ",colorbalance=rs=.06:bs=-.04"
+            if spec["motion"] == "fade":
+                video += f",fade=in:d=0.16,fade=out:st={length - 0.16:.3f}:d=0.16"
+            if spec["captions"] and cut_info["text"].strip():
+                # No user text enters a shell, filter expression or ASS override.
+                label = re.sub(r"[{}\\<>\r\n]", " ", cut_info["text"])
+                if re.search(r"[\u0600-\u06ff]", label):
+                    label = "\u202b" + re.sub(r"[A-Za-z0-9]+(?:[ ._-][A-Za-z0-9]+)*", lambda m: "\u202a" + m.group() + "\u202c", label) + "\u202c"
+                Path(tmp, f"line{n}.srt").write_text("1\n00:00:00,000 --> 00:00:09,000\n" + label + "\n", encoding="utf-8")
+                video += f",subtitles=line{n}.srt:force_style='FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48,Alignment=2'"
+            filters.append(video + f"[v{n}]")
+            audio = f"[{n}:a:0]asetpts=PTS-STARTPTS,aresample=48000" if cut_info["audio"] else "anullsrc=r=48000:cl=stereo"
+            filters.append(audio + f",aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length}[a{n}]")
+            pairs.append(f"[v{n}][a{n}]")
+        filters.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[v][a]")
+        output = Path(tmp) / "story.mp4"
+        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
+            "-movflags", "+faststart", str(output)], cwd=tmp, check=True, timeout=600)
+        decode_video(output)
+        durations = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+            "stream=duration", "-of", "json", str(output)], timeout=20))["streams"]
+        expected = sum(c["frames"] for c in plan["cuts"]) / 25
+        if len(durations) != 2 or any(abs(float(s["duration"]) - expected) > .09 for s in durations):
+            raise NeedsReview("story-footage")
+        for cut_info in plan["cuts"]:
+            verify_source(inputs[cut_info["source"]])
+        os.replace(output, target)
+
+
+def prepare_story(batch, manifest, status, status_file):
+    if manifest.get("chatgptModel") or len(manifest["stories"]) != len(status["items"]):
+        raise ValueError("Invalid local story manifest")
+    for i, spec in enumerate(manifest["stories"]):
+        row = status["items"][i]
+        if row["state"] != "queued":
+            continue
+        row.update(engine="local-story", modelRequests=0)
+        update(status_file, status, i, "preparing")
+        try:
+            plan = story_plan(manifest["inputs"], spec)
+            update(status_file, status, i, "rendering")
+            preview = batch / f"preview-{i+1:02}.mp4"
+            render_story(manifest["inputs"], plan, preview, 640)
+            stored = batch / f"project-{i+1:02}.json"
+            save_json(str(stored), {"kind": "story-v1", "plan": plan, "previewHash": digest_file(preview)})
+            row["storyHash"] = digest_file(stored)
+            row["cuts"] = plan["cuts"]
+            update(status_file, status, i, "preview-ready")
+        except NeedsReview as error:
+            update(status_file, status, i, "needs-review", str(error))
+        except (Exception, SystemExit) as error:
+            print("Local story failed:", type(error).__name__)
+            update(status_file, status, i, "failed", "runtime")
+
+
+def finalize_story(batch, manifest, index, row):
+    file = batch / f"project-{index+1:02}.json"
+    stored = load_json(str(file))
+    dest = batch / f"deliverable-{index+1:02}"
+    if (dest.exists() or stored.get("kind") != "story-v1" or row["storyHash"] != digest_file(file)
+            or stored["previewHash"] != digest_file(batch / f"preview-{index+1:02}.mp4")
+            or stored["plan"] != story_plan(manifest["inputs"], manifest["stories"][index])):
+        raise NeedsReview("plan-changed")
+    with tempfile.TemporaryDirectory(prefix=".story-final-", dir=batch) as temp:
+        package = Path(temp) / "package"
+        package.mkdir()
+        render_story(manifest["inputs"], stored["plan"], package / "reel.mp4", 1920)
+        save_json(str(package / "story.json"), stored)
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", "0.4", "-i", str(package / "reel.mp4"),
+                        "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, timeout=30)
+        os.rename(package, dest)
+
+
 def dispatch(batch_id, batch):
 
     status_file = batch / "status.json"
     manifest = load_json(str(batch / "input.json"))
     if manifest["schema"] != 1 or manifest["id"] != batch_id:
         raise ValueError("Invalid local batch")
+    if "stories" in manifest:
+        with slot("cutora-batch", 1):
+            status = load_json(str(status_file))
+            reconcile_interrupted(status_file, status)
+            return prepare_story(batch, manifest, status, status_file)
     access = None
     if manifest.get("chatgptModel"):
         # Authorization is per launch, never restored from a manifest or inherited by render tools.
@@ -562,7 +690,7 @@ def caption_comparison(batch_id, batch, index, style):
         if not 1 <= index <= len(status["items"]):
             return
         item = status["items"][index - 1]
-        if item["state"] not in ("preview-ready", "delivered") or item.get("engine") == "local-visual":
+        if item["state"] not in ("preview-ready", "delivered") or item.get("engine") in ("local-visual", "local-story"):
             return
         variants = item.setdefault("captionComparisons", {})
         result = batch / f"preview-{index:02}-caption-{style}.mp4"
@@ -754,6 +882,10 @@ def finalize(batch_id, batch, index):
         update(status_file, status, index, "finalizing")
         try:
             manifest = load_json(str(batch / "input.json"))
+            if status["items"][index].get("engine") == "local-story":
+                finalize_story(batch, manifest, index, status["items"][index])
+                update(status_file, status, index, "delivered")
+                return
             media = manifest["inputs"][index]
             verify_source(media)
             stored = load_json(str(batch / f"project-{index + 1:02}.json"))

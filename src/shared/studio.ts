@@ -20,6 +20,7 @@ export interface FolderQuery {
   folderId?: string;
   search: string;
   tag?: string;
+  tags?: string[];
   date?: string;
   fromTime?: string;
   toTime?: string;
@@ -61,9 +62,10 @@ export interface ReelBatch {
     name: string;
     modelRequests?: number;
     captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
-    engine?: 'local-visual';
+    engine?: 'local-visual' | 'local-story';
+    cuts?: { source: number; start: number; length: number }[];
     state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
-    reason?: 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
+    reason?: 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
 export interface ReelHistory {
@@ -75,7 +77,7 @@ export interface StudioApi {
   connectChatGPT(): Promise<{ slug: string; name: string }[]>;
   disconnectChatGPT(): Promise<void>;
   chatGPTUsage(): Promise<void>;
-  sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle): Promise<ReelBatch>;
+  sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle, stories?: import('./reel-story').Story[]): Promise<ReelBatch>;
   reelFactoryHistory(): Promise<ReelHistory>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;

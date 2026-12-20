@@ -1,3 +1,4 @@
+import { validateStories } from '../shared/reel-story';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -140,7 +141,7 @@ export class ReelFactory {
     const variant = style === 'clean' ? style : reelCaptionStyle(style);
     const item = await this.item(id, index);
     const row = item.batch.items[item.index];
-    if (variant === 'default' || row.engine === 'local-visual' ||
+    if (variant === 'default' || row.engine !== undefined ||
         !['preview-ready', 'delivered'].includes(row.state)) throw new Error('مقایسهٔ زیرنویس این ویدیو در دسترس نیست.');
     await this.launch(await this.runtime(), item.dir, undefined, item.batch.id,
       'caption-comparison', String(item.index + 1), variant);
@@ -152,7 +153,7 @@ export class ReelFactory {
       const key = style === 'clean' ? style : reelCaptionStyle(style);
       const row = item.batch.items[item.index];
       const entry = key === 'default' ? undefined : row.captionComparisons?.[key];
-      if (key === 'default' || !['preview-ready', 'delivered'].includes(row.state) || row.engine === 'local-visual'
+      if (key === 'default' || !['preview-ready', 'delivered'].includes(row.state) || row.engine !== undefined
           || entry?.state !== 'ready' || !entry.snapshotHash || typeof hash !== 'string'
           || !/^[a-f0-9]{64}$/.test(hash) || hash !== entry.renderHash
           || entry.exportState === 'delivered' || entry.exportState === 'finalizing') {
@@ -167,8 +168,10 @@ export class ReelFactory {
   }
 
   async enqueue(payload: unknown, locate: FolderStudio['location'],
-    authorize?: (names: string[]) => Promise<{ model: string; token: string }>, style?: unknown): Promise<ReelBatch> {
+    authorize?: (names: string[]) => Promise<{ model: string; token: string }>, style?: unknown, drafts?: unknown): Promise<ReelBatch> {
     const selection = reelSelection(payload);
+    const stories = drafts === undefined ? undefined : validateStories(drafts, selection.length);
+    if (stories && (authorize || selection.length !== (payload as unknown[]).length)) throw Error('روایت محلی به فایل‌های مجزا نیاز دارد.');
     const captionStyle = reelCaptionStyle(style);
     const runtime = await this.runtime();
     const inputs = [];
@@ -176,7 +179,10 @@ export class ReelFactory {
     for (const source of selection) {
       const location = await locate(source.folderId, source.assetId);
       if (location.mediaKind !== 'video') throw new Error('ریل فکتوری فقط ویدیو را می‌پذیرد.');
-      if (hashes.has(location.sha256)) continue;
+      if (hashes.has(location.sha256)) {
+        if (stories) throw Error('دو فایل محتوای یکسان دارند. برای روایت از نماهای متفاوت استفاده کن.');
+        continue;
+      }
       const file = await resolveMediaLocation(location.root, location.relativePath);
       hashes.add(location.sha256);
       inputs.push({ file, sha256: location.sha256, bytes: location.sizeBytes, name: path.basename(file) });
@@ -184,7 +190,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          'b63edf2eef8dc3a0f2de6c2ad83d89fa1f784eaa89455b19621342856739454f') {
+          '24c0ad819bc533bb170e44ab005e42a78d5817f9b49c9a10ff2c515e062bf964') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
@@ -196,8 +202,10 @@ export class ReelFactory {
     await mkdir(parent, { recursive: true });
     await assertNoReparsePath(parent);
     await mkdir(dir);
-    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
-    const batch: ReelBatch = { id, chatgptModel: access?.model, captionStyle, items: inputs.map(({ name }) => ({ name, state: 'queued' })) };
+    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, stories, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
+    const batch: ReelBatch = { id, chatgptModel: access?.model, captionStyle, items: stories
+      ? stories.map(({title}) => ({ name: title, state: 'queued', engine: 'local-story' }))
+      : inputs.map(({ name }) => ({ name, state: 'queued' })) };
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
     try {
       await this.launch(runtime, dir, access && JSON.stringify({ ...access, hashes: [...hashes] }), id);

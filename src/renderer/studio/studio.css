@@ -1783,3 +1783,23 @@
 .s-reel-caption-compare small {
   flex-basis: 100%;
 }
+
+.s-story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.s-story-grid fieldset {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid currentColor;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.s-story-grid label { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.s-story-grid input:not([type=checkbox]) { width: 100%; min-width: 0; }
+.s-story-grid select, .s-story-grid input { padding: 6px; border-radius: 8px; font: inherit; }
+.s-browser > .s-selection { flex-wrap: wrap; max-height: 45%; overflow: auto; }
