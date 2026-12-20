@@ -51,7 +51,7 @@ export interface FolderTransferPlan {
   state: string;
 }
 export type ReelCaptionStyle = 'default' | 'plain' | 'color' | 'fill';
-export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'>;
+export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'> | 'clean';
 export interface ReelSource { folderId: string; assetId: string }
 export interface ReelBatch {
   chatgptModel?: string;
@@ -60,7 +60,7 @@ export interface ReelBatch {
   items: Array<{
     name: string;
     modelRequests?: number;
-    captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; reason?: string }>>;
+    captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
     engine?: 'local-visual';
     state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
     reason?: 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
@@ -81,8 +81,8 @@ export interface StudioApi {
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;
   compareReelFactoryCaptions(id: string, index: number, style: ReelComparisonStyle): Promise<void>;
-  openReelFactoryPreview(id: string, index: number): Promise<void>;
-  approveReelFactoryPreview(id: string, index: number, locale: 'fa' | 'en'): Promise<boolean>;
+  openReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<void>;
+  approveReelFactoryPreview(id: string, index: number, locale: 'fa' | 'en', style?: ReelComparisonStyle, hash?: string): Promise<boolean>;
   folderDays(folderId: string | null): Promise<Array<{ date: string; count: number }>>;
   updateFolder(id: string, name: string, color: FolderColor, root?: string): Promise<void>;
   chooseFolderRoot(id: string): Promise<string | null>;
