@@ -63,7 +63,7 @@ export interface ReelBatch {
     modelRequests?: number;
     captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
     engine?: 'local-visual' | 'local-story';
-    cuts?: { source: number; start: number; length: number }[];
+    cuts?: { source: number; name?: string; start: number; length: number }[];
     state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
     reason?: 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;

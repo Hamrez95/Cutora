@@ -478,6 +478,8 @@ def story_plan(inputs, spec):
             or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
             or not 1 <= len(spec["shots"]) <= 12):
         raise NeedsReview("story-footage")
+    if spec.get("aspect", "portrait") not in ("portrait", "landscape", "square"):
+        raise NeedsReview("story-footage")
     cuts = []
     used = set()
     for shot in spec["shots"]:
@@ -496,18 +498,28 @@ def story_plan(inputs, spec):
         total = int(25 * float(duration if duration not in (None, "N/A") else info["format"]["duration"]))
         half = total // 2
         available = total if part == "all" else half
-        frames = min(available, {"quick": 60, "normal": 100, "slow": 150}[spec["pace"]])
-        if frames < 38:
+        offset = shot.get("offset")
+        seconds = shot.get("seconds")
+        if ((offset is not None and (type(offset) not in (int, float) or not 0 <= offset <= 86400))
+                or (seconds is not None and (type(seconds) not in (int, float) or not 1.52 <= seconds <= 15))):
             raise NeedsReview("story-footage")
-        start = (half if part == "last" else 0) + (available - frames) // 2
+        first = round(offset * 25) if offset is not None else 0
+        frames = (round(seconds * 25) if seconds is not None
+                  else min(available - first, {"quick": 60, "normal": 100, "slow": 150}[spec["pace"]]))
+        if frames < 38 or first + frames > available:
+            raise NeedsReview("story-footage")
+        start = (half if part == "last" else 0) + (first if offset is not None else (available - frames) // 2)
         cuts.append({"source": i, "sha256": inputs[i]["sha256"], "start": start / 25, "length": frames / 25,
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
 
 def render_story(inputs, plan, target, height):
-    width = height * 9 // 16
     spec = plan["spec"]
+    aspect = spec.get("aspect", "portrait")
+    width = height if aspect == "square" else height * 9 // 16
+    if aspect == "landscape":
+        width, height = height, width
     with tempfile.TemporaryDirectory(prefix=".story-", dir=target.parent) as tmp:
         args = ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2"]
         filters, pairs = [], []
@@ -568,7 +580,7 @@ def prepare_story(batch, manifest, status, status_file):
             stored = batch / f"project-{i+1:02}.json"
             save_json(str(stored), {"kind": "story-v1", "plan": plan, "previewHash": digest_file(preview)})
             row["storyHash"] = digest_file(stored)
-            row["cuts"] = plan["cuts"]
+            row["cuts"] = [dict(c, name=manifest["inputs"][c["source"]].get("name", "")) for c in plan["cuts"]]
             update(status_file, status, i, "preview-ready")
         except NeedsReview as error:
             update(status_file, status, i, "needs-review", str(error))
