@@ -1,0 +1,24 @@
+import { it, expect } from 'vitest';
+import type { FolderMedia } from '../src/shared/studio';
+import { proposeStories, validateStories } from '../src/shared/reel-story';
+
+const tags = ['خرید کاشی','کاشی‌کاری'];
+const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
+
+it('partitions two tags into distinct source ranges for three proposals', () => {
+  const stories = validateStories(proposeStories(files,true,true,tags),4);
+  expect(stories.map(s => s.shots.map(c => c.source))).toEqual([[0,1],[2,3],[0,1,2,3]]);
+  expect(stories.flatMap(s=>s.shots.map(c=>c.part))).toEqual([...Array(4).fill('first'), ...Array(4).fill('last')]);
+  expect(() => proposeStories(files.slice(0,2),true,true,tags)).toThrow();
+  stories[2].shots[0].part = 'first';
+  expect(() => validateStories(stories,4)).toThrow();
+});
+
+it('preserves shot order but rejects malformed or duplicate selections', () => {
+  const drafts = proposeStories(files,false,true);
+  drafts[0].shots.reverse();
+  expect(validateStories(drafts,4)[0].shots[0].source).toBe(3);
+  expect(() => validateStories([{...drafts[0],motion:'unexpected'}],4)).toThrow();
+  drafts[0].shots[1].source = 3;
+  expect(() => validateStories(drafts,4)).toThrow();
+});

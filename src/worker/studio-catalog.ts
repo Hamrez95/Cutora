@@ -199,7 +199,11 @@ export function studioCommand(db: Database.Database, p: Record<string, unknown>)
       where.push('(instr(lower(s.relative_path),lower(?))>0 OR instr(lower(f.name),lower(?))>0 OR EXISTS(SELECT 1 FROM media_analysis ma WHERE ma.asset_id=a.asset_id AND ma.source_sha256=a.sha256 AND instr(lower(ma.search_text),lower(?))>0))');
       args.push(q.search, q.search, q.search);
     }
-    if (q.tag) {
+    if (Array.isArray(q.tags) && q.tags.length) {
+      const placeholders = q.tags.map(() => '?').join(',');
+      where.push(`EXISTS(SELECT 1 FROM asset_labels al JOIN library_labels l ON l.label_id=al.label_id WHERE al.asset_id=a.asset_id AND l.name IN (${placeholders}))`);
+      args.push(...q.tags);
+    } else if (q.tag) {
       where.push(
         'EXISTS(SELECT 1 FROM asset_labels al JOIN library_labels l ON l.label_id=al.label_id WHERE al.asset_id=a.asset_id AND l.name=?)',
       );

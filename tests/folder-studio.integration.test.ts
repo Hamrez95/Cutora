@@ -461,3 +461,62 @@ describe('real folder libraries', () => {
     ).toBe(1);
   });
 });
+
+it('unions Persian tags without duplicating assets and rejects malformed tag lists', async () => {
+  const {studio, a, base, catalog} = await setup();
+  const tags = ['خرید کاشی', 'کاشی‌کاری'];
+  for (const n of [1,2,3,4]) await writeFile(path.join(base, n+'.mp4'), 'fixture '+n);
+  await studio.scan(a.id);
+  await studio.waitUntilIdle();
+  const q = {folderId:a.id, search:'', offset:0, limit:10};
+  const page = await studio.list(q);
+  for (const i of [0,1]) for (const j of [i,2])
+    await catalog.request('add-asset-label', {assetId:page.items[j].assetId, name:tags[i], kind:'topic'});
+  expect((await studio.list({...q,tags})).total).toBe(3);
+  expect((await studio.list({...q,tag:tags[0]})).total).toBe(2);
+  await expect(studio.list({...q,tags:['']})).rejects.toThrow();
+});
+
+it.skipIf(!process.env.CUTORA_STORY_TEST_ROOT)('scans four generated clips, proposes three reels and only exports the approved one', async () => {
+  const {execFileSync} = await import('node:child_process');
+  const {createHash} = await import('node:crypto');
+  const {ReelFactory} = await import('../src/main/reel-factory');
+  const {proposeStories} = await import('../src/shared/reel-story');
+  const {studio,a,base,catalog} = await setup();
+  const tags = ['خرید کاشی','کاشی‌کاری'];
+  const digests = [];
+  for (const [i,rate] of [24,30,25,60].entries()) {
+    const file = path.join(base,i+'.mp4');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`testsrc2=s=${i%2?'270x480':'480x270'}:r=${rate}:d=4`,
+      ...(i===1 ? [] : ['-f','lavfi','-i',`sine=f=${(i+1)*220}:r=${i===2?44100:48000}:d=4`]),
+      '-threads','2','-t','4',file]);
+    digests.push(createHash('sha256').update(await readFile(file)).digest('hex'));
+  }
+  await studio.scan(a.id);
+  await studio.waitUntilIdle();
+  const q = {folderId:a.id,search:'',offset:0,limit:10,sort:'name' as const};
+  for (const [i,f] of (await studio.list(q)).items.entries())
+    await catalog.request('add-asset-label',{assetId:f.assetId,name:tags[Math.floor(i/2)],kind:'topic'});
+  const files=(await studio.list({...q,tags})).items;
+  expect(files).toHaveLength(4);
+  const factory=new ReelFactory(process.env.CUTORA_STORY_TEST_ROOT!, 'ffprobe',path.resolve('scripts/reel-factory/worker.py'));
+  const stories=proposeStories(files,true,true,tags);
+  stories[0].captions=true;
+  stories[0].shots[0].text='کاشی Atlas 60';
+  stories[1].color='mono';
+  stories[2].motion='fade';
+  const {id}=await factory.enqueue(files,studio.location.bind(studio),undefined,'default',stories);
+  const folder=await factory.directory(id);
+  await vi.waitFor(async()=>expect((await factory.status(id)).items.map(r=>r.state)).toEqual(Array(3).fill('preview-ready')),{timeout:90000,interval:500});
+  for(let i=0;i<3;i++) expect((await lstat(await factory.preview(id,i))).size).toBeGreaterThan(0);
+  await expect(lstat(path.join(folder,'deliverable-03'))).rejects.toThrow();
+  await factory.approve(id,2);
+  await vi.waitFor(async()=>expect((await factory.status(id)).items[2].state).toBe('delivered'),{timeout:150000,interval:500});
+  const rows=(await factory.status(id)).items;
+  expect(rows.map(r=>r.state)).toEqual(['preview-ready','preview-ready','delivered']);
+  expect(rows.map(r=>r.modelRequests)).toEqual([0,0,0]);
+  const story=JSON.parse(await readFile(path.join(folder,'deliverable-03','story.json'),'utf8'));
+  expect(story.plan.cuts.map((c:{sha256:string})=>c.sha256)).toEqual(digests);
+  for (const [i,hash] of digests.entries())
+    expect(createHash('sha256').update(await readFile(path.join(base,i+'.mp4'))).digest('hex')).toBe(hash);
+},260000);

@@ -17,14 +17,15 @@ import {
 } from 'lucide-react';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
-import { errorText, MediaThumb } from './Primitives';
+import { proposeStories, type Story } from '../../shared/reel-story';
+import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
 
 interface Props {
   tagMode?: boolean;
   folder: FolderLibrary | null;
-  tag: string;
+  tags: string[];
   search: string;
   revision: number;
   onError: (s: string) => void;
@@ -36,7 +37,7 @@ interface Props {
 export function MediaBrowser({
   tagMode = false,
   folder,
-  tag,
+  tags,
   search,
   revision,
   onError,
@@ -183,7 +184,7 @@ export function MediaBrowser({
     ...(folder ? { folderId: folder.id } : {}),
     search,
     sort,
-    tag: tag || undefined,
+    tags,
     date: date || undefined,
     fromTime: fromTime || undefined,
     toTime: toTime || undefined,
@@ -331,14 +332,20 @@ export function MediaBrowser({
     } catch (error) { onError(errorText(error)); }
     finally { setConnecting(false); }
   };
-  const sendReels = async () => {
+  const [lastDraft, setLastDraft] = useState<{ key: string; stories: Story[] } | null>(null);
+  const [drafts, setDrafts] = useState<Story[] | null>(null);
+  const draftKey = pickedVideos.map(v => v.folderId + v.assetId).join(',');
+  useEffect(() => setDrafts(null), [draftKey]);
+  const sendReels = async (stories?: Story[]) => {
     if (sendingReels || !pickedVideos.length) return;
     setSendingReels(true);
     try {
       const batch = await window.cutora.sendToReelFactory(
-        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })), model || undefined, captionStyle,
+        pickedVideos.map(({ folderId, assetId }) => ({ folderId, assetId })), stories ? undefined : model || undefined, stories ? 'default' : captionStyle, stories,
       );
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
+      if (stories) setLastDraft({key: draftKey, stories});
+      setDrafts(null);
       setReelBatch(batch);
       setReelPreviewIndex(null);
       if (historyOpen && !historyLoading) void refreshHistory();
@@ -346,6 +353,10 @@ export function MediaBrowser({
     } catch (error) {
       onError(errorText(error));
     } finally { setSendingReels(false); }
+  };
+  const startStory = (series: boolean) => {
+    try { setDrafts(proposeStories(pickedVideos, series, locale === 'fa', tags)); }
+    catch (error) { onError(errorText(error)); }
   };
   const reelSendButton = (
     <>
@@ -370,8 +381,12 @@ export function MediaBrowser({
     </select>
     <button className="s-button" disabled={connecting || sendingReels || !pickedVideos.length} onClick={() => void sendReels()}>
       <Film size={18} />
-      {sendingReels ? t('در حال ارسال…', 'Sending…') : t('ارسال به ریل فکتوری', 'Send to Reel Factory')}
+      {sendingReels ? t('در حال ارسال…', 'Sending…') : t('هر فایل یک ریل', 'One reel per clip')}
     </button>
+    <button className="s-button" disabled={sendingReels} onClick={() => startStory(false)}>{t('روایت مشترک · محلی', 'Shared story · local')}</button>
+    {lastDraft?.key === draftKey && <button className="s-button" disabled={sendingReels}
+      onClick={() => setDrafts(lastDraft.stories)}>{t('ویرایش و مقایسهٔ مجدد', 'Revise and compare')}</button>}
+    {tagMode && <button className="s-button" disabled={sendingReels} onClick={() => startStory(true)}>{t('سه روایت از دو تگ · محلی', 'Three stories from two tags · local')}</button>}
     </>
   );
   const rowHeight = 300;
@@ -380,6 +395,46 @@ export function MediaBrowser({
   const end = Math.min(rows, start + Math.ceil(height / rowHeight) + 3);
   return (
     <div className="s-browser">
+      {drafts && <Modal wide title={t('تدوین محلی چند ویدیو', 'Local story editor')} onClose={() => setDrafts(null)}>
+        <p>{t('صدای منبع حفظ می‌شود. در مجموعهٔ سه‌قسمتی، دو قسمت اول از نیمهٔ اول فایل‌ها و جمع‌بندی از نیمهٔ دوم ساخته می‌شود. نوشتهٔ هر نما دستی است.', 'Original audio stays on. Episodes one and two use first halves, the recap uses second halves. Shot labels are manual.')}</p>
+        <div className="s-story-grid">
+          {drafts.map((draft, i) => {
+            const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
+            return <fieldset key={i}>
+              <legend>{t('روایت', 'Story')} {number(i+1)}</legend>
+              <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
+              <label>{t('ریتم', 'Pace')}
+                <select value={draft.pace} onChange={e => change({pace:e.target.value as Story['pace']})}>
+                  <option value="quick">{t('سریع', 'Quick')}</option><option value="normal">{t('معمولی', 'Normal')}</option><option value="slow">{t('آرام', 'Slow')}</option>
+                </select>
+              </label>
+              <label>{t('رنگ', 'Color')}
+                <select value={draft.color} onChange={e => change({color:e.target.value as Story['color']})}>
+                  <option value="natural">{t('طبیعی', 'Natural')}</option><option value="warm">{t('گرم', 'Warm')}</option><option value="mono">{t('سیاه‌وسفید', 'Monochrome')}</option>
+                </select>
+              </label>
+              <label>{t('گذار', 'Transition')}
+                <select value={draft.motion} onChange={e => change({motion:e.target.value as Story['motion']})}>
+                  <option value="cut">{t('برش', 'Cut')}</option><option value="fade">{t('محو', 'Fade')}</option>
+                </select>
+              </label>
+              <label><input type="checkbox" checked={draft.captions} onChange={e => change({captions:e.target.checked})}/>{t('نوشته روی نما', 'Shot labels')}</label>
+              {draft.shots.map((shot, j) => <div key={shot.source}>
+                <span dir="auto">{pickedVideos[shot.source]?.fileName}</span>
+                {j > 0 && <button className="s-button" onClick={() => {
+                  const shots = [...draft.shots];
+                  [shots[j-1], shots[j]] = [shots[j], shots[j-1]];
+                  change({shots});
+                }}>{t('انتقال به بالا', 'Move up')}</button>}
+                {draft.captions && <input maxLength={80} aria-label={t('متن نما', 'Shot text')} value={shot.text} onChange={e =>
+                  change({shots:draft.shots.map((s,k) => k === j ? {...s,text:e.target.value} : s)})}/>}
+              </div>)}
+            </fieldset>;
+          })}
+        </div>
+        <button className="s-button s-primary" disabled={sendingReels || drafts.some(d => !d.title.trim())}
+          onClick={() => void sendReels(drafts)}>{t('ساخت پیش‌نمایش‌ها', 'Build previews')}</button>
+      </Modal>}
       <div className="s-filterbar">
         <div className="s-date-filter">
           <CalendarDays size={18} />
@@ -469,7 +524,7 @@ export function MediaBrowser({
       )}
       <div className="s-browser-count">
         <span>
-          {tag || folder?.name || t('همه ویدئوها', 'All videos')}{' '}
+          {tags.join(' + ') || folder?.name || t('همه ویدئوها', 'All videos')}{' '}
           <small>
             {number(total)} {t('ویدئو و تصویر', 'media items')}
           </small>
@@ -828,6 +883,10 @@ export function MediaBrowser({
               {Number.isInteger(item.modelRequests) && <small>
                 {t('درخواست مدل', 'Model requests')}: {number(item.modelRequests!)}
               </small>}
+              {item.reason === 'story-footage' && <small>{t('برای این روایت نما کافی نیست. فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
+              {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
+                {item.cuts.map(c => <div dir="ltr" key={c.source}>#{c.source + 1} · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
+              </details>}
               {item.reason === 'plan-budget' && <small>{t('سقف درخواست این ویدیو پر شد', 'Model request cap reached for this video')}</small>}
               {item.state === 'queued' && <small>{t('در صف', 'Queued')}</small>}
               {item.state === 'preparing' && <small>{t('آماده‌سازی محلی', 'Preparing locally')}</small>}
@@ -863,7 +922,7 @@ export function MediaBrowser({
               <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
                 {t('بستن پیش‌نمایش', 'Close preview')}
               </button>
-              {selectedReel && selectedReel.engine !== 'local-visual' && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
+              {selectedReel && !selectedReel.engine && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
                 <div className="s-reel-caption-compare">
                   <select className="s-button" aria-label={t('سبک زیرنویس برای مقایسه', 'Caption comparison style')}
                     value={comparisonChoice} onChange={event => {

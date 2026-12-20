@@ -206,6 +206,8 @@ export class FolderStudio {
       query.limit < 1 ||
       query.limit > 100 ||
       (query.folderId !== undefined && typeof query.folderId !== 'string') ||
+      (query.tags !== undefined && (!Array.isArray(query.tags) || query.tags.length > 12 ||
+        query.tags.some(t => typeof t !== 'string' || !t.length || t.length > 64))) ||
       (query.tag !== undefined && (typeof query.tag !== 'string' || query.tag.length > 64)) ||
       (query.date && !/^\d{4}-\d{2}-\d{2}$/.test(query.date)) ||
       [query.fromTime, query.toTime].some((v) => v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v))
