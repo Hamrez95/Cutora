@@ -352,13 +352,14 @@ function installIpcHandlers(): void {
       if (failure) throw new Error('پوشهٔ ریل فکتوری باز نشد.');
       return;
     }
-    if (action === 'prepare-preview' || action === 'preview' || action === 'approve') {
+    if (action === 'compare-captions' || action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');
-      const { id, index, locale } = payload as Record<string, unknown>;
+      const { id, index, locale, style } = payload as Record<string, unknown>;
+      if (action === 'compare-captions') return factory.compareCaptions(id, index, style);
       if (action === 'prepare-preview') {
         const libraryRoot = settings.libraryRoot;
         if (!libraryRoot) throw new Error('کتابخانه برای پیش‌نمایش آماده نیست.');
-        const file = await factory.preview(id, index);
+        const file = await factory.preview(id, index, style);
         if (libraryRoot !== settings.libraryRoot) throw new Error('کتابخانه تغییر کرد.');
         for (const [key, value] of playbackTokens) if (value.expires < Date.now()) playbackTokens.delete(key);
         if (playbackTokens.size >= 16) throw new Error('چند پیش‌نمایش باز است؛ یکی را ببند.');

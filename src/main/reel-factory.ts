@@ -120,15 +120,30 @@ export class ReelFactory {
     return { dir: await this.directory(id), batch, index };
   }
 
-  async preview(id: unknown, index: unknown) {
+  async preview(id: unknown, index: unknown, style?: unknown) {
     const item = await this.item(id, index);
     if (!['preview-ready', 'finalizing', 'delivered'].includes(item.batch.items[item.index].state)) {
       throw new Error('پیش‌نمایش آماده نیست.');
     }
-    const file = path.join(item.dir, `preview-${String(item.index + 1).padStart(2, '0')}.mp4`);
+    const variant = style === undefined ? undefined : reelCaptionStyle(style);
+    if (variant !== undefined && (variant === 'default' || item.batch.items[item.index].captionComparisons?.[variant]?.state !== 'ready')) {
+      throw new Error('نسخهٔ مقایسه هنوز آماده نیست.');
+    }
+    const suffix = variant ? `-caption-${variant}` : '';
+    const file = path.join(item.dir, `preview-${String(item.index + 1).padStart(2, '0')}${suffix}.mp4`);
     await assertNoReparsePath(file);
     if (!(await lstat(file)).isFile()) throw new Error('پیش‌نمایش پیدا نشد.');
     return file;
+  }
+
+  async compareCaptions(id: unknown, index: unknown, style: unknown) {
+    const variant = reelCaptionStyle(style);
+    const item = await this.item(id, index);
+    const row = item.batch.items[item.index];
+    if (variant === 'default' || row.engine === 'local-visual' ||
+        !['preview-ready', 'delivered'].includes(row.state)) throw new Error('مقایسهٔ زیرنویس این ویدیو در دسترس نیست.');
+    await this.launch(await this.runtime(), item.dir, undefined, item.batch.id,
+      'caption-comparison', String(item.index + 1), variant);
   }
 
   async approve(id: unknown, index: unknown) {
@@ -155,7 +170,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '97cec6979347446c4e662038bf1c327968742cbfaf2046155da23062928de799') {
+          '5c5d539ceb4cd978e6d7008f94317b6a9c570f5d62bfbaad7e759d541dd3ac0c') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
