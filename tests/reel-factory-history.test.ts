@@ -71,3 +71,14 @@ describe('Reel Factory history', () => {
     expect(factory).toContain(createHash('sha256').update(worker.replace(/\r\n/g, '\n')).digest('hex'));
   });
 });
+
+it('identifies local stories without exposing source names or cuts', async () => {
+  const dir = path.join(root, 'batches', id);
+  await mkdir(dir, {recursive:true});
+  await writeFile(path.join(dir, 'status.json'), JSON.stringify({id,items:[{
+    name:'private', state:'preview-ready', engine:'local-story', cuts:[{name:'private.mp4'}],
+  }]}));
+  const history = await new ReelFactory(root, 'ffmpeg').history();
+  expect(history.batches[0]?.story).toBe(true);
+  expect(JSON.stringify(history)).not.toContain('private');
+});
