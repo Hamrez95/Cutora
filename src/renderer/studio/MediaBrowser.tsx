@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelHistory } from '../../shared/studio';
+import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { errorText, MediaThumb } from './Primitives';
 import { DatePicker } from './DatePicker';
@@ -128,6 +128,21 @@ export function MediaBrowser({
   const [reelPreviewIndex, setReelPreviewIndex] = useState<number | null>(null);
   const [reelPreview, setReelPreview] = useState<{ token: string; url: string } | null>(null);
   const [reelPreviewError, setReelPreviewError] = useState(false);
+  const [comparisonStyle, setComparisonStyle] = useState<ReelComparisonStyle>();
+  const [comparisonChoice, setComparisonChoice] = useState<ReelComparisonStyle>('plain');
+  const [comparisonLaunch, setComparisonLaunch] = useState<string>();
+  const selectedReel = reelPreviewIndex !== null ? reelBatch?.items[reelPreviewIndex] : undefined;
+  const comparisonStage = selectedReel?.captionComparisons?.[comparisonChoice]?.state;
+  const comparisonKey = `${reelBatchId}:${reelPreviewIndex}:${comparisonChoice}`;
+  useEffect(() => {
+    if (!comparisonLaunch) return;
+    if (comparisonLaunch !== comparisonKey || comparisonStage === 'rendering' || comparisonStage === 'ready') {
+      setComparisonLaunch(undefined);
+      return;
+    }
+    const timer = setTimeout(() => setComparisonLaunch(undefined), 15_000);
+    return () => clearTimeout(timer);
+  }, [comparisonLaunch, comparisonKey, comparisonStage]);
   useEffect(() => {
     if (!reelBatchId || reelPreviewIndex === null || historyOpen) return;
     let active = true;
@@ -135,13 +150,13 @@ export function MediaBrowser({
     const release = (value: string) => void window.cutora.releaseMediaPlayback(value).catch(() => undefined);
     setReelPreview(null);
     setReelPreviewError(false);
-    void window.cutora.prepareReelFactoryPreview(reelBatchId, reelPreviewIndex).then(value => {
+    void window.cutora.prepareReelFactoryPreview(reelBatchId, reelPreviewIndex, comparisonStyle).then(value => {
       if (!active) { release(value.token); return; }
       token = value.token;
       setReelPreview(value);
     }).catch(() => { if (active) setReelPreviewError(true); });
     return () => { active = false; if (token) release(token); };
-  }, [reelBatchId, reelPreviewIndex, historyOpen]);
+  }, [reelBatchId, reelPreviewIndex, historyOpen, comparisonStyle]);
   const [inspected, setInspected] = useState<FolderMedia | null>(null);
   const previewVideo=useRef<HTMLVideoElement>(null);
   const [deleting, setDeleting] = useState(false);
@@ -832,7 +847,7 @@ export function MediaBrowser({
               {item.reason === 'runtime' && <small>{t('خطای اجرا؛ گزارش را در پوشهٔ دسته ببین', 'Runtime error; see the batch log')}</small>}
               {item.state === 'preview-ready' && (
                 <>
-                  <button className="s-button" onClick={() => setReelPreviewIndex(index)}>
+                  <button className="s-button" onClick={() => { setComparisonStyle(undefined); setReelPreviewIndex(index); }}>
                     {t('پخش پیش‌نمایش', 'Play preview')}
                   </button>
                   <button className="s-button" onClick={() => void window.cutora.approveReelFactoryPreview(reelBatch.id, index, locale).catch((error) => onError(errorText(error)))}>
@@ -849,10 +864,39 @@ export function MediaBrowser({
               <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
                 {t('بستن پیش‌نمایش', 'Close preview')}
               </button>
+              {selectedReel && selectedReel.engine !== 'local-visual' && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
+                <div className="s-reel-caption-compare">
+                  <select className="s-button" aria-label={t('سبک زیرنویس برای مقایسه', 'Caption comparison style')}
+                    value={comparisonChoice} onChange={event => {
+                      const style = event.target.value;
+                      if (style === 'plain' || style === 'color' || style === 'fill') setComparisonChoice(style);
+                    }}>
+                    {(['plain', 'color', 'fill'] as const).map(style => <option key={style} value={style}>{captionChoices[style]}</option>)}
+                  </select>
+                  <button type="button" className="s-button"
+                    disabled={comparisonStage === 'rendering' || comparisonLaunch === comparisonKey}
+                    onClick={() => {
+                      if (comparisonStage === 'ready') { setComparisonStyle(comparisonChoice); return; }
+                      setComparisonLaunch(comparisonKey);
+                      void window.cutora.compareReelFactoryCaptions(reelBatch.id, reelPreviewIndex, comparisonChoice)
+                        .catch(error => { setComparisonLaunch(undefined); onError(errorText(error)); });
+                    }}>
+                    {comparisonStage === 'ready' ? t('پخش نسخهٔ مقایسه', 'Play comparison')
+                      : comparisonStage === 'rendering' || comparisonLaunch === comparisonKey
+                        ? t('در حال آماده‌سازی نسخه…', 'Preparing comparison…')
+                        : t('ساخت نسخهٔ مقایسه', 'Build comparison')}
+                  </button>
+                  {comparisonStyle && <button className="s-button" type="button" onClick={() => setComparisonStyle(undefined)}>
+                    {t('پخش پیش‌نمایش اولیه', 'Play original preview')}
+                  </button>}
+                  {comparisonStage === 'failed' && <small role="status">{t('نسخهٔ مقایسه ساخته نشد؛ پیش‌نمایش اصلی دست‌نخورده است.', 'Comparison failed; the original preview is unchanged.')}</small>}
+                  <small>{comparisonStyle ? captionChoices[comparisonStyle] : t('پیش‌نمایش اولیه', 'Original preview')}. {t('تأیید رندر نهایی مربوط به پیش‌نمایش اولیه است.', 'Final approval applies to the original preview.')}</small>
+                </div>
+              )}
               {reelPreviewError
-                ? <p role="alert">{t('پخش در برنامه ممکن نشد.', 'Could not play in the app.')} <button className="s-button" onClick={() => {
+                ? <p role="alert">{t('پخش در برنامه ممکن نشد.', 'Could not play in the app.')} {!comparisonStyle && <button className="s-button" onClick={() => {
                   void window.cutora.openReelFactoryPreview(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)));
-                }}>{t('پخش با برنامهٔ سیستم', 'Open in system player')}</button></p>
+                }}>{t('پخش با برنامهٔ سیستم', 'Open in system player')}</button>}</p>
                 : reelPreview
                   ? <video key={reelPreview.token} src={reelPreview.url} controls playsInline preload="metadata"
                     aria-label={t('پیش‌نمایش ریل', 'Reel preview')} onError={() => setReelPreviewError(true)} />

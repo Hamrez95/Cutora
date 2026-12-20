@@ -545,6 +545,95 @@ def digest_file(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def caption_comparison(batch_id, batch, index, style):
+    if style not in ("plain", "color", "fill"):
+        raise ValueError("Invalid comparison style")
+    status_file = batch / "status.json"
+    rid = "r01"
+    with slot("cutora-batch", 1):
+        status = load_json(str(status_file))
+        if not 1 <= index <= len(status["items"]):
+            return
+        item = status["items"][index - 1]
+        if item["state"] not in ("preview-ready", "delivered") or item.get("engine") == "local-visual":
+            return
+        variants = item.setdefault("captionComparisons", {})
+        result = batch / f"preview-{index:02}-caption-{style}.mp4"
+        try:
+            manifest = load_json(str(batch / "input.json"))
+            source = manifest["inputs"][index - 1]
+            verify_source(source)
+            stored = load_json(str(batch / f"project-{index:02}.json"))
+            project = Project(f"cutora-{batch_id}-{index:02}")
+            plan_file = Path(project.reel_dir(rid, "plan.json"))
+            original_preview = batch / f"preview-{index:02}.mp4"
+            base_hash = stored["previewHash"]
+            if (digest_file(original_preview) != base_hash or digest_file(plan_file) != stored["planHash"]
+                    or digest_file(Path(project.reel_dir(rid, "project", "index.html"))) != stored["buildHash"]):
+                raise NeedsReview("plan-changed")
+            existing = variants.get(style, {})
+            if (existing.get("state") == "ready" and existing.get("baseHash") == base_hash
+                    and result.is_file() and digest_file(result) == existing.get("renderHash")):
+                return
+            variants[style] = {"state": "rendering"}
+            save_status(status_file, status)
+
+            # Use only the already-cut reel project. No ingest, ASR, model plan, or source re-encode.
+            # The original approved project remains untouched even on a failed render.
+            with tempfile.TemporaryDirectory(prefix=".caption-compare-", dir=batch) as temp:
+                variant = Project(temp)
+                save_json(variant.path("project.json"), project.meta)
+                local_config = Path(project.path("config.json"))
+                if local_config.is_file():
+                    shutil.copyfile(local_config, variant.path("config.json"))
+                    variant = Project(temp)
+                copy_reel_project(Path(project.reel_dir(rid, "project")), Path(variant.reel_dir(rid, "project")))
+                save_json(variant.reel_dir(rid, "plan.json"), configure_captions(load_json(str(plan_file)), style))
+                builder.build(variant, rid)
+                generated = Path(render.preview(variant, rid))
+                decode_video(generated)
+                verify_source(source)
+                if digest_file(original_preview) != base_hash or digest_file(plan_file) != stored["planHash"]:
+                    raise NeedsReview("plan-changed")
+                digest = digest_file(generated)
+                os.replace(generated, result)
+                variants[style] = {"state": "ready", "baseHash": base_hash, "renderHash": digest}
+        except NeedsReview as error:
+            variants[style] = {"state": "failed", "reason": str(error)}
+        except (Exception, SystemExit):
+            variants[style] = {"state": "failed", "reason": "runtime"}
+        save_status(status_file, status)
+
+
+def copy_reel_project(source, target):
+    # Reject reparse points, symlinks, and special files. Copy only app-owned derivative data.
+    import stat
+
+    def checked(path):
+        info = path.lstat()
+        if info.st_mode & 0o170000 not in (stat.S_IFDIR, stat.S_IFREG) or (
+            getattr(info, "st_file_attributes", 0) & 0x400
+        ):
+            raise ValueError("Unexpected entry in reel project")
+        return info
+
+    checked(source)
+    target.mkdir(parents=True)
+    total = 0
+    for root, dirs, files in os.walk(source, followlinks=False):
+        root = Path(root)
+        dest = target / root.relative_to(source)
+        for directory in dirs:
+            checked(root / directory)
+            (dest / directory).mkdir()
+        for file in files:
+            item = root / file
+            total += checked(item).st_size
+            if total > 2 * 1024**3:
+                raise ValueError("Reel project is too large for comparison")
+            shutil.copyfile(item, dest / file)
+
+
 def finalize(batch_id, batch, index):
     status_file = batch / "status.json"
     with slot("cutora-batch", 1):
@@ -588,11 +677,15 @@ def finalize(batch_id, batch, index):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", sys.argv[1]):
+    if len(sys.argv) not in (2, 3, 5) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", sys.argv[1]):
         raise SystemExit("Expected a Cutora batch identifier")
     identifier = sys.argv[1]
     directory = ROOT / "batches" / identifier
-    if len(sys.argv) == 3:
+    if len(sys.argv) == 5 and sys.argv[2] == "caption-comparison":
+        caption_comparison(identifier, directory, int(sys.argv[3]), sys.argv[4])
+    elif len(sys.argv) == 3:
         finalize(identifier, directory, int(sys.argv[2]))
-    else:
+    elif len(sys.argv) == 2:
         dispatch(identifier, directory)
+    else:
+        raise SystemExit("Invalid reel command")

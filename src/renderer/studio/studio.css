@@ -1771,3 +1771,15 @@
   background: #101015;
   border-radius: 10px;
 }
+
+.s-reel-caption-compare {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.s-reel-caption-compare small {
+  flex-basis: 100%;
+}
