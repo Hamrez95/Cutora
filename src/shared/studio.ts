@@ -68,8 +68,13 @@ export interface ReelBatch {
     reason?: 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
+export interface ReelUsage {
+  reserved: number;
+  unknownItems: number;
+}
 export interface ReelHistory {
-  batches: Array<{ id: string; createdAt: number; story?: boolean; chatgptModel?: string; items: number }>;
+  batches: Array<{ id: string; createdAt: number; story?: boolean; chatgptModel?: string; items: number; usage: ReelUsage }>;
+  usage: { chatgpt: ReelUsage; local: ReelUsage };
   unreadable: number;
   truncated: boolean;
 }

@@ -15,6 +15,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { reelRequestCount, reelUsage } from '../../shared/reel-usage';
+import type { ReelUsage } from '../../shared/studio';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { proposeStories, type Story } from '../../shared/reel-story';
@@ -78,6 +80,11 @@ export function MediaBrowser({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [switchingBatch, setSwitchingBatch] = useState(false);
+  const usageLabel = ({ reserved, unknownItems }: ReelUsage) => unknownItems
+    ? t(`ثبت‌شده: ${number(reserved)} · نامشخص: ${number(unknownItems)} مورد`,
+      `Recorded: ${number(reserved)} · Unknown: ${number(unknownItems)} items`)
+    : number(reserved);
+
   const refreshHistory = async () => {
     setHistoryLoading(true);
     setHistoryError(false);
@@ -853,10 +860,16 @@ export function MediaBrowser({
             {!history.batches.length && history.unreadable === 0 && <p>{t('هنوز دسته‌ای ثبت نشده.', 'No batches yet.')}</p>}
             {history.unreadable > 0 && <p role="status">{number(history.unreadable)} {t('دسته فعلاً خوانده نشد.', 'batches could not be read.')}</p>}
             {history.truncated && <p>{t('۵۰ دستهٔ اخیر نمایش داده می‌شوند.', 'Showing the latest 50 batches.')}</p>}
+            {history.batches.length > 0 && <p>
+              <strong>{t('تلاش‌های ثبت‌شدهٔ مدل در دسته‌های خوانده‌شده', 'Recorded model attempts in readable batches')}</strong>
+              <br />ChatGPT: {usageLabel(history.usage.chatgpt)} · {t('محلی', 'Local')}: {usageLabel(history.usage.local)}
+              <br /><small>{t('این عدد توکن، هزینه یا تأیید دریافت درخواست توسط سرویس نیست.', 'Not tokens, cost, or confirmation that the provider received the request.')}</small>
+            </p>}
             {history.batches.map(batch => (
               <div className="s-reel-batch-item" key={batch.id}>
                 <span>{batch.createdAt ? new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(batch.createdAt) : batch.id.slice(0, 8)}</span>
                 <small>{number(batch.items)} {t('ویدیو', 'videos')} · {batch.story ? t('روایت محلی', 'Local story') : batch.chatgptModel || 'Qwen'}</small>
+                <small>{t('تلاش مدل', 'Model attempts')}: {usageLabel(batch.usage)}</small>
                 <button type="button" className="s-button" disabled={switchingBatch || reelBatch?.id === batch.id} onClick={() => void selectReelBatch(batch.id)}>
                   {reelBatch?.id === batch.id ? t('در حال نمایش', 'Viewing') : t('نمایش وضعیت', 'View status')}
                 </button>
@@ -869,6 +882,7 @@ export function MediaBrowser({
         <div>
           <div className="s-selection">
           <strong>{t('ریل فکتوری', 'Reel Factory')} · {reelBatch.items[0]?.engine === 'local-story' ? t('روایت محلی', 'Local story') : reelBatch.chatgptModel || 'Qwen'}</strong>
+          <small>{t('تلاش مدل در این دسته', 'Model attempts in this batch')}: {usageLabel(reelUsage(reelBatch.items))}</small>
           {reelBatch.captionStyle && reelBatch.captionStyle !== 'default' && <small>{captionChoices[reelBatch.captionStyle]}</small>}
           <span>
             {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
@@ -903,9 +917,8 @@ export function MediaBrowser({
           {reelBatch.items.map((item, index) => (
             <div className="s-reel-batch-item" key={index}>
               <span dir="auto">{item.name}</span>
-              {Number.isInteger(item.modelRequests) && <small>
-                {t('درخواست مدل', 'Model requests')}: {number(item.modelRequests!)}
-              </small>}
+              <small>{t('تلاش مدل', 'Model attempts')}: {reelRequestCount(item.modelRequests) === undefined
+                ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>
               {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
                 {item.cuts.map(c => <div dir="ltr" key={c.source}><bdi>{c.name || `#${c.source + 1}`}</bdi> · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
