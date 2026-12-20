@@ -30,6 +30,38 @@ class PlanCacheTest(unittest.TestCase):
     def plan(self, model="a"):
         return self.w.make_plan(None, {"model": model}, self.cache)
 
+    def test_local_queue_pause_resume_cancel_and_replay(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.w.load_json = lambda path: json.loads(Path(path).read_text())
+            self.w.slot = lambda *_: nullcontext()
+            manifest = root / "input.json"
+            manifest.write_text(json.dumps({"id": "test", "schema": 1}))
+            file = root / "status.json"
+            file.write_text(json.dumps({"items": [{"state": s} for s in
+                ("delivered", "preview-ready", "planning", "queued", "queued")]}))
+
+            def states():
+                return [r["state"] for r in json.loads(file.read_text())["items"]]
+
+            prefix = ["delivered", "preview-ready", "needs-review"]
+            with patch.object(self.w, "dispatch") as launch:
+                for _ in range(2):
+                    self.w.control_queue("test", root, "pause")
+                self.assertEqual(states(), prefix + ["paused", "paused"])
+                for _ in range(2):
+                    self.w.control_queue("test", root, "resume")
+                self.assertEqual(states(), prefix + ["queued", "queued"])
+                launch.assert_called_once()
+                self.w.control_queue("test", root, "pause")
+                self.w.control_queue("test", root, "cancel")
+                self.w.control_queue("test", root, "resume")
+                launch.assert_called_once()
+                self.assertEqual(states(), prefix + ["cancelled", "cancelled"])
+                manifest.write_text(json.dumps({"id":"test","schema":1,"chatgptModel":"synthetic"}))
+                with self.assertRaises(ValueError):
+                    self.w.control_queue("test", root, "resume")
+
     def test_repeat_is_independent_and_batch_scoped(self):
         self.plan()["segments"].clear()
         self.assertEqual(self.plan()["segments"], [[0, 0]])

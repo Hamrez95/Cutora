@@ -856,7 +856,7 @@ export function MediaBrowser({
             {history.batches.map(batch => (
               <div className="s-reel-batch-item" key={batch.id}>
                 <span>{batch.createdAt ? new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(batch.createdAt) : batch.id.slice(0, 8)}</span>
-                <small>{number(batch.items)} {t('ویدیو', 'videos')} · {batch.chatgptModel || 'Qwen'}</small>
+                <small>{number(batch.items)} {t('ویدیو', 'videos')} · {batch.story ? t('روایت محلی', 'Local story') : batch.chatgptModel || 'Qwen'}</small>
                 <button type="button" className="s-button" disabled={switchingBatch || reelBatch?.id === batch.id} onClick={() => void selectReelBatch(batch.id)}>
                   {reelBatch?.id === batch.id ? t('در حال نمایش', 'Viewing') : t('نمایش وضعیت', 'View status')}
                 </button>
@@ -868,7 +868,7 @@ export function MediaBrowser({
       {reelBatch && !historyOpen && (
         <div>
           <div className="s-selection">
-          <strong>{t('ریل فکتوری', 'Reel Factory')} · {reelBatch.chatgptModel || 'Qwen'}</strong>
+          <strong>{t('ریل فکتوری', 'Reel Factory')} · {reelBatch.items[0]?.engine === 'local-story' ? t('روایت محلی', 'Local story') : reelBatch.chatgptModel || 'Qwen'}</strong>
           {reelBatch.captionStyle && reelBatch.captionStyle !== 'default' && <small>{captionChoices[reelBatch.captionStyle]}</small>}
           <span>
             {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
@@ -878,6 +878,16 @@ export function MediaBrowser({
             {number(reelBatch.items.filter(({ state }) => state === 'needs-review' || state === 'failed').length)} {t('نیاز به بررسی', 'need attention')}
             {activeReelBatch && ` · ${t('در حال پردازش', 'Processing')}`}
           </span>
+          {!reelBatch.chatgptModel && reelBatch.items.some(r => r.state === 'queued' || r.state === 'paused') &&
+            (['pause', 'resume', 'cancel'] as const).map(command => {
+              const paused = reelBatch.items.some(r => r.state === 'paused');
+              if ((command === 'pause' && paused) || (command === 'resume' && !paused)) return null;
+              return <button key={command} className="s-button" onClick={() => {
+                if (command === 'cancel' && !window.confirm(t('موارد شروع‌نشده لغو شوند؟ خروجی‌های آماده حفظ می‌شوند.', 'Cancel pending items? Existing results will stay.'))) return;
+                void window.cutora.controlReelQueue(reelBatch.id, command).catch(e => onError(errorText(e)));
+              }}>{command === 'pause' ? t('توقف پس از این مورد', 'Pause after item')
+                : command === 'resume' ? t('ادامهٔ صف', 'Resume queue') : t('لغو موارد باقی‌مانده', 'Cancel pending')}</button>;
+            })}
           <button className="s-button" onClick={() => void window.cutora.openReelFactoryBatch(reelBatch.id).catch((error) => onError(errorText(error)))}>
             {t('باز کردن پوشهٔ دسته', 'Open batch folder')}
           </button>
@@ -901,6 +911,8 @@ export function MediaBrowser({
                 {item.cuts.map(c => <div dir="ltr" key={c.source}><bdi>{c.name || `#${c.source + 1}`}</bdi> · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
               </details>}
               {item.reason === 'plan-budget' && <small>{t('سقف درخواست این ویدیو پر شد', 'Model request cap reached for this video')}</small>}
+              {item.state === 'paused' && <small>{t('متوقف شده', 'Paused')}</small>}
+              {item.state === 'cancelled' && <small>{t('لغو شده', 'Cancelled')}</small>}
               {item.state === 'queued' && <small>{t('در صف', 'Queued')}</small>}
               {item.state === 'preparing' && <small>{t('آماده‌سازی محلی', 'Preparing locally')}</small>}
               {item.state === 'transcribing' && <small>{t('تشخیص گفتار روی رایانه', 'Transcribing locally')}</small>}

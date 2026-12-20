@@ -345,6 +345,8 @@ function installIpcHandlers(): void {
         return access;
       }, 'captionStyle' in payload ? payload.captionStyle : undefined);
     }
+    if (action === 'control' && payload && typeof payload === 'object' && 'id' in payload && 'command' in payload)
+      return factory.control(payload.id, payload.command);
     if (action === 'history') return factory.history();
     if (action === 'status') return factory.status(payload);
     if (action === 'open') {

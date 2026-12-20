@@ -64,12 +64,12 @@ export interface ReelBatch {
     captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
     engine?: 'local-visual' | 'local-story';
     cuts?: { source: number; name?: string; start: number; length: number }[];
-    state: 'queued' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
+    state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
     reason?: 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
 export interface ReelHistory {
-  batches: Array<{ id: string; createdAt: number; chatgptModel?: string; items: number }>;
+  batches: Array<{ id: string; createdAt: number; story?: boolean; chatgptModel?: string; items: number }>;
   unreadable: number;
   truncated: boolean;
 }
@@ -78,6 +78,7 @@ export interface StudioApi {
   disconnectChatGPT(): Promise<void>;
   chatGPTUsage(): Promise<void>;
   sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle, stories?: import('./reel-story').Story[]): Promise<ReelBatch>;
+  controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
   reelFactoryHistory(): Promise<ReelHistory>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
