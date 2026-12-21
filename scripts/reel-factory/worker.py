@@ -909,7 +909,7 @@ def caption_comparison(batch_id, batch, index, style):
                 if style == "clean":
                     save_json(variant.reel_dir(rid, "plan.json"), plan)
                     generated = Path(temp) / "clean.mp4"
-                    clean_reel(variant, generated, preview=True)
+                    clean_reel(variant, generated, original_preview, preview=True)
                 else:
                     save_json(variant.reel_dir(rid, "plan.json"), configure_captions(plan, style))
                     builder.build(variant, rid)
@@ -979,10 +979,18 @@ def snapshot_hash(root):
     return digest.hexdigest()
 
 
-def clean_reel(project, output, preview=False):
+def clean_reel(project, output, reference, preview=False):
     # The plate contains the approved cuts but no overlay. Its audio is a separate WAV.
     assets = Path(project.reel_dir("r01", "project", "assets"))
-    video = ["-vf", "scale=-2:640", "-c:v", "libx264", "-threads", "2"] if preview else ["-c:v", "copy"]
+    # The plate has extra held frames beyond the edited tail. Match the verified
+    # preview, padding the voice with silence instead of extending the final shot.
+    duration = float(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=duration", "-of", "csv=p=0", str(reference)], timeout=15))
+    if not 0 < duration <= 120:
+        raise NeedsReview("plan-changed")
+    filters = "tpad=stop_mode=clone:stop_duration=1" + (",scale=-2:640" if preview else "")
+    video = ["-vf", filters, "-t", str(duration), "-af", "apad", "-c:v", "libx264",
+             "-threads", "2", "-preset", "veryfast", "-crf", "23" if preview else "16"]
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(assets / "plate.mp4"),
                     "-i", str(assets / "voice.wav"), "-map", "0:v:0", "-map", "1:a:0",
                     *video, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output)],
@@ -1032,7 +1040,7 @@ def export_comparison(batch_id, batch, index, style, approved_hash):
                 package.mkdir()
                 output = package / "reel.mp4"
                 if style == "clean":
-                    clean_reel(variant, output)
+                    clean_reel(variant, output, preview)
                 else:
                     render.approve(variant, "reel", "r01", note="Cutora " + approved_hash)
                     master = Path(deliver.master(variant, "r01"))
