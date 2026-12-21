@@ -1,5 +1,40 @@
 # وضعیت اجرای Cutora
 
+## ۳۰ آذر ۱۴۰۵ — ادامهٔ آزمون واقعی ویندوز، پس از #31
+
+- مبنای تأییدشدهٔ GitHub برابر c2b8cc6 و درخت محلی دقیقاً یکسان بود. پوشهٔ اصلی تغییر محلی دارد و دست‌نخورده ماند. کار در A:\workspace\cutora-win روی شاخهٔ fix/exclusive-publish انجام شد. git fetch origin مجوز نوشتن FETCH_HEAD ندارد و git ls-remote origin HEAD خطای DNS می‌دهد. هر درخت با GitHub مقایسه و SHA مرج دوباره خوانده شد.
+- مرج‌های main شامل #32 در 2de2ace برای انتقال تأییدشدهٔ بدون بازنویسی، #33 در d01b3c7 برای آزمون تگ و جلوگیری از صف ناقص، #34 در bf406c1 برای توقف AAC روی گفتار، #35 در 5f40ac5 برای استفادهٔ مجدد از زمان واژه‌ها، #36 در 540d5ca برای احراز پیش‌نمایش تأییدشده و #37 در 27b1f41 برای پروکسی و thumbnail است. پذیرش کامل رابط و نصب RF12 باز است.
+- Windows 10.0.26300، Node 24.22.3، Electron 45.1.0، Python 3.12.10، FFmpeg 9.1 و 9.0.2 بسته، faster-whisper 1.2.1، HyperFrames 0.8.159، 7-Zip 26.00. مسیرهای زیر مختص این آزمون محلی‌اند. هیچ فیلم یا متن شخصی در آزمون استفاده نشد.
+
+### شواهد
+
+- PASS دو آزمون واقعی سرویس‌ها با SQLite و FFmpeg. محیط جداگانه در A:\workspace\story-smoke شامل win-venv، کد و پیکربندی rf-win و ghost-native/scripts است. چهار فیلم ۲۴، ۲۵، ۳۰ و ۵۰ فریم با یک منبع بدون صدا، ثبت دو تگ، انتخاب، سه پیشنهاد، تغییر بازه و ترتیب، fade، بررسی هش و زمان نماها، بازخوانی پیش‌نمایش‌ها و تأیید فقط یکی از سه خروجی انجام شد. شش تصویر در test-SecSQb از ۸٫۵، ۱۰٫۵ و ۱۲٫۱۲ ثانیه بررسی شدند. کاشی در راست، Atlas 60 در وسط و نصب در چپ خواناست. نمای بعدی بدون نوشته است. مدرک در batches/db686c0f-e729-45bf-a79b-6384f7c1ce80 و اجرای بعدی با تست پیکسلی در همان ریشه است. اجرای نخست به علت نبود Ghost در صف ماند. از #33 وجود فایل‌های لازم پیش از ایجاد دسته بررسی می‌شود.
+- PASS تولید صدا با Piper محلی fa_IR-amir-medium، عبارت دارای Atlas 60 و مکث ۸۵۰ میلی‌ثانیه‌ای. در A:\workspace\speech-proof دو تلفظ، نمای ساکت، تغییر ترتیب و fade با مدل واقعی محلی و بدون متن مرجع رندر شدند. فایل story-check.png و deliverable-01/reel.mp4 موجودند. در مکث و نمای بی‌صدا متنی نمایش داده نشد. FAIL دقت واژگانی Whisper small در نام برند، عدد و بخشی از کلمات فارسی. زیرنویس هنوز نیازمند بازبینی است. آزمون جداگانهٔ Qwen3-ASR-1.7B روی CPU پس از بیش از شش دقیقه بدون پاسخ متوقف شد. مدل برنامه تغییر نکرد. تغییر رنگ و ترتیب با زمان‌های ذخیره‌شده و بدون فراخوانی تشخیص مجدد با reuse-words.py گذشت.
+- PASS در speech-proof/ac38abce-6fb4-4f35-9824-d37908562afb از یک برش ثابت روی کلمات تشخیص‌داده‌شده، سه سبک و نسخهٔ بدون نوشته تولید شد. انتخاب برش در این آزمون ثابت بود، هیچ درخواست تدوین یا توکن واقعی اندازه‌گیری نشد. نسخهٔ بدون نوشته روی ۱۹۲ کیلوبیت تک‌کاناله در زمان ۰٫۲۱ متوقف می‌شد. تنظیم aac_coder fast روی هر دو FFmpeg گذشت. خروجی fill در اجرای اول به علت نبود پیش‌نمایش داخل فضای رندر توسط Ghost رد شد. پس از #36، کپی انحصاری پیش‌نمایش با بررسی مجدد هش و بدون اجبار رندر، خروجی موفق داد. تأیید برنامه‌ای با هش برای clean و fill، بررسی approval.json، دیکد کامل، تطبیق سه فریم در عرض ۳۶۰ پیکسل، مدت ۵٫۸۴ ثانیه برای هر جریان و همبستگی صدا با voice.wav بیش از ۰٫۹۹۹۹۵ ثبت شد. تعداد تلاش ثبت‌شده صفر ماند. تست با متن مرجع قدیمی از این اجرا جداست.
+- PASS دوازده آزمون Python و typecheck. مجموعهٔ گسترده در A:\workspace\suite-final.log با فایل بزرگ‌تر از ۴ گیگابایت، تحلیل رسانه، پروکسی CPU، thumbnail و دو تست روایت، ۸۰ موفق، ۴ ناموفق و ۳ اجرا‌نشده داشت. پس از تنظیم پاک‌سازی فایل موقت، شش آزمون هدفمند مشتقات و انتقال و typecheck نیز گذشتند. FAIL سه آزمون تغییر نام به دلیل EPERM ساخت hard link و یک آزمون junction به دلیل EPERM ساخت symlink. اصل فایل هنگام تغییر نام باید تا ثبت کاتالوگ باقی بماند. این الزام تضعیف نشد. NOT RUN سه آزمون دیسک مستقل و پارتیشن هم‌دیسک، چون Get-Partition -DriveLetter A,C با خطای دسترسی CIM روبه‌رو شد.
+
+~~~powershell
+$env:CUTORA_REEL_ROOT = "$env:USERPROFILE\AppData\Local\Cutora-ReelFactory"
+$env:PYTHONUTF8 = '1'
+$py = "$env:CUTORA_REEL_ROOT\win-venv\Scripts\python.exe"
+& $py scripts/reel-factory/test_chatgpt.py
+npm.cmd run typecheck
+$env:CUTORA_STORY_TEST_ROOT = 'A:\workspace\story-smoke'
+$env:CUTORA_FFMPEG_DIR = "$pwd\.tools\runtime\ffmpeg"
+$env:CUTORA_LARGE_FIXTURE = '1'
+npm.cmd test
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts tests/folder-studio.integration.test.ts -t 'tags four|scans four' --maxWorkers=1
+~~~
+
+اسکریپت‌های این اجرا بیرون Git و مخصوص همان داده‌های مصنوعی‌اند. برای تکرار از فضای تازه استفاده کنید. دستورهای اجرا شامل & $py ../speech.py و & $py ../reuse-words.py و & $py ../realstyle.py و & $py ../approve-variants.py بودند. شناسهٔ دسته در آخری مخصوص همان اجراست.
+
+### بستهٔ محلی و ادامه
+
+- PASS ساخت از 27b1f41 با npm.cmd run make در A:\workspace\make7.log. برای ساخت آفلاین، در نسخهٔ موقت تنظیمات Forge، electronZipDir روی پوشهٔ آرشیو کش Electron 45.1.0 با SHA256 برابر 55EABA17ABFF7B5BBA6C3BBC85068967379024FE742FE9C7FDBA9118922CCBE2 و rebuildConfig.onlyModules روی [] قرار گرفت تا از N-API موجود استفاده شود. vendorDirectory سازندهٔ Squirrel روی A:\workspace\squirrel-tools بود. این پوشه کپی vendor مربوط به electron-winstaller است که 7z.exe و 7z.dll آن از نسخهٔ محلی ۲۶ جایگزین شدند. نسخهٔ پیش‌فرض خطای Illegal System DLL Relocation داشت. تنظیمات موقت در مخزن نماند.
+- فایل محلی A:\workspace\cutora-win\out\make\squirrel.windows\x64\Cutora-0.2.14 Setup.exe با اندازهٔ 235839488 بایت و SHA256 برابر 9D94CC14250036CDD876B03F222600DF6F5591D58A1A814E376B873AA4A41330. منتشر یا نصب نشده است. PASS آزمون 7z t و بازکردن با 7z x در A:\workspace\setup-check-5fe972d667ea4e25958268fc51334326، انطباق RELEASES با هش و اندازهٔ nupkg، تطبیق worker.py، اجرای SQLite بسته در حالت ELECTRON_RUN_AS_NODE=1 با SELECT 42 و نتیجه ۴۲.
+- FAIL اجرای پنجرهٔ نسخهٔ استخراج‌شده با --user-data-dir جدا و --disable-gpu با کد 0x80000003 خارج شد. npm.cmd start -- -- --user-data-dir=A:\workspace\isolated-dev\profile با APPDATA و LOCALAPPDATA جدا فقط ساخت Vite را نشان داد. کد خروج صفر Forge شاهد بازشدن پنجره نیست. رویدادهای ویندوز نیز در دسترس نبودند. NOT RUN نصب روی ویندوز پاک یا نصب فعال کاربر، کلیک‌ها و seek داخل پنجره. نسخهٔ نصب‌شده و کتابخانهٔ واقعی تغییر نکردند.
+- قدم بعدی در Windows مجزا با پروفایل خالی و محیط آمادهٔ ریل فکتوری، اجرای مستقیم برنامه و بررسی گزارش Application در صورت تکرار خروج. با فایل‌های مصنوعی پوشهٔ story-smoke تگ، بازبینی در ۸٫۵ و ۱۰٫۵ و پس از ۱۲، تأیید یک نسخه و خروجی را از رابط اجرا کنید. در همان محیط با امکان ساخت لینک و دسترسی خواندن اطلاعات دیسک، چهار تست ناموفق و سه تست سخت‌افزاری را تکرار کنید. دقت گفتار فارسی و امکان اصلاح کلمات پیش از تأیید هنوز نیازمند کار است.
+
 ## ۳۰ آذر ۱۴۰۵ — شواهد ویندوز و موارد باز
 
 - مبنا با GitHub تأیید شد. fetch در checkout اصلی به دلیل منع نوشتن FETCH_HEAD و DNS ناموفق بود. تغییرات محلی حفظ شد. worktree جداگانه A:\workspace\cutora-win روی 0f91ef3 از object store محلی ساخته شد. انتقال تغییرات با GitHub و تطبیق SHA درخت انجام شد.
