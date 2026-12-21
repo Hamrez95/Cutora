@@ -590,13 +590,51 @@ def speech_srt(cues):
                    for i, (a, b, text) in enumerate(cues))
 
 
-def story_speech(inputs, plan, cache, get_model):
+def cached_words(owner, key, words=None):
+    """Bounded local cache. Changing the ASR recipe must change its namespace."""
+    if not isinstance(owner, str) or not re.fullmatch(r"[a-z0-9_-]{1,64}", owner):
+        return None
+    identity = json.dumps(["fa-int8-vad-beam3-context500-v1", MODEL.name, owner, *key])
+    token = hashlib.sha256(identity.encode()).hexdigest()
+    database = ROOT / "story-words.sqlite3"
+    try:
+        if database.is_symlink() or database.is_junction():
+            return None
+        db = sqlite3.connect(database, timeout=1)
+        try:
+            with db:
+                db.execute("CREATE TABLE IF NOT EXISTS clips(id TEXT UNIQUE, words TEXT NOT NULL)")
+                if words is not None:
+                    if words:
+                        db.execute("INSERT OR REPLACE INTO clips VALUES (?,?)", (token, json.dumps(words)))
+                        db.execute("DELETE FROM clips WHERE rowid NOT IN "
+                                   "(SELECT rowid FROM clips ORDER BY rowid DESC LIMIT 256)")
+                    return None
+                row = db.execute("SELECT words FROM clips WHERE id=? AND length(words)<=65536", (token,)).fetchone()
+                if row:
+                    data = json.loads(row[0])
+                    if isinstance(data, list) and data and all(
+                            isinstance(w, list) and len(w) == 3 and type(w[0]) is int and type(w[1]) is int
+                            and 0 <= w[0] <= w[1] and isinstance(w[2], str) for w in data):
+                        return data
+        finally:
+            db.close()
+    except (OSError, sqlite3.Error, ValueError, RecursionError):
+        pass  # Cache misses and corruption always go through local recognition.
+    return None
+
+
+def story_speech(inputs, plan, cache, get_model, owner=None):
     speech = {}
     for n, shot in enumerate(plan["cuts"]):
         if not shot["audio"]:
             continue
         source = verify_source(inputs[shot["source"]])
         key = (shot["sha256"], shot["start"], shot["frames"])
+        if key not in cache:
+            previous = cached_words(owner, key)
+            if previous is not None:
+                cache[key] = previous
         if key not in cache:
             try:
                 import numpy as np
@@ -609,6 +647,7 @@ def story_speech(inputs, plan, cache, get_model):
                     language="fa", word_timestamps=True, beam_size=3, vad_filter=True)
                 cache[key] = [(offset + round(w.start * 1000), offset + round(w.end * 1000), w.word)
                               for segment in segments for w in segment.words or []]
+                cached_words(owner, key, cache[key])
             except Exception as error:
                 raise NeedsReview("story-asr") from error
         speech[str(n)] = speech_phrases(cache[key], shot)
@@ -740,7 +779,8 @@ def prepare_story(batch, manifest, status, status_file):
         try:
             plan = story_plan(manifest["inputs"], spec)
             if spec.get("speech"):
-                plan["speech"] = story_speech(manifest["inputs"], plan, cache, get_model)
+                plan["speech"] = story_speech(manifest["inputs"], plan, cache, get_model,
+                                               manifest.get("project", {}).get("id"))
             update(status_file, status, i, "rendering")
             preview = batch / f"preview-{i+1:02}.mp4"
             render_story(manifest["inputs"], plan, preview, 640)
