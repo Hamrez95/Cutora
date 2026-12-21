@@ -514,6 +514,11 @@ def story_plan(inputs, spec):
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
 
+def shot_cue(frames, label):
+    seconds, remainder = divmod(frames, 25)
+    return f"1\n00:00:00,000 --> 00:00:{seconds:02},{remainder * 40:03}\n{label}\n"
+
+
 def render_story(inputs, plan, target, height):
     spec = plan["spec"]
     aspect = spec.get("aspect", "portrait")
@@ -541,7 +546,7 @@ def render_story(inputs, plan, target, height):
                 label = re.sub(r"[{}\\<>\r\n]", " ", cut_info["text"])
                 if re.search(r"[\u0600-\u06ff]", label):
                     label = "\u202b" + re.sub(r"[A-Za-z0-9]+(?:[ ._-][A-Za-z0-9]+)*", lambda m: "\u202a" + m.group() + "\u202c", label) + "\u202c"
-                Path(tmp, f"line{n}.srt").write_text("1\n00:00:00,000 --> 00:00:09,000\n" + label + "\n", encoding="utf-8")
+                Path(tmp, f"line{n}.srt").write_text(shot_cue(cut_info["frames"], label), encoding="utf-8")
                 video += f",subtitles=line{n}.srt:force_style='FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48,Alignment=2'"
             filters.append(video + f"[v{n}]")
             audio = f"[{n}:a:0]asetpts=PTS-STARTPTS,aresample=48000" if cut_info["audio"] else "anullsrc=r=48000:cl=stereo"

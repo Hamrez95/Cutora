@@ -9,6 +9,12 @@ ACCESS = {"model": "fixture", "token": "synthetic-only"}
 ROWS = [{"text": "نمونه", "s": 0, "e": 5}, {"text": "پایان", "s": 6, "e": 10}]
 
 
+class ShotLabelTests(unittest.TestCase):
+    def test_end_exclusive_at_planned_frame(self):
+        for frames, end in [(38, "01,520"), (300, "12,000"), (374, "14,960"), (375, "15,000")]:
+            self.assertEqual(worker.shot_cue(frames, "Atlas"), f"1\n00:00:00,000 --> 00:00:{end}\nAtlas\n")
+
+
 def completed(ranges):
     draft = {"ranges": ranges, "title": "عنوان", "caption": "متن"}
     part = {"type": "output_text", "text": json.dumps(draft)}
