@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -428,12 +429,51 @@ def save_status(status_file, status):
         Path(filename).unlink(missing_ok=True)
 
 
-def reserve_request(status_file, status, index):
+def reserve_project(database, policy, batch_id, index, usage, ceiling):
+    # Commit before transport. Crashes can consume a slot without a billed call.
+    if not isinstance(policy, dict):
+        raise NeedsReview("project-budget")
+    owner, cap = policy.get("id"), policy.get("cap")
+    if (not isinstance(owner, str) or not re.fullmatch(r"[a-z0-9_-]{1,64}", owner)
+            or "cap" not in policy or (cap is not None and (type(cap) is not int or not 0 <= cap <= 1000000))):
+        raise NeedsReview("project-budget")
+    db = sqlite3.connect(database, timeout=10)
+    try:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, cap INTEGER)")
+            db.execute("CREATE TABLE IF NOT EXISTS owners(batch TEXT PRIMARY KEY, project TEXT NOT NULL)")
+            db.execute("""CREATE TABLE IF NOT EXISTS reservations(
+                batch TEXT, item INTEGER, attempt INTEGER, PRIMARY KEY(batch,item,attempt))""")
+            db.execute("CREATE INDEX IF NOT EXISTS by_project ON owners(project)")
+            db.execute("INSERT OR IGNORE INTO projects VALUES (?,?)", (owner, cap))
+            db.execute("INSERT OR IGNORE INTO owners VALUES (?,?)", (batch_id, owner))
+            if db.execute("SELECT project FROM owners WHERE batch=?", (batch_id,)).fetchone() != (owner,):
+                raise NeedsReview("project-budget")
+            if db.execute("SELECT cap FROM projects WHERE id=?", (owner,)).fetchone() != (cap,):
+                raise NeedsReview("project-budget")
+            if cap is not None and db.execute("""SELECT count(*) FROM reservations
+                    JOIN owners USING(batch) WHERE project=?""", (owner,)).fetchone()[0] >= cap:
+                raise NeedsReview("project-budget")
+            count = db.execute("SELECT count(*) FROM reservations WHERE batch=? AND item=?",
+                               (batch_id, index)).fetchone()[0]
+            if count != usage or count >= ceiling:
+                raise NeedsReview("plan-budget")
+            db.execute("INSERT INTO reservations VALUES (?,?,?)", (batch_id, index, usage + 1))
+    finally:
+        db.close()
+
+
+def reserve_request(status_file, status, index, policy):
     row = status["items"][index]
-    usage = row["modelRequests"]
+    usage = row.get("modelRequests")
     ceiling = 1 if status.get("chatgptModel") else 2
     if type(usage) is not int or usage < 0 or usage >= ceiling:
         raise NeedsReview("plan-budget")
+    try:
+        reserve_project(ROOT / "attempts.sqlite3", policy, status["id"], index, usage, ceiling)
+    except sqlite3.Error as error:
+        raise NeedsReview("ledger-unavailable") from error
     row["modelRequests"] = usage + 1
     try:
         save_status(status_file, status)
@@ -781,10 +821,9 @@ def dispatch(batch_id, batch):
                 update(status_file, status, i, state)
 
             status["items"][i].pop("reason", None)
-            status["items"][i].setdefault("modelRequests", 0)
             try:
                 project, preview = prepare(media, slug, progress, get_model, access, plan_cache,
-                                           lambda: reserve_request(status_file, status, i),
+                                           lambda: reserve_request(status_file, status, i, manifest.get("project")),
                                            manifest.get("captionStyle", "default"))
                 preview_copy = batch / f"preview-{i + 1:02}.mp4"
                 shutil.copyfile(preview, preview_copy)

@@ -207,10 +207,17 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '131b9c28f1338af5451f97d12e133e49398889321a7b5185574e5850a757a375') {
+          '8c9683db46f04358738a6cb00464439d4f69d6bdf9df17255adffa898288e6fe') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
+    const owner = process.env.CUTORA_PROJECT_ID ?? 'personal';
+    const limit = process.env.CUTORA_PROJECT_ATTEMPTS;
+    if (!/^[a-z0-9_-]{1,64}$/.test(owner) ||
+        (limit !== undefined && !/^(?:0|[1-9]\d{0,5}|1000000)$/.test(limit))) {
+      throw new Error('شناسه یا سقف تلاش پروژه معتبر نیست.');
+    }
+    const project = { id: owner, cap: limit === undefined ? null : Number(limit) };
     const access = await authorize?.(inputs.map(item => item.name));
     const id = randomUUID();
     const dir = this.batch(id);
@@ -219,7 +226,7 @@ export class ReelFactory {
     await mkdir(parent, { recursive: true });
     await assertNoReparsePath(parent);
     await mkdir(dir);
-    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, inputs, stories, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
+    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, project, inputs, stories, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
     const batch: ReelBatch = { id, chatgptModel: access?.model, captionStyle, items: stories
       ? stories.map(({title}) => ({ name: title, state: 'queued', engine: 'local-story', modelRequests: 0 }))
       : inputs.map(({ name }) => ({ name, state: 'queued', modelRequests: 0 })) };

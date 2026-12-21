@@ -35,6 +35,46 @@ class StorySpeechTests(unittest.TestCase):
             worker.story_speech([], dict(cuts=[silent]), cache, None)
 
 
+class ProjectReservations(unittest.TestCase):
+    def test_competing_jobs_and_ownership(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+
+        with TemporaryDirectory() as tmp:
+            db = Path(tmp, "budget.db")
+            barrier = Barrier(2)
+            policy = dict(id="tiles", cap=1)
+
+            def race(job):
+                barrier.wait(timeout=5)
+                try:
+                    worker.reserve_project(db, policy, job, 0, 0, 2)
+                    return job
+                except worker.NeedsReview as error:
+                    return str(error)
+
+            with ThreadPoolExecutor(2) as pool:
+                results = list(pool.map(race, ["a", "b"]))
+            self.assertEqual(results.count("project-budget"), 1)
+            winner = next(job for job in results if job in ("a", "b"))
+            with self.assertRaisesRegex(worker.NeedsReview, "project-budget"):
+                worker.reserve_project(db, dict(id="other", cap=5), winner, 0, 0, 2)
+            with self.assertRaisesRegex(worker.NeedsReview, "project-budget"):
+                worker.reserve_project(db, dict(id="tiles", cap=None), "fresh", 0, 0, 2)
+            other = dict(id="other", cap=5)
+            worker.reserve_project(db, other, "fresh", 0, 0, 1)
+            with self.assertRaisesRegex(worker.NeedsReview, "plan-budget"):
+                worker.reserve_project(db, other, "fresh", 0, 0, 1)
+
+    def test_legacy_unknown_is_not_zero(self):
+        row = {}
+        with self.assertRaisesRegex(worker.NeedsReview, "plan-budget"):
+            worker.reserve_request(None, {"items": [row]}, 0, None)
+        self.assertNotIn("modelRequests", row)
+
+
 def completed(ranges):
     draft = {"ranges": ranges, "title": "عنوان", "caption": "متن"}
     part = {"type": "output_text", "text": json.dumps(draft)}
