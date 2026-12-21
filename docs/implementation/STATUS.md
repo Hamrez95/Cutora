@@ -1,5 +1,36 @@
 # وضعیت اجرای Cutora
 
+## ۳۰ آذر ۱۴۰۵ — شواهد ویندوز و موارد باز
+
+- مبنا با GitHub تأیید شد. fetch در checkout اصلی به دلیل منع نوشتن FETCH_HEAD و DNS ناموفق بود. تغییرات محلی حفظ شد. worktree جداگانه A:\workspace\cutora-win روی 0f91ef3 از object store محلی ساخته شد. انتقال تغییرات با GitHub و تطبیق SHA درخت انجام شد.
+- مرج‌های تأییدشده روی main شامل #27 (748dce7، زمان متن دستی)، #28 (b114df9، زیرنویس عبارتی محلی آزمایشی)، #29 (aec8255، رزرو پروژه) و #30 (8a44426، زمان نسخهٔ بدون نوشته) است. پذیرش کامل RF02/RF03/RF05/RF10/RF12 باز است.
+- Windows 10.0.26300، Node 24.22.3، Electron 45.1.0، Python 3.12.10، faster-whisper 1.2.1، HyperFrames 0.8.159، FFmpeg 9.1 و بستهٔ 9.0.2. دستورها در PowerShell از worktree اجرا شدند. اسکریپت‌های شواهد بیرون Git هستند و برای تکرار باید پوشهٔ مقصد تازه تعیین شود.
+
+~~~powershell
+$env:CUTORA_REEL_ROOT = "$env:USERPROFILE\AppData\Local\Cutora-ReelFactory"
+$env:PYTHONUTF8 = '1'
+$py = "$env:CUTORA_REEL_ROOT\win-venv\Scripts\python.exe"
+& $py scripts/reel-factory/test_chatgpt.py
+node node_modules/vitest/vitest.mjs run tests/chatgpt-plan.test.ts tests/reel-story.test.ts tests/reel-factory-history.test.ts
+npm.cmd run typecheck
+npm.cmd test
+& $py ../proof.py
+& $py ../asr.py
+& $py ../reference.py
+& $py ../final.py
+& $py ../clean2.py
+$env:PATH = "$pwd\.tools\runtime\ffmpeg;$env:PATH"
+& $py ../proof902.py
+~~~
+
+- PASS ده آزمون Python و شانزده Vitest متمرکز. typecheck پیش از اصلاح آخر گذشت. رقابت دو اتصال SQLite فقط یک برنده داشت. سیاست در اولین رزرو ثابت می‌شود. پیش‌فرض personal بدون سقف پروژه است. سقف را پیش از اولین اجرا طبق راهنمای ویندوز تعیین کنید. رزرو تماس قطعی یا هزینه نیست. رکورد قدیمی بدون شمارنده نامعلوم باقی می‌ماند.
+- PASS پردازشگر در A:\workspace\evidence1 و A:\workspace\evidence902 با چهار فیلم مصنوعی ۲۵، ۳۰، ۲۴ و ۵۰ فریم، یکی بی‌صدا. سه طرح مستقیم با ترتیب متفاوت و زمان و هش در project-*.json، تنها یک finalize_story. شش PNG در هر پوشه، متن فارسی و Atlas 60 خوانا در ۸٫۵ و ۱۰٫۵ و غایب در ۱۲٫۱۲ ثانیه. هش منابع ثابت ماند. انتخاب دو تگ و ویرایش از UI آزمایش نشده.
+- PASS تشخیص واقعی محلی روی سکوت و بوق با نتیجهٔ no-speech. رندر برش با fade از متن مرجع در evidence1/asr/reference.mp4. تکرار بازه در همان دسته و خروجی از متن قبلی استفاده می‌کند. دستهٔ جدید دوباره ASR اجرا می‌کند. NOT RUN گفتار مثبت فارسی، فقط صداهای انگلیسی OneCore موجود بود. سبک‌های کلمه‌ای چندمنبعی هنوز پیاده نشده‌اند.
+- PASS برش منفرد با متن مرجع ده‌کلمه‌ای و صدای سینوسی، بدون مدل تدوین. رندر واقعی plain.mp4، color.mp4 و fill.mp4، تأیید برنامه‌ای هش fill و رندر fill-final.mp4. مقایسهٔ تصویری check-fill.png و check-fill-final.png در ۰٫۹، ۲٫۱۳ و ۳٫۰۷ ثانیه. clean-preview2.mp4 و clean-final2.mp4 پس از اصلاح هر دو جریان ۴٫۸ ثانیه، همبستگی صدا با WAV بیشتر از ۰٫۹۹۹۹ و انتهای ساکت. دیکد کامل با ffmpeg -v error -xerror -i INPUT -f null - برای سه پیش‌نمایش داستان و خروجی، سه سبک، نسخهٔ نهایی fill و دو نسخهٔ بدون نوشته گذشت. تطابق گفتار واقعی و تأیید کاربر در UI اثبات نشده.
+- FAIL مجموعهٔ عمومی در A:\workspace\suite2.log با ۶۹ موفق، ۱۰ ردشده از اجرا و ۶ شکست در folder-studio و importer شامل EPERM لینک، ENOENT و وضعیت انتقال. علت تمامی شکست‌ها مستقل تأیید نشده. npm.cmd run test:production-ui فقط build را نشان داد. اجرای مستقیم node_modules/electron/dist/electron.exe --version و out/Cutora-win32-x64/Cutora.exe --user-data-dir=A:\workspace\cutora-smoke-profile --disable-gpu با پروفایل جدا، کد 0x80000003. NOT RUN مسیر تعاملی.
+- FAIL npm.cmd run make ابتدا fetch و سپس node-gyp. با تنظیم موقت packagerConfig.electronZipDir به کش بررسی‌شده و rebuildConfig.onlyModules به آرایهٔ خالی برای SQLite آمادهٔ N-API، بستهٔ بازشدهٔ قبل از #30 ساخته شد. Squirrel هنگام اجرای 7z.exe با Illegal System DLL Relocation متوقف شد. هر دو 7z و 7z-x64 همین خطا را دارند. گزارش A:\workspace\make3.log. فایل ناقص nupkg نصاب نیست. نصب و آزمون سیستم پاک انجام نشد. هیچ نصب فعالی تغییر نکرد.
+- اقدام بعدی در نشست دسکتاپ ایزوله با پروفایل آزمایشی و محیط محلی مستقل، npm.cmd start و بررسی دو تگ «خرید کاشی» و «کاشی‌کاری»، seek و تأیید تنها یک خروجی. صدای مصنوعی فارسی با مکث تهیه و زمان کلمات را با تشخیص واقعی مقایسه کنید. شکست‌های فایل‌سیستم را بازآزمایی و سپس از main جدید نصاب بسازید و در ماشین پاک بررسی کنید.
+
 ## ۲۰ دسامبر ۲۰۲۶ — گزارش تلاش‌های مدل در تاریخچه (RF05، بخشی)
 
 - از main پس از #25، یعنی `a21f377`، ادامه یافت. تاریخچه برای هر دسته و مجموع حداکثر ۵۰ دستهٔ خوانده‌شده، تلاش‌های رزروشده را برای ChatGPT و مدل محلی جدا نمایش می‌دهد. دادهٔ قدیمی یا نامعتبر «نامشخص» است؛ این عدد توکن، هزینه یا رسید ارسال سرویس نیست. نسخهٔ مقایسهٔ زیرنویس به جمع اضافه نمی‌شود. گزارش از وضعیت محلی می‌آید و متن گفتار، مسیر رسانه و اعتبارنامه را نمی‌خواند.
