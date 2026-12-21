@@ -16,6 +16,28 @@ class ShotLabelTests(unittest.TestCase):
 
 
 class StorySpeechTests(unittest.TestCase):
+    @patch.object(worker, "verify_source")
+    def test_style_only_reuses_verified_project_words_across_runs(self, verify):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import sqlite3
+        with TemporaryDirectory() as tmp, patch.object(worker, "ROOT", Path(tmp)):
+            key = ("hash", 1.0, 50)
+            worker.cached_words("a", key, [(1000, 1520, "کاشی")])
+            shot = dict(audio=True, source=0, start=1.0, frames=50, sha256="hash")
+            for color in ("natural", "warm"):
+                plan = dict(cuts=[shot], spec=dict(color=color))
+                self.assertEqual(worker.story_speech([{}], plan, {}, None, "a"), {"0": [[0, 520, "کاشی"]]})
+            self.assertEqual(verify.call_count, 2)
+            self.assertIsNone(worker.cached_words("b", key))
+            for changed in [("other", 1.0, 50), ("hash", 1.04, 50), ("hash", 1.0, 49)]:
+                self.assertIsNone(worker.cached_words("a", changed))
+            db = sqlite3.connect(Path(tmp, "story-words.sqlite3"))
+            with db:
+                db.execute("UPDATE clips SET words='bad json'")
+            db.close()
+            self.assertIsNone(worker.cached_words("a", key))
+
     def test_partial_words_pause_and_exclusive_boundary(self):
         shot = dict(start=2, frames=50)
         cues = worker.speech_phrases([(1000, 2000, "قبل"), (1800, 2150, "کاشی"),
