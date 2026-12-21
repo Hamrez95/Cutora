@@ -97,6 +97,26 @@ class ProjectReservations(unittest.TestCase):
         self.assertNotIn("modelRequests", row)
 
 
+class ApprovedVariantTests(unittest.TestCase):
+    def test_preview_is_copied_and_rechecked_without_overwrite(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            preview = root / "comparison.mp4"
+            preview.write_bytes(b"approved")
+            approved = worker.digest_file(preview)
+            master = root / "R01 - title.mp4"
+            worker.restore_approved_preview(preview, master, approved)
+            self.assertEqual((root / "R01 - title (preview).mp4").read_bytes(), b"approved")
+            self.assertFalse(master.exists())
+            with self.assertRaises(FileExistsError):
+                worker.restore_approved_preview(preview, master, approved)
+            preview.write_bytes(b"changed")
+            with self.assertRaisesRegex(worker.NeedsReview, "plan-changed"):
+                worker.restore_approved_preview(preview, root / "other.mp4", approved)
+
+
 class CleanTimingTests(unittest.TestCase):
     def test_held_plate_and_short_voice_follow_preview(self):
         import subprocess

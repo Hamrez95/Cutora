@@ -1038,6 +1038,16 @@ def clean_reel(project, output, reference, preview=False):
                    check=True, timeout=180)
 
 
+def restore_approved_preview(preview, master, approved_hash):
+    # The comparison preview lives outside the frozen snapshot. Ghost checks
+    # for the actual preview next to the master before accepting final renders.
+    restored = master.with_name(master.stem + " (preview).mp4")
+    with preview.open("rb") as source, restored.open("xb") as target:
+        shutil.copyfileobj(source, target)
+    if digest_file(restored) != approved_hash:
+        raise NeedsReview("plan-changed")
+
+
 def export_comparison(batch_id, batch, index, style, approved_hash):
     if style not in ("plain", "color", "fill", "clean") or not re.fullmatch("[a-f0-9]{64}", approved_hash):
         raise ValueError("Invalid caption approval")
@@ -1083,10 +1093,11 @@ def export_comparison(batch_id, batch, index, style, approved_hash):
                 if style == "clean":
                     clean_reel(variant, output, preview)
                 else:
-                    render.approve(variant, "reel", "r01", note="Cutora " + approved_hash)
                     master = Path(deliver.master(variant, "r01"))
                     if master.exists():
                         raise NeedsReview("plan-changed")
+                    restore_approved_preview(preview, master, approved_hash)
+                    render.approve(variant, "reel", "r01", note="Cutora " + approved_hash)
                     render.final(variant, "r01")
                     shutil.copyfile(master, output)
                 decode_video(output)
@@ -1095,6 +1106,7 @@ def export_comparison(batch_id, batch, index, style, approved_hash):
                           "snapshotHash": fingerprint, "outputHash": digest_file(output)})
                 os.rename(package, target)
             entry["exportState"] = "delivered"
+            entry.pop("reason", None)
         except (Exception, SystemExit) as error:
             entry["exportState"] = "failed"
             entry["reason"] = str(error) if isinstance(error, NeedsReview) else "runtime"
