@@ -430,7 +430,8 @@ export function MediaBrowser({
                   <option value="cut">{t('برش', 'Cut')}</option><option value="fade">{t('محو', 'Fade')}</option>
                 </select>
               </label>
-              <label><input type="checkbox" checked={draft.captions} onChange={e => change({captions:e.target.checked})}/>{t('نوشته روی نما', 'Shot labels')}</label>
+              <label><input type="checkbox" checked={draft.captions} onChange={e => change({captions:e.target.checked,speech:false})}/>{t('نوشته روی نما', 'Shot labels')}</label>
+              <label><input type="checkbox" checked={!!draft.speech} onChange={e => change({speech:e.target.checked,captions:false})}/>{t('زیرنویس عبارتی گفتار فارسی (محلی، آزمایشی)', 'Local Persian speech captions (experimental)')}</label>
               {draft.shots.map((shot, j) => <div key={shot.source}>
                 <span dir="auto">{pickedVideos[shot.source]?.fileName}</span>
                 <small>{shot.part === 'all' ? t('کل فایل', 'Full source') : shot.part === 'first' ? t('نیمهٔ اول', 'First half') : t('نیمهٔ دوم', 'Second half')}</small>
@@ -919,6 +920,7 @@ export function MediaBrowser({
               <span dir="auto">{item.name}</span>
               <small>{t('تلاش مدل', 'Model attempts')}: {reelRequestCount(item.modelRequests) === undefined
                 ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>
+              {item.reason === 'story-asr' && <small>{t('استخراج صدا یا تشخیص محلی گفتار ناموفق بود. نصب FFmpeg و مدل Whisper را بررسی کن.', 'Check FFmpeg and local Whisper installation.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
                 {item.cuts.map(c => <div dir="ltr" key={c.source}><bdi>{c.name || `#${c.source + 1}`}</bdi> · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
