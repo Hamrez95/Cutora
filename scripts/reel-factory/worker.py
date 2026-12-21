@@ -993,7 +993,8 @@ def clean_reel(project, output, reference, preview=False):
              "-threads", "2", "-preset", "veryfast", "-crf", "23" if preview else "16"]
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(assets / "plate.mp4"),
                     "-i", str(assets / "voice.wav"), "-map", "0:v:0", "-map", "1:a:0",
-                    *video, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output)],
+                    # The default AAC search stalled on 48 kHz mono Persian speech at 192 kb/s.
+                    *video, "-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", "-movflags", "+faststart", str(output)],
                    check=True, timeout=180)
 
 
