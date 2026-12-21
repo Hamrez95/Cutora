@@ -15,7 +15,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as backupStorage from '../src/main/backup';
 import { BoundedTaskQueue } from '../src/main/bounded-task-queue';
-import { FolderStudio, validateFileName } from '../src/main/folder-studio';
+import { FolderStudio, publishPartial, validateFileName } from '../src/main/folder-studio';
 import { CatalogWorkerClient } from '../src/main/catalog-worker-client';
 import { prepareLibrary } from '../src/main/library';
 import type { StudioProgress } from '../src/shared/studio';
@@ -527,3 +527,23 @@ it.skipIf(!process.env.CUTORA_STORY_TEST_ROOT)('scans four generated clips, prop
   for (const [i,hash] of digests.entries())
     expect(createHash('sha256').update(await readFile(path.join(base,i+'.mp4'))).digest('hex')).toBe(hash);
 },260000);
+
+describe('verified partial publication', () => {
+  it('preserves both files on collision and treats path characters as data', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'cutora-studio-test-'));
+    roots.push(root);
+    const temp = path.join(root, '.cutora-test.partial-' + randomUUID());
+    const target = path.join(root, "کاشی & ' $test.mp4");
+    const occupied = path.join(root, 'existing.mp4');
+    await writeFile(temp, 'verified');
+    await writeFile(occupied, 'unrelated');
+    await expect(publishPartial(temp, occupied)).rejects.toThrow();
+    expect(await readFile(occupied, 'utf8')).toBe('unrelated');
+    expect(await readFile(temp, 'utf8')).toBe('verified');
+    await expect(publishPartial(occupied, target)).rejects.toThrow();
+    await expect(publishPartial(temp, path.join(root, 'nested', 'target'))).rejects.toThrow();
+    await publishPartial(temp, target);
+    expect(await readFile(target, 'utf8')).toBe('verified');
+    await expect(lstat(temp)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
