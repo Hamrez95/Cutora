@@ -75,6 +75,31 @@ class ProjectReservations(unittest.TestCase):
         self.assertNotIn("modelRequests", row)
 
 
+class CleanTimingTests(unittest.TestCase):
+    def test_held_plate_and_short_voice_follow_preview(self):
+        import subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import Mock
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = Mock()
+            project.reel_dir.return_value = tmp
+            for name, source in [("plate.mp4", "testsrc2=s=90x160:r=30:d=1.6"),
+                                 ("voice.wav", "sine=d=1"), ("reference.mp4", "color=s=90x160:r=30:d=1.4")]:
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, str(root / name)],
+                               check=True, timeout=15)
+            for preview in (True, False):
+                output = root / f"{preview}.mp4"
+                worker.clean_reel(project, output, root / "reference.mp4", preview)
+                durations = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                    "stream=duration", "-of", "csv=p=0", str(output)], timeout=15).splitlines()
+                self.assertEqual(len(durations), 2)
+                for duration in durations:
+                    self.assertAlmostEqual(float(duration), 1.4, delta=0.034)
+
+
 def completed(ranges):
     draft = {"ranges": ranges, "title": "عنوان", "caption": "متن"}
     part = {"type": "output_text", "text": json.dumps(draft)}
