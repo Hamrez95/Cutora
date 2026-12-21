@@ -478,6 +478,8 @@ def story_plan(inputs, spec):
             or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
             or not 1 <= len(spec["shots"]) <= 12):
         raise NeedsReview("story-footage")
+    if type(spec.get("speech", False)) is not bool or (spec.get("speech") and spec["captions"]):
+        raise NeedsReview("story-footage")
     if spec.get("aspect", "portrait") not in ("portrait", "landscape", "square"):
         raise NeedsReview("story-footage")
     cuts = []
@@ -514,6 +516,67 @@ def story_plan(inputs, spec):
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
 
+def safe_label(text):
+    # No user text enters a shell, filter expression or ASS override.
+    label = re.sub(r"[{}\\<>\r\n]", " ", text)
+    if re.search(r"[\u0600-\u06ff]", label):
+        label = "\u202b" + re.sub(r"[A-Za-z0-9]+(?:[ ._-][A-Za-z0-9]+)*", lambda m: "\u202a" + m.group() + "\u202c", label) + "\u202c"
+    return label
+
+
+def speech_phrases(words, cut_info):
+    # Source timestamps in ms. Each subtitles filter runs after PTS reset,
+    # before concat, so reorder and non-overlapping fades need no global offset.
+    origin = round(cut_info["start"] * 1000)
+    duration = cut_info["frames"] * 40
+    cues = []
+    for start, end, word in words:
+        start, end = max(0, start - origin), min(duration, end - origin)
+        word = word.strip()
+        if start >= end or not word:
+            continue
+        if cues and start - cues[-1][1] <= 350 and end - cues[-1][0] <= 2400 and len(cues[-1][2] + word) < 26:
+            cues[-1][1] = max(end, cues[-1][1])
+            cues[-1][2] += " " + word
+        else:
+            cues.append([start, end, word])
+    return cues
+
+
+def speech_srt(cues):
+    def stamp(ms):
+        return f"00:00:{ms // 1000:02},{ms % 1000:03}"
+    return "".join(f"{i+1}\n{stamp(a)} --> {stamp(b)}\n{safe_label(text)}\n\n"
+                   for i, (a, b, text) in enumerate(cues))
+
+
+def story_speech(inputs, plan, cache, get_model):
+    speech = {}
+    for n, shot in enumerate(plan["cuts"]):
+        if not shot["audio"]:
+            continue
+        source = verify_source(inputs[shot["source"]])
+        key = (shot["sha256"], shot["start"], shot["frames"])
+        if key not in cache:
+            try:
+                import numpy as np
+                # Bounded context permits clipping partial edge words, even on long originals.
+                offset = max(0, round(shot["start"] * 1000) - 500)
+                pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(offset / 1000),
+                    "-i", str(source), "-t", str(shot["length"] + 1), "-map", "0:a:0", "-ar", "16000",
+                    "-ac", "1", "-f", "s16le", "-"], timeout=45)
+                segments, _ = get_model().transcribe(np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768,
+                    language="fa", word_timestamps=True, beam_size=3, vad_filter=True)
+                cache[key] = [(offset + round(w.start * 1000), offset + round(w.end * 1000), w.word)
+                              for segment in segments for w in segment.words or []]
+            except Exception as error:
+                raise NeedsReview("story-asr") from error
+        speech[str(n)] = speech_phrases(cache[key], shot)
+    if not any(speech.values()):
+        raise NeedsReview("no-speech")
+    return speech
+
+
 def shot_cue(frames, label):
     seconds, remainder = divmod(frames, 25)
     return f"1\n00:00:00,000 --> 00:00:{seconds:02},{remainder * 40:03}\n{label}\n"
@@ -542,11 +605,11 @@ def render_story(inputs, plan, target, height):
             if spec["motion"] == "fade":
                 video += f",fade=in:d=0.16,fade=out:st={length - 0.16:.3f}:d=0.16"
             if spec["captions"] and cut_info["text"].strip():
-                # No user text enters a shell, filter expression or ASS override.
-                label = re.sub(r"[{}\\<>\r\n]", " ", cut_info["text"])
-                if re.search(r"[\u0600-\u06ff]", label):
-                    label = "\u202b" + re.sub(r"[A-Za-z0-9]+(?:[ ._-][A-Za-z0-9]+)*", lambda m: "\u202a" + m.group() + "\u202c", label) + "\u202c"
-                Path(tmp, f"line{n}.srt").write_text(shot_cue(cut_info["frames"], label), encoding="utf-8")
+                subtitle = shot_cue(cut_info["frames"], safe_label(cut_info["text"]))
+            else:
+                subtitle = speech_srt(plan.get("speech", {}).get(str(n), []))
+            if subtitle:
+                Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
                 video += f",subtitles=line{n}.srt:force_style='FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48,Alignment=2'"
             filters.append(video + f"[v{n}]")
             audio = f"[{n}:a:0]asetpts=PTS-STARTPTS,aresample=48000" if cut_info["audio"] else "anullsrc=r=48000:cl=stereo"
@@ -616,6 +679,16 @@ def control_queue(batch_id, batch, action):
 def prepare_story(batch, manifest, status, status_file):
     if manifest.get("chatgptModel") or len(manifest["stories"]) != len(status["items"]):
         raise ValueError("Invalid local story manifest")
+    cache = {}
+    model = None
+
+    def get_model():
+        nonlocal model
+        if model is None:
+            from faster_whisper import WhisperModel
+            model = WhisperModel(str(MODEL), device="cpu", compute_type="int8", local_files_only=True)
+        return model
+
     for i, spec in enumerate(manifest["stories"]):
         if checkpoint(batch, status_file, status):
             break
@@ -626,6 +699,8 @@ def prepare_story(batch, manifest, status, status_file):
         update(status_file, status, i, "preparing")
         try:
             plan = story_plan(manifest["inputs"], spec)
+            if spec.get("speech"):
+                plan["speech"] = story_speech(manifest["inputs"], plan, cache, get_model)
             update(status_file, status, i, "rendering")
             preview = batch / f"preview-{i+1:02}.mp4"
             render_story(manifest["inputs"], plan, preview, 640)
@@ -647,7 +722,7 @@ def finalize_story(batch, manifest, index, row):
     dest = batch / f"deliverable-{index+1:02}"
     if (dest.exists() or stored.get("kind") != "story-v1" or row["storyHash"] != digest_file(file)
             or stored["previewHash"] != digest_file(batch / f"preview-{index+1:02}.mp4")
-            or stored["plan"] != story_plan(manifest["inputs"], manifest["stories"][index])):
+            or {k: v for k, v in stored["plan"].items() if k != "speech"} != story_plan(manifest["inputs"], manifest["stories"][index])):
         raise NeedsReview("plan-changed")
     with tempfile.TemporaryDirectory(prefix=".story-final-", dir=batch) as temp:
         package = Path(temp) / "package"

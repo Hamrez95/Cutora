@@ -7,6 +7,7 @@ export interface Story {
   color: 'natural' | 'warm' | 'mono';
   motion: 'cut' | 'fade';
   captions: boolean;
+  speech?: boolean;
   shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number }[];
 }
 
@@ -38,6 +39,7 @@ export function validateStories(value: unknown, count: number): Story[] {
     if (!story || typeof story.title !== 'string' || !['portrait', 'landscape', 'square'].includes(story.aspect ?? 'portrait') || !story.title.trim() || story.title.length > 90 ||
         !['quick','normal','slow'].includes(story.pace) || !['natural','warm','mono'].includes(story.color)
         || !['cut','fade'].includes(story.motion) || typeof story.captions !== 'boolean'
+        || (story.speech !== undefined && typeof story.speech !== 'boolean') || (story.speech && story.captions)
         || !Array.isArray(story.shots) || !story.shots.length || story.shots.length > count) return fail();
     const shots = story.shots.map(({ source, part, text, offset, seconds }) => {
       const key = source + ':' + part;
@@ -51,7 +53,7 @@ export function validateStories(value: unknown, count: number): Story[] {
     });
     if (new Set(shots.map(s => s.source)).size !== shots.length) return fail();
     const {title, pace, color, motion, captions} = story;
-    return {title, pace, color, motion, captions, shots, aspect:story.aspect};
+    return {title, pace, color, motion, captions, speech:story.speech, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

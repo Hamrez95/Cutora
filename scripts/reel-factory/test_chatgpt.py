@@ -15,6 +15,26 @@ class ShotLabelTests(unittest.TestCase):
             self.assertEqual(worker.shot_cue(frames, "Atlas"), f"1\n00:00:00,000 --> 00:00:{end}\nAtlas\n")
 
 
+class StorySpeechTests(unittest.TestCase):
+    def test_partial_words_pause_and_exclusive_boundary(self):
+        shot = dict(start=2, frames=50)
+        cues = worker.speech_phrases([(1000, 2000, "قبل"), (1800, 2150, "کاشی"),
+            (2200, 2500, "Atlas 60"), (3700, 4250, "نصب"), (4000, 4500, "بعد")], shot)
+        self.assertEqual(cues, [[0, 500, "کاشی Atlas 60"], [1700, 2000, "نصب"]])
+        self.assertIn("00:00:01,700 --> 00:00:02,000", worker.speech_srt(cues))
+
+    @patch.object(worker, "verify_source")
+    def test_reorder_with_silence_reuses_timing(self, verify):
+        shot = dict(audio=True, source=1, start=1, frames=50, sha256="test")
+        silent = dict(audio=False)
+        cache = {("test", 1, 50): [(1000, 1600, "کاشی")]}
+        for cuts, key in [([silent, shot], "1"), ([shot, silent], "0")]:
+            self.assertEqual(worker.story_speech([{}, {}], dict(cuts=cuts), cache, None),
+                             {key: [[0, 600, "کاشی"]]})
+        with self.assertRaisesRegex(worker.NeedsReview, "no-speech"):
+            worker.story_speech([], dict(cuts=[silent]), cache, None)
+
+
 def completed(ranges):
     draft = {"ranges": ranges, "title": "عنوان", "caption": "متن"}
     part = {"type": "output_text", "text": json.dumps(draft)}
