@@ -143,7 +143,8 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   const hash = await digest(original);
   const { cues, hash: source } = await factory.readStorySpeech(batch.id, 0);
   expect(cues[0].startMs).toBeGreaterThanOrEqual(2000);
-  const texts = cues.map((_, i) => i ? 'بعد نوبت نصب رسید' : 'کاشی Atlas 60');
+  const phrases = ['کاشی Atlas 60 رو انتخاب', 'کردیم', 'بعد نوبت نصب رسید'];
+  const texts = cues.map((cue, i) => phrases[i] ?? cue.text);
   await expect(factory.reviseStorySpeech(batch.id, 0, 'old', texts)).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id, 0, source, [])).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id, 0, source, texts.map(() => '{override}'))).rejects.toThrow();
@@ -159,5 +160,11 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   expect((await factory.status(batch.id)).items[0].state).toBe('preview-ready');
   const output = path.join(await factory.directory(revised.id), 'deliverable-01', 'reel.mp4');
   await run(ffmpeg, ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-']);
+  const pcm = async (file: string) => (await run(ffmpeg, ['-v', 'error', '-xerror', '-i', file,
+    '-map', '0:a:0', '-f', 's16le', '-'], { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024 })).stdout;
+  const before = await pcm(original);
+  expect(before.length).toBeGreaterThan(0);
+  expect(before.equals(await pcm(await factory.preview(revised.id, 0)))).toBe(true);
+  expect(before.equals(await pcm(output))).toBe(true);
   for (const input of inputs) expect(await digest(path.join(dir, input.relativePath))).toBe(input.sha256);
 }, 240000);

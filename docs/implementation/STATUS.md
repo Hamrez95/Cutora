@@ -1,5 +1,23 @@
 # وضعیت اجرای Cutora
 
+## ۳۰ آذر ۱۴۰۵ — بازبینی متن گفتار داستان
+
+- #39 روی main با 8f69acf مرج شد. اصلاح عبارت‌های فارسی از پیش‌نمایش داستان جدید، ساخت دستهٔ مستقل و تأیید جداگانه اضافه شد. تنها متن از رابط می‌آید. شناسهٔ پروژه، هش طرح، شمار عبارت‌ها و بازه‌ها بررسی می‌شوند. نسخهٔ قبلی و حافظهٔ Whisper تغییر نمی‌کنند. محدودیت فعلی، ویرایش فقط متن در زمان‌های ثابت و فقط در روایت‌های گفتاری تولیدشده با این نسخه است. دقت تشخیص خودکار تغییر نکرد.
+- PASS روی Windows 10.0.26300 با FFmpeg 9.0.2 بسته و 9.1 سیستم، Python 3.12.10 و Electron 45.1.0. اجرای نخست با Whisper واقعی و فایل مصنوعی Piper انجام شد. تست تکراری با زمان‌های ذخیره‌شده هم گذشت. هش نامعتبر، فهرست خالی و متن کنترلی رد شدند. صدا پس از دیکد به PCM در هر دو پیش‌نمایش و خروجی دقیقاً یکسان بود. زمان‌ها و هش منابع تغییر نکرد. خروجی به‌طور کامل دیکد شد. صفر تلاش مدل تدوین. شواهد محلی زیر A:\workspace\story-smoke\batches در 27ac59a4-420a-4d7f-8206-eaa46a744012 و 177f2da5-dbb1-4baa-905c-f2df79033a90 و تصویر A:\workspace\check-reviewed.png. متن نهایی را تست به‌عنوان اصلاح انسانی وارد کرد.
+- PASS اجرای npm.cmd run typecheck و ۱۲ تست Python. اجرای گسترده با متغیرهای بخش قبل و متغیر گفتار زیر، ۸۱ موفق، ۴ ناموفق و ۳ اجرا‌نشده در A:\workspace\suite-review.log. همان سه EPERM تغییر نام و یک EPERM ساخت junction و سه تست وابسته به دیسک. پس از افزودن مقایسهٔ PCM آزمون هدفمند و typecheck دوباره گذشتند.
+
+~~~powershell
+$env:CUTORA_STORY_TEST_ROOT = 'A:\workspace\story-smoke'
+$env:CUTORA_SYNTHETIC_SPEECH = 'A:\workspace\speech-proof\voice1.mp4'
+$env:CUTORA_FFMPEG_DIR = "$pwd\.tools\runtime\ffmpeg"
+$env:CUTORA_LARGE_FIXTURE = '1'
+npm.cmd test
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts -t 'corrects'
+~~~
+
+- PASS اجرای npm.cmd run make با تنظیمات آفلاین موقت بخش قبل. نصاب محلی A:\workspace\cutora-win\out\make\squirrel.windows\x64\Cutora-0.2.14 Setup.exe با SHA256 برابر 7C5066058D013AD7A7C7A45C2A1ED4364281A2272C9CAEDF47F302D1195E3B70 جایگزین خروجی ساخت قبلی شد. بررسی 7z، RELEASES، هش worker و SQLite داخل بسته در A:\workspace\setup-check-b11e290a0a634440bf8ee66c038857fc موفق بود. نصب فعال تغییر نکرد.
+- FAIL اجرای مستقیم برنامهٔ استخراج‌شده با پروفایل ایزوله و Chrome هر دو 0x80000003. مرورگر موجود هم به صفحهٔ تست محلی متصل نشد. NOT RUN کلیک، seek و نصب پاک. گام بعدی اجرای بسته در دسکتاپ آزمایشی مستقل، بازکردن «اصلاح متن زیرنویس» و بررسی «ساخت پیش‌نمایش اصلاح‌شده» پیش از تأیید است. پذیرش RF12 باز است.
+
 ## ۳۰ آذر ۱۴۰۵ — ادامهٔ آزمون واقعی ویندوز، پس از #31
 
 - مبنای تأییدشدهٔ GitHub برابر c2b8cc6 و درخت محلی دقیقاً یکسان بود. پوشهٔ اصلی تغییر محلی دارد و دست‌نخورده ماند. کار در A:\workspace\cutora-win روی شاخهٔ fix/exclusive-publish انجام شد. git fetch origin مجوز نوشتن FETCH_HEAD ندارد و git ls-remote origin HEAD خطای DNS می‌دهد. هر درخت با GitHub مقایسه و SHA مرج دوباره خوانده شد.
