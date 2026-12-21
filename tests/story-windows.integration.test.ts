@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
@@ -108,3 +108,56 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     await catalog.close();
   }
 }, 300000);
+
+const synthetic = process.env.CUTORA_SYNTHETIC_SPEECH;
+it.skipIf(!root || !synthetic)('corrects recognized speech without changing the prior preview or cut', async () => {
+  if (!root || !synthetic || !path.isAbsolute(root) || path.basename(root).toLowerCase() === 'cutora-reelfactory')
+    throw Error('Use an isolated test runtime and a synthetic speech clip');
+  const dir = await mkdtemp(path.join(root, 'speech-'));
+  const ffmpeg = path.resolve('.tools/runtime/ffmpeg/ffmpeg.exe');
+  await copyFile(synthetic, path.join(dir, 'speech.mp4'));
+  await run(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'color=blue:s=360x640:r=25:d=2', path.join(dir, 'silent.mp4')]);
+  const folderId = randomUUID();
+  const inputs = await Promise.all(['silent.mp4', 'speech.mp4'].map(async relativePath => ({
+    root: dir, relativePath, assetId: randomUUID(), mediaKind: 'video', modifiedMs: 0, captureMs: null, duration: null,
+    sha256: await digest(path.join(dir, relativePath)), sizeBytes: (await readFile(path.join(dir, relativePath))).length,
+  })));
+  const factory = new ReelFactory(root, ffmpeg, path.resolve('scripts/reel-factory/worker.py'));
+  const batch = await factory.enqueue(inputs.map(({ assetId }) => ({ folderId, assetId })),
+    async (_, id) => inputs.find(input => input.assetId === id)!, undefined, 'default', [{
+      title: 'کاشی', pace: 'normal', color: 'natural', motion: 'fade', captions: false, speech: true,
+      shots: [0, 1].map(source => ({ source, part: 'all', text: '', offset: 0, seconds: source ? 6 : 2 })),
+    }]);
+  async function wait(id: string, state: string) {
+    for (let i = 0; i < 180; i++) {
+      const row = (await factory.status(id)).items[0];
+      if (row.state === state) return row;
+      if (['failed', 'needs-review'].includes(row.state)) throw Error(JSON.stringify(row));
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    throw Error('Speech timeout');
+  }
+  const first = await wait(batch.id, 'preview-ready');
+  expect(first.hasSpeech).toBe(true);
+  const original = await factory.preview(batch.id, 0);
+  const hash = await digest(original);
+  const { cues, hash: source } = await factory.readStorySpeech(batch.id, 0);
+  expect(cues[0].startMs).toBeGreaterThanOrEqual(2000);
+  const texts = cues.map((_, i) => i ? 'بعد نوبت نصب رسید' : 'کاشی Atlas 60');
+  await expect(factory.reviseStorySpeech(batch.id, 0, 'old', texts)).rejects.toThrow();
+  await expect(factory.reviseStorySpeech(batch.id, 0, source, [])).rejects.toThrow();
+  await expect(factory.reviseStorySpeech(batch.id, 0, source, texts.map(() => '{override}'))).rejects.toThrow();
+  const revised = await factory.reviseStorySpeech(batch.id, 0, source, texts);
+  const next = await wait(revised.id, 'preview-ready');
+  expect(next.cuts).toEqual(first.cuts);
+  expect(next.modelRequests).toBe(0);
+  expect((await factory.readStorySpeech(revised.id, 0)).cues).toEqual(cues.map((cue, i) => ({ ...cue, text: texts[i] })));
+  expect(await digest(await factory.preview(revised.id, 0))).not.toBe(hash);
+  expect(await digest(original)).toBe(hash);
+  await factory.approve(revised.id, 0);
+  await wait(revised.id, 'delivered');
+  expect((await factory.status(batch.id)).items[0].state).toBe('preview-ready');
+  const output = path.join(await factory.directory(revised.id), 'deliverable-01', 'reel.mp4');
+  await run(ffmpeg, ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-']);
+  for (const input of inputs) expect(await digest(path.join(dir, input.relativePath))).toBe(input.sha256);
+}, 240000);

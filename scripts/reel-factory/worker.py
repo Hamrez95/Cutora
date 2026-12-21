@@ -755,6 +755,26 @@ def control_queue(batch_id, batch, action):
     dispatch(batch_id, batch)
 
 
+def revised_speech(plan, revision):
+    # Re-probe the sources and compare the entire edit before reusing local cues.
+    if revision.get("cuts") != plan["cuts"]:
+        raise NeedsReview("plan-changed")
+    speech = revision.get("speech")
+    if not isinstance(speech, dict) or not any(speech.values()):
+        raise NeedsReview("plan-changed")
+    for key, cues in speech.items():
+        if key not in {str(i) for i, cut in enumerate(plan["cuts"]) if cut["audio"]} or not isinstance(cues, list):
+            raise NeedsReview("plan-changed")
+        for cue in cues:
+            if not isinstance(cue, list) or len(cue) != 3:
+                raise NeedsReview("plan-changed")
+            start, end, text = cue
+            if (type(start) is not int or type(end) is not int or not 0 <= start < end <= plan["cuts"][int(key)]["frames"] * 40
+                    or not isinstance(text, str) or not text.strip() or len(text) > 80):
+                raise NeedsReview("plan-changed")
+    return speech
+
+
 def prepare_story(batch, manifest, status, status_file):
     if manifest.get("chatgptModel") or len(manifest["stories"]) != len(status["items"]):
         raise ValueError("Invalid local story manifest")
@@ -778,7 +798,9 @@ def prepare_story(batch, manifest, status, status_file):
         update(status_file, status, i, "preparing")
         try:
             plan = story_plan(manifest["inputs"], spec)
-            if spec.get("speech"):
+            if spec.get("speech") and "revision" in manifest:
+                plan["speech"] = revised_speech(plan, manifest["revision"])
+            elif spec.get("speech"):
                 plan["speech"] = story_speech(manifest["inputs"], plan, cache, get_model,
                                                manifest.get("project", {}).get("id"))
             update(status_file, status, i, "rendering")
@@ -787,6 +809,7 @@ def prepare_story(batch, manifest, status, status_file):
             stored = batch / f"project-{i+1:02}.json"
             save_json(str(stored), {"kind": "story-v1", "plan": plan, "previewHash": digest_file(preview)})
             row["storyHash"] = digest_file(stored)
+            row["hasSpeech"] = bool(plan.get("speech"))
             row["cuts"] = [dict(c, name=manifest["inputs"][c["source"]].get("name", "")) for c in plan["cuts"]]
             update(status_file, status, i, "preview-ready")
         except NeedsReview as error:

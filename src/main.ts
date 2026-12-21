@@ -354,6 +354,12 @@ function installIpcHandlers(): void {
       if (failure) throw new Error('پوشهٔ ریل فکتوری باز نشد.');
       return;
     }
+    if (action === 'read-speech' || action === 'revise-speech') {
+      if (!payload || typeof payload !== 'object') throw Error('درخواست معتبر نیست.');
+      const { id, index, hash, texts } = payload as Record<string, unknown>;
+      return action === 'read-speech' ? factory.readStorySpeech(id, index)
+        : factory.reviseStorySpeech(id, index, hash, texts);
+    }
     if (action === 'compare-captions' || action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');
       const { id, index, locale, style, hash } = payload as Record<string, unknown>;
