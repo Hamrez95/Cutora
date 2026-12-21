@@ -925,6 +925,8 @@ export function MediaBrowser({
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
                 {item.cuts.map(c => <div dir="ltr" key={c.source}><bdi>{c.name || `#${c.source + 1}`}</bdi> · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
               </details>}
+              {item.reason === 'project-budget' && <small>{t('سقف پروژه پر شده یا تنظیمات با پروژهٔ ثبت‌شده هم‌خوان نیست.', 'Project limit reached or configuration mismatch.')}</small>}
+              {item.reason === 'ledger-unavailable' && <small>{t('ثبت تلاش ممکن نشد. درخواستی ارسال نشد.', 'Attempt ledger unavailable.')}</small>}
               {item.reason === 'plan-budget' && <small>{t('سقف درخواست این ویدیو پر شد', 'Model request cap reached for this video')}</small>}
               {item.state === 'paused' && <small>{t('متوقف شده', 'Paused')}</small>}
               {item.state === 'cancelled' && <small>{t('لغو شده', 'Cancelled')}</small>}
