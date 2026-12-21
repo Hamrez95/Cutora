@@ -1806,3 +1806,27 @@
 .s-story-grid label input[type=number] { width: 7em; }
 .s-story-grid fieldset > div { border-block-start: 1px solid var(--s-line); padding-block: 8px; }
 .s-story-grid small { display: block; margin-block: 4px; }
+
+.s-speech-review {
+  display: grid;
+  gap: 12px;
+  max-height: 48vh;
+  overflow: auto;
+  padding: 4px;
+  margin-block-end: 16px;
+}
+.s-speech-review label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.s-speech-review input {
+  flex: 1 1 18rem;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--s-line);
+  border-radius: 8px;
+  font: inherit;
+}

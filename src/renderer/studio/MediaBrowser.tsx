@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { reelRequestCount, reelUsage } from '../../shared/reel-usage';
-import type { ReelUsage } from '../../shared/studio';
+import type { ReelUsage, SpeechReview } from '../../shared/studio';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { proposeStories, type Story } from '../../shared/reel-story';
@@ -339,6 +339,33 @@ export function MediaBrowser({
     } catch (error) { onError(errorText(error)); }
     finally { setConnecting(false); }
   };
+  const [review, setReview] = useState<(SpeechReview & { id: string; index: number; texts: string[] }) | null>(null);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const editSpeech = async (id: string, index: number) => {
+    setReviewBusy(true);
+    try {
+      const data = await window.cutora.readStorySpeech(id, index);
+      setReview({ ...data, id, index, texts: data.cues.map(cue => cue.text) });
+    } catch (error) {
+      onError(errorText(error));
+    } finally { setReviewBusy(false); }
+  };
+  const submitSpeech = async () => {
+    if (!review || reviewBusy) return;
+    setReviewBusy(true);
+    try {
+      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts);
+      localStorage.setItem('cutora-reel-factory-batch', batch.id);
+      setReelBatch(batch);
+      setComparisonStyle(undefined);
+      setReelPreviewIndex(null);
+      setStatusUnavailable(false);
+      setReview(null);
+      if (historyOpen && !historyLoading) void refreshHistory();
+    } catch (error) {
+      onError(errorText(error));
+    } finally { setReviewBusy(false); }
+  };
   const [lastDraft, setLastDraft] = useState<{ key: string; stories: Story[] } | null>(null);
   const [drafts, setDrafts] = useState<Story[] | null>(null);
   const draftKey = pickedVideos.map(v => v.folderId + v.assetId).join(',');
@@ -402,8 +429,24 @@ export function MediaBrowser({
   const end = Math.min(rows, start + Math.ceil(height / rowHeight) + 3);
   return (
     <div className="s-browser">
+      {review && <Modal wide title={t('بازبینی زیرنویس فارسی', 'Review Persian captions')}
+        onClose={() => { if (!reviewBusy) setReview(null); }}>
+        <p>{t('نام‌ها و عددها را بررسی کن. فقط متن تغییر می‌کند و پیش‌نمایش قبلی در تاریخچه می‌ماند.',
+          'Check names and numbers. Only the text changes. The previous preview stays in history.')}</p>
+        <div className="s-speech-review">
+          {review.cues.map((cue, i) => <label key={i}>
+            <span dir="ltr">{(cue.startMs / 1000).toFixed(2)} – {(cue.endMs / 1000).toFixed(2)} s</span>
+            <input dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
+              onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
+          </label>)}
+        </div>
+        <button className="s-button" disabled={reviewBusy || review.texts.some(v => !v.trim() || v.length > 80) ||
+          review.texts.every((v, i) => v.trim() === review.cues[i].text)} onClick={() => void submitSpeech()}>
+          {reviewBusy ? t('در حال ثبت…', 'Saving…') : t('ساخت پیش‌نمایش اصلاح‌شده', 'Create revised preview')}
+        </button>
+      </Modal>}
       {drafts && <Modal wide title={t('تدوین محلی چند ویدیو', 'Local story editor')} onClose={() => setDrafts(null)}>
-        <p>{t('صدای منبع حفظ می‌شود. در مجموعهٔ سه‌قسمتی، دو قسمت اول از نیمهٔ اول فایل‌ها و جمع‌بندی از نیمهٔ دوم ساخته می‌شود. نوشتهٔ هر نما دستی است.', 'Original audio stays on. Episodes one and two use first halves, the recap uses second halves. Shot labels are manual.')}</p>
+        <p>{t('صدای منبع حفظ می‌شود. در مجموعهٔ سه‌قسمتی، دو قسمت اول از نیمهٔ اول فایل‌ها و جمع‌بندی از نیمهٔ دوم ساخته می‌شود. برای هر روایت، متن دستی یا زیرنویس خودکار گفتار را انتخاب کن.', 'Original audio stays on. Episodes one and two use first halves, the recap uses second halves. Shot labels are manual.')}</p>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
@@ -964,6 +1007,10 @@ export function MediaBrowser({
               <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
                 {t('بستن پیش‌نمایش', 'Close preview')}
               </button>
+              {selectedReel?.hasSpeech && selectedReel.engine === 'local-story' &&
+                <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
+                  {t('اصلاح متن زیرنویس', 'Edit captions')}
+                </button>}
               {selectedReel && !selectedReel.engine && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
                 <div className="s-reel-caption-compare">
                   <select className="s-button" aria-label={t('سبک زیرنویس برای مقایسه', 'Caption comparison style')}

@@ -54,6 +54,10 @@ export interface FolderTransferPlan {
 export type ReelCaptionStyle = 'default' | 'plain' | 'color' | 'fill';
 export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'> | 'clean';
 export interface ReelSource { folderId: string; assetId: string }
+export interface SpeechReview {
+  hash: string;
+  cues: { startMs: number; endMs: number; text: string }[];
+}
 export interface ReelBatch {
   chatgptModel?: string;
   captionStyle?: ReelCaptionStyle;
@@ -63,6 +67,7 @@ export interface ReelBatch {
     modelRequests?: number;
     captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
     engine?: 'local-visual' | 'local-story';
+    hasSpeech?: boolean;
     cuts?: { source: number; name?: string; start: number; length: number }[];
     state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
     reason?: 'story-asr' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
@@ -85,6 +90,8 @@ export interface StudioApi {
   sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle, stories?: import('./reel-story').Story[]): Promise<ReelBatch>;
   controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
   reelFactoryHistory(): Promise<ReelHistory>;
+  readStorySpeech(id: string, index: number): Promise<SpeechReview>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[]): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;

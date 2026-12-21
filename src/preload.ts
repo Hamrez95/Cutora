@@ -31,6 +31,8 @@ const api: CutoraApi = {
     : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories }),
   controlReelQueue: (id, command) => ipcRenderer.invoke('cutora:reel-factory', 'control', { id, command }),
   reelFactoryHistory: () => ipcRenderer.invoke('cutora:reel-factory', 'history'),
+  readStorySpeech: (id, index) => ipcRenderer.invoke('cutora:reel-factory', 'read-speech', { id, index }),
+  reviseStorySpeech: (id, index, hash, texts) => ipcRenderer.invoke('cutora:reel-factory', 'revise-speech', { id, index, hash, texts }),
   reelFactoryStatus: (id) => ipcRenderer.invoke('cutora:reel-factory', 'status', id),
   openReelFactoryBatch: (id) => ipcRenderer.invoke('cutora:reel-factory', 'open', id),
   prepareReelFactoryPreview: (id, index, style) => ipcRenderer.invoke('cutora:reel-factory', 'prepare-preview', { id, index, style }),

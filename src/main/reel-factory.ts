@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource } from '../shared/studio';
+import type { ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource, SpeechReview } from '../shared/studio';
 import type { FolderStudio } from './folder-studio';
 import { assertNoReparsePath } from './library';
 import { resolveMediaLocation } from './media-location';
@@ -188,6 +188,74 @@ export class ReelFactory {
     await this.launch(await this.runtime(), item.dir, undefined, item.batch.id, String(item.index + 1));
   }
 
+  private async speechSource(id: unknown, index: unknown) {
+    const item = await this.item(id, index);
+    const row = item.batch.items[item.index];
+    const fail = () => { throw Error('متن یا زمان‌بندی این پیش‌نمایش قابل تأیید نیست.'); };
+    if (row.engine !== 'local-story' || !['preview-ready', 'delivered'].includes(row.state)) return fail();
+    const file = path.join(item.dir, 'project-' + String(item.index + 1).padStart(2, '0') + '.json');
+    await assertNoReparsePath(file);
+    const bytes = await readFile(file);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    if (!('storyHash' in row) || hash !== row.storyHash) return fail();
+    const { kind, plan } = JSON.parse(bytes.toString('utf8'));
+    if (kind !== 'story-v1' || !plan?.spec?.speech || !Array.isArray(plan.cuts) || !plan.speech) return fail();
+    const cues: SpeechReview['cues'] = [];
+    let offset = 0;
+    for (const [i, cut] of plan.cuts.entries()) {
+      if (!Number.isInteger(cut.frames) || cut.frames < 38 || cut.frames > 375) return fail();
+      for (const [start, end, text] of plan.speech[i] ?? []) {
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 ||
+            start >= end || end > cut.frames * 40 || typeof text !== 'string') return fail();
+        cues.push({ startMs: offset + start, endMs: offset + end, text });
+      }
+      offset += cut.frames * 40;
+    }
+    if (!cues.length || cues.length > 1024) return fail();
+    return { review: { hash, cues }, plan, dir: item.dir };
+  }
+
+  async readStorySpeech(id: unknown, index: unknown): Promise<SpeechReview> {
+    return (await this.speechSource(id, index)).review;
+  }
+
+  async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown): Promise<ReelBatch> {
+    const { review, plan, dir } = await this.speechSource(id, index);
+    if (hash !== review.hash || !Array.isArray(texts) || texts.length !== review.cues.length ||
+        !review.cues.every((_, i) => typeof texts[i] === 'string' && texts[i].trim() &&
+          texts[i].length <= 80 && !/[{}<>\\\x00-\x1f]/.test(texts[i])))
+      throw Error('متن معتبر نیست یا پیش‌نمایش تغییر کرده است.');
+    const file = path.join(dir, 'input.json');
+    await assertNoReparsePath(file);
+    const original = JSON.parse(await readFile(file, 'utf8'));
+    if (original.id !== id || original.chatgptModel || !Array.isArray(original.inputs) ||
+        original.project?.id !== (process.env.CUTORA_PROJECT_ID ?? 'personal'))
+      throw Error('پروژهٔ مبدأ قابل تأیید نیست.');
+    let n = 0;
+    for (let i = 0; i < plan.cuts.length; i++) {
+      for (const cue of plan.speech[i] ?? []) cue[2] = texts[n++].trim();
+    }
+    const runtime = await this.runtime();
+    const next = randomUUID();
+    const target = this.batch(next);
+    await mkdir(target);
+    const batch: ReelBatch = { id: next, items: [{ name: plan.spec.title + ' · بازبینی',
+      state: 'queued', engine: 'local-story', modelRequests: 0 }] };
+    await writeFile(path.join(target, 'input.json'), JSON.stringify({
+      schema: 1, id: next, project: original.project, inputs: original.inputs, stories: [plan.spec],
+      revision: { parent: id, hash, cuts: plan.cuts, speech: plan.speech },
+    }), { flag: 'wx' });
+    await writeFile(path.join(target, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
+    try {
+      await this.launch(runtime, target, undefined, next);
+    } catch (error) {
+      batch.items[0].state = 'failed';
+      await writeFile(path.join(target, 'status.json'), JSON.stringify(batch));
+      throw error;
+    }
+    return batch;
+  }
+
   async enqueue(payload: unknown, locate: FolderStudio['location'],
     authorize?: (names: string[]) => Promise<{ model: string; token: string }>, style?: unknown, drafts?: unknown): Promise<ReelBatch> {
     const selection = reelSelection(payload);
@@ -211,7 +279,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '0cc3aeb5ef541d3bd468b7c1aa367d9be7ad11db9909694e88c48997f3ce11cb') {
+          '5b099b5e5da8a6fb7f5240edd484d80052dbf4fa6cd6981784fc56c9a3e6b150') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
