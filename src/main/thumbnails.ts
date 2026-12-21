@@ -1,6 +1,7 @@
+import { publishPartial } from './publish-partial';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { link, lstat, mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { LibraryThumbnail } from '../shared/contracts';
 import { assertNoReparsePath } from './library';
@@ -105,12 +106,12 @@ export async function getOrCreateLibraryThumbnail(
   }
   let created = false;
   try {
-    await link(temporary, target);
+    await publishPartial(temporary, target);
     created = true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   } finally {
-    await unlink(temporary).catch(() => undefined);
+    if (!created) await unlink(temporary).catch(() => undefined);
   }
   const dataUrl = await readCached();
   if (!dataUrl) throw new Error('ذخیرهٔ thumbnail قابل تأیید نیست.');

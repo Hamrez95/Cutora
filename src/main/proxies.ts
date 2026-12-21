@@ -1,6 +1,7 @@
+import { publishPartial } from './publish-partial';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { link, lstat, mkdir, open, readFile, readdir, stat, statfs, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, stat, statfs, unlink, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { assertNoReparsePath } from './library';
@@ -53,6 +54,7 @@ export async function createMediaProxy(libraryRoot: string, source: string, expe
   }
   const space = await statfs(root, { bigint: true });
   if (occupied + maxFile > maxCache || space.bavail * space.bsize < BigInt(maxFile + 128 * 1024 * 1024)) throw new Error('Proxy cache is full or free space is insufficient. No originals were removed.');
+  let published = false;
   const temporary = path.join(root, `${randomUUID()}.partial.mp4`);
   try {
     await new Promise<void>((resolve, reject) => {
@@ -75,12 +77,13 @@ export async function createMediaProxy(libraryRoot: string, source: string, expe
     const handle = await open(temporary, 'r+');
     try { await handle.sync(); } finally { await handle.close(); }
     signal.throwIfAborted();
-    // Hard link publishes without replacing an existing file. Source is never written.
-    await link(temporary, target);
+    // Publish without replacing an existing file. Source is never written.
+    await publishPartial(temporary, target);
+    published = true;
     await writeFile(manifest, JSON.stringify({ sourceHash: expectedHash, outputHash, size: (await stat(target)).size, duration: outputInfo.durationSeconds, preset: 'preview-v1' }), { flag: 'wx' });
     return { relativePath: path.relative(libraryRoot, target), reused: false };
   } finally {
     // Only the generated UUID temporary inside the validated app-owned proxy root.
-    await unlink(temporary).catch(() => undefined);
+    if (!published) await unlink(temporary).catch(() => undefined);
   }
 }
