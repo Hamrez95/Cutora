@@ -47,7 +47,11 @@ export class ReelFactory {
     const python = path.join(this.root, 'win-venv', 'Scripts', 'python.exe');
     const worker = this.bundledWorker ?? path.join(this.root, 'cutora-worker.py');
     try {
-      await Promise.all([python, worker].map(async (file) => {
+      // These imports run before the worker can update status.json. Missing files
+      // would otherwise strand a newly created batch in the queue.
+      const rf = path.join(this.root, 'rf-win', 'rf', 'common.py');
+      const ghost = path.join(this.root, 'ghost-native', 'scripts', 'lib', 'facereel.py');
+      await Promise.all([python, worker, rf, ghost].map(async (file) => {
         await assertNoReparsePath(file);
         if (!(await lstat(file)).isFile()) throw new Error('Runtime missing');
       }));
