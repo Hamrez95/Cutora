@@ -54,15 +54,23 @@ if(action==='motions'){
   store('demo.json',frames);
   store('catalog.json',{cast,props,sets,motions});
 }else{
-  const w=action==='final'?720:360,h=w*16/9;
-  const child=spawn('ffmpeg',['-v','error','-n','-f','rawvideo','-s',w+'x'+h,'-pix_fmt','rgb24','-r','25','-i','-','-i','mix.wav',
-    '-vf',"subtitles=dialog.srt:force_style='FontName=Tahoma,FontSize=9,Outline=1,MarginV=40,Alignment=2',format=yuv420p",
+  const spot=['yalda','renovation'].includes(action);
+  if(!spot&&!['preview','final'].includes(action))throw Error('Unknown render');
+  if(fs.existsSync(action+'.mp4'))throw Error('Choose an empty output directory');
+  const w=action==='final'||spot?720:360,h=w*16/9;
+  const count=action==='yalda'?500:375;
+  const poses=[];
+  const child=spawn('ffmpeg',['-v','error','-n','-f','rawvideo','-s',w+'x'+h,'-pix_fmt','rgb24','-r','25','-i','-','-i',spot?action+'.wav':'mix.wav',
+    '-vf',"subtitles="+(spot?action:'dialog')+".srt:force_style='FontName=Tahoma,FontSize=9,BorderStyle=3,OutlineColour=&H30170F21,Outline=2,Shadow=0,MarginV=40,Alignment=2',format=yuv420p",
     '-c:v','libx264','-preset','veryfast','-crf','17','-threads','3','-c:a','aac','-b:a','128k','-movflags','+faststart',action+'.mp4'],
     {stdio:['pipe','ignore','inherit']});
   const done=once(child,'exit');
-  for(let i=0;i<375;i++){
-    if(!child.stdin.write(render(frame(i),w,h)))await once(child.stdin,'drain');
+  for(let i=0;i<count;i++){
+    const pose=spot?scene(i/25,action):frame(i);
+    if(spot)poses.push(pose);
+    if(!child.stdin.write(render(pose,w,h)))await once(child.stdin,'drain');
   }
   child.stdin.end();
   if((await done)[0])throw Error('FFmpeg failed');
+  if(spot) store(action+'.json',poses);
 }

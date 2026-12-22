@@ -67,7 +67,10 @@ def export(root, name, frames, geometry):
             track(idx,"rotation",[rotation(r["r"]) if r else node["rotation"] for r in rows])
             track(idx,"scale",[(r["s"] or [1]*3) if r else [0]*3 for r in rows])
         for shot,(start,end) in enumerate([(0,75),(75,150),(150,250),(250,325),(325,375)]):
-            if name!="demo" or start>=len(frames):break
+            if name.startswith("motion-") or start>=len(frames):break
+            if name!="demo":
+                if start: break
+                end=len(frames)
             view=frames[start]["camera"]
             doc.setdefault("cameras",[]).append(dict(type="perspective",perspective=dict(
                 yfov=math.radians(view[3]),znear=.05,zfar=100,aspectRatio=9/16)))
@@ -89,5 +92,7 @@ if __name__=="__main__":
     for item in catalog["cast"]+catalog["props"]+catalog["sets"]:
         export(root,item,[read(item)],geometry)
     export(root,"demo",read("demo"),geometry)
+    for spot in ["yalda","renovation"]:
+        if (root/(spot+".json")).exists(): export(root,spot,read(spot),geometry)
     for act in catalog["motions"]:
         export(root,"motion-"+act,read("motion-"+act),geometry)
