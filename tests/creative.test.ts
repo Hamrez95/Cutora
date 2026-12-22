@@ -57,3 +57,10 @@ it.skipIf(!process.env.CAL_MOTION_TEST)('validates animated previews for all ins
   }
   await expect(motionThumbnail(process.env.CAL_MOTION_TEST!,'../test')).rejects.toThrow();
 });
+it('preserves independent crop and selected audio when rows are reordered',()=>{
+  const shots=[1,0,2].map(source=>({source,text:'',part:'all',focus:.7,offset:.12}));
+  const draft={title:'Rows',color:'natural',pace:'normal',captions:false,motion:'cut',shots,audioSource:0};
+  expect(validateStories([draft],3)[0]).toMatchObject(draft);
+  for(const patch of [{audioSource:3},{aspect:'square'},{shots:[{...shots[0],focus:2},...shots.slice(1)]}])
+    expect(()=>validateStories([{...draft,...patch}],3)).toThrow();
+});

@@ -209,7 +209,7 @@ export class ReelFactory {
             start >= end || end > cut.frames * 40 || typeof text !== 'string') return fail();
         cues.push({ startMs: offset + start, endMs: offset + end, text });
       }
-      offset += cut.frames * 40;
+      if (plan.spec.audioSource === undefined) offset += cut.frames * 40;
     }
     if (!cues.length || cues.length > 1024) return fail();
     return { review: { hash, cues }, plan, dir: item.dir };
