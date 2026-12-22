@@ -326,12 +326,22 @@ def visual_window(source):
     if not 3 <= duration <= 3600:
         raise NeedsReview("visual-unavailable")
 
+    fps, scores = visual_scores(source, 0, duration)
+    chosen = max(range(len(scores)), key=scores.__getitem__)
+    if scores[chosen] <= 0:
+        raise NeedsReview("visual-unavailable")
+    length = min(duration, 10.0)
+    start = min(max(0.0, chosen / fps - length / 2), max(0.0, duration - length))
+    return {"start": round(start, 3), "length": round(length, 3), "samples": len(scores)}
+
+
+def visual_scores(source, start, duration):
     # Coarse sampling across the whole clip. Keep the decode and memory bounded.
     fps = min(2, 120 / duration)
     width, height = 48, 36
     stride = width * height
     samples = subprocess.check_output(
-        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(source), "-map", "0:v:0",
+        ["ffmpeg", "-v", "error", "-nostdin", "-ss", str(start), "-t", str(duration), "-i", str(source), "-map", "0:v:0",
          "-vf", f"fps={fps:.8f},scale={width}:{height},format=gray", "-frames:v", "120",
          "-an", "-threads", "1", "-f", "rawvideo", "pipe:1"], timeout=180)
     frames = [samples[i:i + stride] for i in range(0, len(samples) - stride + 1, stride)]
@@ -349,12 +359,38 @@ def visual_window(source):
         # Avoid preferring a hard cut or flash over ordinary subject movement.
         return min(edges, 24) + (min(change, 16) if change < 35 else -5)
 
-    chosen = max(range(len(frames)), key=rank)
-    if rank(chosen) <= 0:
-        raise NeedsReview("visual-unavailable")
-    length = min(duration, 10.0)
-    start = min(max(0.0, chosen / fps - length / 2), max(0.0, duration - length))
-    return {"start": round(start, 3), "length": round(length, 3), "samples": len(frames)}
+    return fps, [rank(i) for i in range(len(frames))]
+
+
+def choose_story_start(source, base, available, frames):
+    """Prefer sustained detail and moderate motion over a single bright frame."""
+    center = (available - frames) // 2
+    if available == frames:
+        return center, "whole"
+    # A sparse sample cannot support claims about a short shot. Bound decode work.
+    if available > 25 * 120 or frames * 120 < 3 * available:
+        return center, "sparse"
+    try:
+        fps, scores = visual_scores(source, base / 25, available / 25)
+    except (NeedsReview, OSError, subprocess.SubprocessError):
+        return center, "unavailable"
+    count = max(3, round(frames * fps / 25))
+    if len(scores) < count + 1:
+        return center, "similar"
+    windows = []
+    for i in range(len(scores) - count + 1):
+        section = sorted(scores[i:i + count])
+        # The lower quartile penalizes black frames and flashes even with a strong peak.
+        floor = section[count // 4]
+        score = (floor + sum(section) / count) / 2 if floor > 1 else 0
+        start = min(available - frames, round(i * 25 / fps))
+        windows.append((score, -abs(start - center), start))
+    best, _, start = max(windows)
+    baseline = max(windows, key=lambda w: w[1])[0]
+    if best < 2 or best - baseline < 1:
+        return center, "similar"
+    return start, "visual"
+
 
 
 def render_visual(source, target, window, height):
@@ -512,11 +548,13 @@ def reconcile_interrupted(status_file, status, *, unauthorized=False):
         save_status(status_file, status)
 
 
-def story_plan(inputs, spec):
+def story_plan(inputs, spec, locked=None):
     """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
             or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
             or not 1 <= len(spec["shots"]) <= 12):
+        raise NeedsReview("story-footage")
+    if type(spec.get("smart", False)) is not bool:
         raise NeedsReview("story-footage")
     if type(spec.get("speech", False)) is not bool or (spec.get("speech") and spec["captions"]):
         raise NeedsReview("story-footage")
@@ -550,9 +588,29 @@ def story_plan(inputs, spec):
                   else min(available - first, {"quick": 60, "normal": 100, "slow": 150}[spec["pace"]]))
         if frames < 38 or first + frames > available:
             raise NeedsReview("story-footage")
-        start = (half if part == "last" else 0) + (first if offset is not None else (available - frames) // 2)
+        base = half if part == "last" else 0
+        reason = None
+        if offset is None:
+            first = (available - frames) // 2
+            if spec.get("smart"):
+                if locked is None:
+                    first, reason = choose_story_start(source, base, available, frames)
+                else:
+                    # Approval and caption revisions reuse the reviewed frame, never re-rank.
+                    if len(locked) != len(spec["shots"]):
+                        raise NeedsReview("plan-changed")
+                    prior = locked[len(cuts)]
+                    first = round(prior["start"] * 25) - base
+                    reason = prior.get("pick")
+                    if not 0 <= first <= available - frames or reason not in ("whole", "visual", "similar", "sparse", "unavailable"):
+                        raise NeedsReview("plan-changed")
+        elif spec.get("smart"):
+            reason = "manual"
+        start = base + first
         cuts.append({"source": i, "sha256": inputs[i]["sha256"], "start": start / 25, "length": frames / 25,
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
+        if reason:
+            cuts[-1]["pick"] = reason
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
 
@@ -797,7 +855,7 @@ def prepare_story(batch, manifest, status, status_file):
         row.update(engine="local-story", modelRequests=0)
         update(status_file, status, i, "preparing")
         try:
-            plan = story_plan(manifest["inputs"], spec)
+            plan = story_plan(manifest["inputs"], spec, manifest.get("revision", {}).get("cuts"))
             if spec.get("speech") and "revision" in manifest:
                 plan["speech"] = revised_speech(plan, manifest["revision"])
             elif spec.get("speech"):
@@ -825,7 +883,8 @@ def finalize_story(batch, manifest, index, row):
     dest = batch / f"deliverable-{index+1:02}"
     if (dest.exists() or stored.get("kind") != "story-v1" or row["storyHash"] != digest_file(file)
             or stored["previewHash"] != digest_file(batch / f"preview-{index+1:02}.mp4")
-            or {k: v for k, v in stored["plan"].items() if k != "speech"} != story_plan(manifest["inputs"], manifest["stories"][index])):
+            or {k: v for k, v in stored["plan"].items() if k != "speech"} != story_plan(
+                manifest["inputs"], manifest["stories"][index], stored["plan"]["cuts"])):
         raise NeedsReview("plan-changed")
     with tempfile.TemporaryDirectory(prefix=".story-final-", dir=batch) as temp:
         package = Path(temp) / "package"

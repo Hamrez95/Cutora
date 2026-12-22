@@ -1786,7 +1786,7 @@
 
 .s-story-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-block: 16px;
 }
@@ -1795,7 +1795,8 @@
   min-width: 0;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid currentColor;
+  border: 1px solid var(--s-line);
+  padding: 14px;
   border-radius: 14px;
   overflow-wrap: anywhere;
 }
@@ -1804,7 +1805,7 @@
 .s-story-grid select, .s-story-grid input { padding: 6px; border-radius: 8px; font: inherit; }
 .s-browser > .s-selection { flex-wrap: wrap; max-height: 45%; overflow: auto; }
 .s-story-grid label input[type=number] { width: 7em; }
-.s-story-grid fieldset > div { border-block-start: 1px solid var(--s-line); padding-block: 8px; }
+.s-story-grid .s-story-shot { border-block-start: 1px solid var(--s-line); padding-block: 8px; }
 .s-story-grid small { display: block; margin-block: 4px; }
 
 .s-speech-review {
@@ -1830,3 +1831,39 @@
   border-radius: 8px;
   font: inherit;
 }
+
+
+@media (min-width: 960px) {
+  .s-modal--wide:has(.s-story-grid > fieldset:nth-child(3)) { width: min(1080px, 94vw); }
+  .s-story-grid:has(> fieldset:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.s-story-grid + .s-story-actions {
+  position: sticky;
+  bottom: -1px;
+  padding-block: 10px;
+  background: var(--s-surface);
+  border-top: 1px solid var(--s-line);
+}
+.s-story-actions > button { width: 100%; }
+.s-story-grid label { flex-wrap: wrap; }
+.s-story-grid .s-story-shot label { font-size: 0.93em; }
+.s-story-shot strong { overflow-wrap: anywhere; }
+.s-story-grid legend { padding-inline: 6px; font-weight: 700; }
+.s-story-grid select { min-width: 0; max-width: 70%; }
+.s-story-grid .s-story-pick {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--s-tint);
+  color: var(--s-text);
+}
+.s-story-pick input { accent-color: var(--s-purple); inline-size: 18px; block-size: 18px; }
+.s-story-pick label { cursor: pointer; font-weight: 600; }
+.s-story-shot label { margin-block: 6px; }
+.s-story-shot .s-story-warning { color: #963a26; font-weight: 600; }
+.studio[data-theme="dark"] .s-story-warning { color: #ffc8af; }
+.s-cut-info { display: flex; flex-wrap: wrap; gap: 4px 10px; padding-block: 5px; align-items: baseline; }
+.s-cut-info span { font-variant-numeric: tabular-nums; }
+.s-cut-info bdi { overflow-wrap: anywhere; }

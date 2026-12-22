@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import type { FolderMedia } from '../src/shared/studio';
-import { proposeStories, validateStories } from '../src/shared/reel-story';
+import { proposeStories, shotWarning, validateStories } from '../src/shared/reel-story';
 
 const tags = ['خرید کاشی','کاشی‌کاری'];
 const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
@@ -33,4 +33,17 @@ it('accepts explicit frame and range, rejects non-finite offsets and unbounded d
   d[0].shots[0].seconds=2;
   d[0].shots[0].offset=NaN;
   expect(()=>validateStories(d,4)).toThrow();
+});
+
+it('keeps visual selection optional and warns only for known short sections', () => {
+  const draft = proposeStories(files, false, true)[0];
+  expect(validateStories([draft], 4)[0].smart).toBeUndefined();
+  expect(validateStories([{ ...draft, smart: true }], 4)[0].smart).toBe(true);
+  expect(() => validateStories([{ ...draft, smart: 'yes' }], 4)).toThrow();
+  const shot = { ...draft.shots[0], part: 'last' as const, seconds: 2, offset: 1 };
+  expect(shotWarning(shot, 6)).toBeNull();
+  expect(shotWarning(shot, 5)).toBe('short');
+  expect(shotWarning(shot, null)).toBeNull();
+  expect(shotWarning({ ...shot, offset: -1 })).toBe('offset');
+  expect(shotWarning({ ...shot, seconds: 16 })).toBe('length');
 });

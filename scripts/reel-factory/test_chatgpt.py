@@ -9,6 +9,51 @@ ACCESS = {"model": "fixture", "token": "synthetic-only"}
 ROWS = [{"text": "نمونه", "s": 0, "e": 5}, {"text": "پایان", "s": 6, "e": 10}]
 
 
+class StorySelectionTests(unittest.TestCase):
+    def test_sustained_motion_in_each_half_and_locked_approval(self):
+        import subprocess
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            file = root / "motion.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                "testsrc2=s=180x320:r=30:d=16", "-vf",
+                "drawbox=color=black:t=fill:enable='between(t,3,13)'", str(file)], check=True, timeout=20)
+            inputs = [dict(file=str(file), sha256=worker.digest_file(file), bytes=file.stat().st_size)]
+            shot = dict(source=0, part="first", seconds=2, text="")
+            spec = dict(pace="normal", color="natural", motion="cut", captions=False, shots=[shot])
+            self.assertEqual(worker.story_plan(inputs, spec)["cuts"][0]["start"], 3)
+            spec["smart"] = True
+            first = worker.story_plan(inputs, spec)["cuts"][0]
+            self.assertLessEqual(first["start"], 1)
+            self.assertEqual(first["pick"], "visual")
+            shot["part"] = "last"
+            plan = worker.story_plan(inputs, spec)
+            cut = plan["cuts"][0]
+            self.assertGreaterEqual(cut["start"], 13)
+            self.assertLessEqual(cut["start"] + cut["length"], 16)
+            with patch.object(worker, "visual_scores", side_effect=AssertionError("reranked")):
+                self.assertEqual(worker.story_plan(inputs, spec, [cut]), plan)
+                with self.assertRaisesRegex(worker.NeedsReview, "plan-changed"):
+                    worker.story_plan(inputs, spec, [dict(cut, start=7)])
+                shot["offset"] = 0
+                manual = worker.story_plan(inputs, spec)["cuts"][0]
+                self.assertEqual((manual["start"], manual["pick"]), (8, "manual"))
+            self.assertTrue(worker.visual_window(file)["samples"] > 0)
+
+    def test_fallback_is_explicit_and_bounded(self):
+        with patch.object(worker, "visual_scores", return_value=(2, [0] * 16)) as score:
+            self.assertEqual(worker.choose_story_start(None, 0, 200, 50), (75, "similar"))
+            self.assertEqual(worker.choose_story_start(None, 0, 50, 50), (0, "whole"))
+            self.assertEqual(worker.choose_story_start(None, 0, 4000, 50), (1975, "sparse"))
+            score.assert_called_once()
+        with patch.object(worker, "visual_scores", return_value=(2, [40] + [0] * 15)):
+            self.assertEqual(worker.choose_story_start(None, 0, 200, 50), (75, "similar"))
+        with patch.object(worker, "visual_scores", side_effect=OSError):
+            self.assertEqual(worker.choose_story_start(None, 0, 200, 50), (75, "unavailable"))
+
+
 class ShotLabelTests(unittest.TestCase):
     def test_end_exclusive_at_planned_frame(self):
         for frames, end in [(38, "01,520"), (300, "12,000"), (374, "14,960"), (375, "15,000")]:

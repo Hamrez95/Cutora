@@ -19,7 +19,7 @@ import { reelRequestCount, reelUsage } from '../../shared/reel-usage';
 import type { ReelUsage, SpeechReview } from '../../shared/studio';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
-import { proposeStories, type Story } from '../../shared/reel-story';
+import { proposeStories, shotWarning, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
@@ -423,6 +423,14 @@ export function MediaBrowser({
     {tagMode && <button className="s-button" disabled={sendingReels} onClick={() => startStory(true)}>{t('سه روایت از دو تگ · محلی', 'Three stories from two tags · local')}</button>}
     </>
   );
+  const pickReasons = {
+    visual: t('بازهٔ تصویری با امتیاز بالاتر', 'Higher visual score'),
+    similar: t('میانه؛ تفاوت کافی نبود', 'Middle · similar samples'),
+    sparse: t('میانه؛ نمونه‌ها برای مقایسه کافی نبود', 'Middle · sparse samples'),
+    unavailable: t('میانه؛ تحلیل تصویر در دسترس نبود', 'Middle · analysis unavailable'),
+    manual: t('شروع دستی', 'Manual start'),
+    whole: t('تمام بخش', 'Whole section'),
+  };
   const rowHeight = 300;
   const rows = Math.ceil(assets.length / columns);
   const start = Math.max(0, Math.floor(top / rowHeight) - 1);
@@ -446,12 +454,16 @@ export function MediaBrowser({
         </button>
       </Modal>}
       {drafts && <Modal wide title={t('تدوین محلی چند ویدیو', 'Local story editor')} onClose={() => setDrafts(null)}>
-        <p>{t('صدای منبع حفظ می‌شود. در مجموعهٔ سه‌قسمتی، دو قسمت اول از نیمهٔ اول فایل‌ها و جمع‌بندی از نیمهٔ دوم ساخته می‌شود. برای هر روایت، متن دستی یا زیرنویس خودکار گفتار را انتخاب کن.', 'Original audio stays on. Episodes one and two use first halves, the recap uses second halves. Shot labels are manual.')}</p>
+        <p>{drafts.length === 3
+          ? t('دو روایت اول از نیمهٔ اول ویدیوها ساخته می‌شوند. جمع‌بندی از نیمهٔ دوم استفاده می‌کند.',
+              'The first two stories use the first halves. The recap uses the second halves.')
+          : t('ترتیب نماها و زمان برش را انتخاب کن. صدای اصلی حفظ می‌شود.',
+              'Choose shot order and timing. Original audio is preserved.')}</p>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
             return <fieldset key={i}>
-              <legend>{t('روایت', 'Story')} {number(i+1)}</legend>
+              <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
               <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
               <label>{t('قاب', 'Frame')}
                 <select value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
@@ -473,31 +485,60 @@ export function MediaBrowser({
                   <option value="cut">{t('برش', 'Cut')}</option><option value="fade">{t('محو', 'Fade')}</option>
                 </select>
               </label>
-              <label><input type="checkbox" checked={draft.captions} onChange={e => change({captions:e.target.checked,speech:false})}/>{t('نوشته روی نما', 'Shot labels')}</label>
-              <label><input type="checkbox" checked={!!draft.speech} onChange={e => change({speech:e.target.checked,captions:false})}/>{t('زیرنویس عبارتی گفتار فارسی (محلی، آزمایشی)', 'Local Persian speech captions (experimental)')}</label>
-              {draft.shots.map((shot, j) => <div key={shot.source}>
-                <span dir="auto">{pickedVideos[shot.source]?.fileName}</span>
-                <small>{shot.part === 'all' ? t('کل فایل', 'Full source') : shot.part === 'first' ? t('نیمهٔ اول', 'First half') : t('نیمهٔ دوم', 'Second half')}</small>
-                {(['offset', 'seconds'] as const).map(field => <label key={field}>
-                  {field === 'offset' ? t('شروع در این بخش (ثانیه)', 'Offset in section (s)') : t('مدت (ثانیه)', 'Length (s)')}
-                  <input type="number" step="0.04" min={field === 'offset' ? 0 : 1.52} max={field === 'offset' ? 86400 : 15}
-                    placeholder={t('خودکار', 'Auto')} value={shot[field] ?? ''}
-                    onChange={event => change({shots:draft.shots.map((s,k) => k === j ?
-                      {...s, [field]:event.target.value === '' ? undefined : event.target.valueAsNumber} : s)})} />
-                </label>)}
-                {j > 0 && <button className="s-button" onClick={() => {
-                  const shots = [...draft.shots];
-                  [shots[j-1], shots[j]] = [shots[j], shots[j-1]];
-                  change({shots});
-                }}>{t('انتقال به بالا', 'Move up')}</button>}
-                {draft.captions && <input maxLength={80} aria-label={t('متن نما', 'Shot text')} value={shot.text} onChange={e =>
-                  change({shots:draft.shots.map((s,k) => k === j ? {...s,text:e.target.value} : s)})}/>}
-              </div>)}
+              <label>{t('زیرنویس', 'Captions')}
+                <select value={draft.speech ? 'speech' : draft.captions ? 'labels' : 'off'}
+                  onChange={e => change({speech:e.target.value === 'speech', captions:e.target.value === 'labels'})}>
+                  <option value="off">{t('بدون متن', 'None')}</option>
+                  <option value="labels">{t('متن دستی نما', 'Shot labels')}</option>
+                  <option value="speech">{t('گفتار فارسی · محلی', 'Persian speech · local')}</option>
+                </select>
+              </label>
+              {draft.speech && <small>{t('متن آزمایشی را پیش از خروجی بازبینی کن.', 'Review the experimental transcript before exporting.')}</small>}
+              <div className="s-story-pick">
+                <label>{t('انتخاب تصویری نما', 'Visual selection')}
+                  <input type="checkbox" checked={!!draft.smart} onChange={e => change({smart:e.target.checked})}/>
+                </label>
+                <small>{draft.smart
+                  ? t('نور، جزئیات و حرکت روی دستگاه بررسی می‌شود. شروع دستی اولویت دارد.',
+                      'Checks light, detail and motion locally. Manual starts take priority.')
+                  : t('اگر شروع را خالی بگذاری، از وسط بخش برش می‌خورد.', 'Leave start blank to use the middle.')}</small>
+              </div>
+              {draft.shots.map((shot, j) => {
+                const warning = shotWarning(shot, pickedVideos[shot.source]?.duration);
+                return <div key={shot.source} className="s-story-shot">
+                  <strong><bdi>{pickedVideos[shot.source]?.fileName}</bdi></strong>
+                  <small>{shot.part === 'all' ? t('کل فایل', 'Full source') : shot.part === 'first' ? t('نیمهٔ اول', 'First half') : t('نیمهٔ دوم', 'Second half')}</small>
+                  {(['offset', 'seconds'] as const).map(field => <label key={field}>
+                    {field === 'offset' ? t('شروع در این بخش (ثانیه)', 'Offset in section (s)') : t('مدت (ثانیه)', 'Length (s)')}
+                    <input type="number" step="0.04" min={field === 'offset' ? 0 : 1.52} max={field === 'offset' ? 86400 : 15}
+                      placeholder={field === 'offset' && draft.smart ? t('تصویری', 'Visual') : t('خودکار', 'Auto')} value={shot[field] ?? ''}
+                      onChange={event => change({shots:draft.shots.map((s,k) => k === j ?
+                        {...s, [field]:event.target.value === '' ? undefined : event.target.valueAsNumber} : s)})} />
+                  </label>)}
+                  {warning && <small role="status" className="s-story-warning">{warning === 'short'
+                    ? t('این بخش احتمالاً کوتاه است. شروع یا مدت را کمتر کن.', 'This section may be too short. Reduce the start or length.')
+                    : warning === 'length' ? t('مدت باید بین ۱٫۵۲ و ۱۵ ثانیه باشد.', 'Length must be 1.52–15 s.')
+                      : t('شروع باید بین صفر و ۸۶۴۰۰ ثانیه باشد.', 'Start must be 0–86400 s.')}</small>}
+                  {j > 0 && <button className="s-button" onClick={() => {
+                    const shots = [...draft.shots];
+                    [shots[j-1], shots[j]] = [shots[j], shots[j-1]];
+                    change({shots});
+                  }}>{t('انتقال به بالا', 'Move up')}</button>}
+                  {draft.captions && <input maxLength={80} aria-label={t('متن نما', 'Shot text')} value={shot.text} onChange={e =>
+                    change({shots:draft.shots.map((s,k) => k === j ? {...s,text:e.target.value} : s)})}/>}
+              </div>;
+              })}
             </fieldset>;
           })}
         </div>
-        <button className="s-button s-primary" disabled={sendingReels || drafts.some(d => !d.title.trim())}
-          onClick={() => void sendReels(drafts)}>{t('ساخت پیش‌نمایش‌ها', 'Build previews')}</button>
+        <div className="s-story-actions">
+          <button className="s-button s-primary"
+            disabled={sendingReels || drafts.some(d => !d.title.trim() || d.shots.some(s => shotWarning(s)))}
+            onClick={() => void sendReels(drafts)}>
+            {sendingReels ? t('در حال ثبت…', 'Queueing…') : drafts.length === 1
+              ? t('ساخت پیش‌نمایش', 'Build preview') : t('ساخت سه پیش‌نمایش', 'Build three previews')}
+          </button>
+        </div>
       </Modal>}
       <div className="s-filterbar">
         <div className="s-date-filter">
@@ -966,7 +1007,11 @@ export function MediaBrowser({
               {item.reason === 'story-asr' && <small>{t('استخراج صدا یا تشخیص محلی گفتار ناموفق بود. نصب FFmpeg و مدل Whisper را بررسی کن.', 'Check FFmpeg and local Whisper installation.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
-                {item.cuts.map(c => <div dir="ltr" key={c.source}><bdi>{c.name || `#${c.source + 1}`}</bdi> · {c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</div>)}
+                {item.cuts.map(c => <div className="s-cut-info" key={c.source}>
+                  <bdi>{c.name || `#${c.source + 1}`}</bdi>
+                  <span dir="ltr">{c.start.toFixed(2)} – {(c.start+c.length).toFixed(2)}</span>
+                  {c.pick && <small>{pickReasons[c.pick]}</small>}
+                </div>)}
               </details>}
               {item.reason === 'project-budget' && <small>{t('سقف پروژه پر شده یا تنظیمات با پروژهٔ ثبت‌شده هم‌خوان نیست.', 'Project limit reached or configuration mismatch.')}</small>}
               {item.reason === 'ledger-unavailable' && <small>{t('ثبت تلاش ممکن نشد. درخواستی ارسال نشد.', 'Attempt ledger unavailable.')}</small>}
