@@ -1,3 +1,4 @@
+import { CreativePicker } from './CreativePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
@@ -541,6 +542,7 @@ export function MediaBrowser({
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
               <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
+              <CreativePicker value={draft.overlay} change={overlay=>change({overlay})}/>
               <label>{t('قاب', 'Frame')}
                 <select value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
@@ -1080,6 +1082,7 @@ export function MediaBrowser({
               <span dir="auto">{item.name}</span>
               <small>{t('تلاش مدل', 'Model attempts')}: {reelRequestCount(item.modelRequests) === undefined
                 ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>
+              {item.reason === 'asset-missing' && <small>{t('فایل المان موجود نیست یا تغییر کرده. پک ۰۱ را بررسی کن.', 'Check the local Motion 01 files.')}</small>}
               {item.reason === 'story-asr' && <small>{t('استخراج صدا یا تشخیص محلی گفتار ناموفق بود. نصب FFmpeg و مدل Whisper را بررسی کن.', 'Check FFmpeg and local Whisper installation.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>

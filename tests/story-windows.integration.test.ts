@@ -1,3 +1,4 @@
+import { chooseAsset } from '../src/shared/creative';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, readdir } from 'node:fs/promises';
@@ -51,6 +52,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const drafts = proposeStories(files, true, true, tags);
     drafts[0].captions = true;
     drafts[0].smart = true;
+    if (process.env.CUTORA_TEST_OVERLAY) drafts[0].overlay = chooseAsset('Miso-wave');
     Object.assign(drafts[0].shots[0], { text: 'کاشی Atlas 60 — نصب', seconds: 12, offset: 0 });
     drafts[1].shots.reverse();
     drafts[2].motion = 'fade';
@@ -93,6 +95,13 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     await run(ffmpeg, ['-v', 'error', '-xerror', '-i', path.join(batch, 'deliverable-01', 'reel.mp4'), '-f', 'null', '-']);
     for (const [kind, file] of [['preview', await factory.preview(id, 0)],
       ['export', path.join(batch, 'deliverable-01', 'reel.mp4')]]) {
+      if (drafts[0].overlay) {
+        for (const time of ['1','3']) {
+          const { stdout } = await run(ffmpeg, ['-v','error','-ss',time,'-i',file,'-frames:v','1',
+            '-vf','scale=360:640,crop=160:200:200:0','-pix_fmt','gray','-f','rawvideo','-'], {encoding:'buffer'});
+          expect(stdout.some(v => v > 210)).toBe(time === '1');
+        }
+      }
       for (const t of ['8.5', '10.5', '12.12']) {
         const image = path.join(dir, kind + '-' + t + '.png');
         await run(ffmpeg, ['-v', 'error', '-ss', t, '-i', file, '-frames:v', '1',
