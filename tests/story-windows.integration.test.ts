@@ -54,6 +54,14 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     drafts[0].smart = true;
     if (process.env.CUTORA_TEST_OVERLAY) drafts[0].overlay = chooseAsset('Miso-wave');
     Object.assign(drafts[0].shots[0], { text: 'کاشی Atlas 60 — نصب', seconds: 12, offset: 0 });
+    if (process.env.CUTORA_TEST_LAYERS) {
+      delete drafts[0].overlay;
+      drafts[0].layers = [
+        {...chooseAsset('programmer-wave'),x:.05,y:.08,size:.5,end:4},
+        {...chooseAsset('robot-surprise'),x:.92,y:.08,size:.42,start:.5,end:2},
+        {...chooseAsset('Miso-wave'),x:.5,y:.39,size:.28,start:1,end:3,speed:1.5},
+      ];
+    }
     drafts[1].shots.reverse();
     drafts[2].motion = 'fade';
     const factory = new ReelFactory(root, ffmpeg, path.resolve('scripts/reel-factory/worker.py'));
@@ -95,6 +103,13 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     await run(ffmpeg, ['-v', 'error', '-xerror', '-i', path.join(batch, 'deliverable-01', 'reel.mp4'), '-f', 'null', '-']);
     for (const [kind, file] of [['preview', await factory.preview(id, 0)],
       ['export', path.join(batch, 'deliverable-01', 'reel.mp4')]]) {
+      if (drafts[0].layers) {
+        for (const [t,expected] of [['0.2',[true,false,false]],['1.5',[true,true,true]],['3.5',[true,false,false]],['5',[false,false,false]]] as const) {
+          const {stdout}=await run(ffmpeg,['-v','error','-ss',t,'-i',file,'-frames:v','1','-vf','scale=360:640','-pix_fmt','gray','-f','rawvideo','-'],{encoding:'buffer'});
+          const regions=[[20,38,172,212],[205,40,343,186],[130,213,231,316]];
+          expect(regions.map(([x,y,r,b])=>stdout.some((v,i)=>v>206 && i%360>=x && i%360<r && i>=y*360 && i<b*360))).toEqual(expected);
+        }
+      }
       if (drafts[0].overlay) {
         for (const time of ['1','3']) {
           const { stdout } = await run(ffmpeg, ['-v','error','-ss',time,'-i',file,'-frames:v','1',

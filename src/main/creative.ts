@@ -1,3 +1,4 @@
+import {motionItems} from '../shared/creative';
 import {createHash} from 'node:crypto';
 import {open, realpath} from 'node:fs/promises';
 import path from 'node:path';
@@ -27,4 +28,21 @@ export async function resolveCreative(root:string, request:unknown) {
   if(createHash('sha256').update(bytes).digest('hex')!==(reveal?rows[0].sha256:rows[0].previewHash))
     throw Error('Asset checksum mismatch');
   return {path:path.join(dir,filename),reveal,bytes};
+}
+
+export async function motionThumbnail(library:string,id:unknown) {
+  const match=motionItems.find(a=>a.id===id);
+  if (!match) throw Error('Unknown motion');
+  const root=await realpath(library);
+  const file=path.join(root,match.type==='3d'?'motion3d':'motion01',match.id+'.webp');
+  if(await realpath(file)!==file) throw Error('Unexpected motion location');
+  const handle=await open(file,'r');
+  try {
+    const stat=await handle.stat();
+    if(!stat.isFile() || stat.size>256*1024)throw Error('Invalid thumbnail');
+    const data=await handle.readFile();
+    const hash='animationHash' in match?match.animationHash:match.thumbnailHash;
+    if(createHash('sha256').update(data).digest('hex')!==hash)throw Error('Changed thumbnail');
+    return data;
+  } finally {await handle.close()}
 }

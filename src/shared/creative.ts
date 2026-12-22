@@ -1,6 +1,10 @@
 import library from './creative-index.json';
 import pack from '../../scripts/reel-factory/motion01.json';
 
+import models from '../../scripts/reel-factory/motion3d.json';
+
+export const motionItems=[...pack.assets,...models.assets];
+
 export type Overlay = {
   id: string; version: string; sha256: string;
   start: number; end: number; speed: number; size: number; x: number; y: number; hue: number;
@@ -10,10 +14,10 @@ export const ranges = {
   x:[0,1,.01], y:[0,1,.01], hue:[-180,180,1],
 };
 export function chooseAsset(id:string, previous?:Overlay): Overlay {
-  const match = pack.assets.find(a => a.id === id);
+  const match = motionItems.find(a => a.id === id);
   if (!match) throw Error('المان پیدا نشد');
   return {...(previous ?? {start:0,end:2,speed:1,size:.32,x:.85,y:.12,hue:0}),
-    id,version:pack.version,sha256:match.sha256};
+    id,version:match.type==="3d"?models.version:pack.version,sha256:match.sha256};
 }
 export function validateOverlay(op: Overlay) {
   const {id,version,sha256,start,end,speed,size,x,y,hue} = op;
@@ -31,7 +35,7 @@ export function normalizeAssetText(input:string) {
 }
 export function findAssets(query:string) {
   const tokens=query.trim().split(/\s+/).map(normalizeAssetText);
-  return pack.assets.filter(a => tokens.every(t => normalizeAssetText(a.tags.join(' ') + a.id).includes(t)));
+  return motionItems.filter(a => tokens.every(t => normalizeAssetText(a.tags.join(' ') + a.id).includes(t)));
 }
 
 export function suggestAssets(brief:string) {
