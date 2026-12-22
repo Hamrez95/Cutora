@@ -46,7 +46,7 @@ nav{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0;align-items:center}input,
 input{flex:1;min-width:190px}button{cursor:pointer}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:16px}
 article{border-radius:18px;background:#251f3d;overflow:hidden;padding-bottom:14px}article img,article video{width:100%;aspect-ratio:1;display:block}article div{padding:12px 14px 0}article a{float:left;font-size:13px}small{color:#b4a1d6}
 </style><header><video controls playsinline preload="metadata" src="final.mp4"></video>
-<section><small>CUTORA  /  01</small><h1>کتابخانهٔ حرکت و صحنه</h1><p>از برنامه‌نویس تا پایگاه داده · ۱۵ ثانیه</p><a href="demo.glb">صحنهٔ متحرک سه‌بعدی</a>　<a href="final.mp4">تماشای ویدئو</a></section></header>
+<section><small>CUTORA  /  01</small><h1>کتابخانهٔ حرکت و صحنه</h1><p>از برنامه‌نویس تا پایگاه داده · ۱۵ ثانیه</p><a href="demo.glb">صحنهٔ متحرک سه‌بعدی</a>　<a href="final.mp4">تماشای ویدئو</a><br><a href="yalda.mp4">یلدای مزه‌دونه · طرح مفهومی</a>　<a href="renovation.mp4">بازسازی · شبیه‌سازی</a></section></header>
 <nav><input id="q" type="search" aria-label="جست‌وجو" placeholder="داستان یا نام المان را بنویس…"><select aria-label="نوع دارایی" id="cat"><option value="">همه</option>${kinds.map(k=>'<option>'+k+'</option>').join('')}</select><button id="sample">مثال API</button><button id="reset">پاک کردن</button><span id="count"></span></nav><main></main>
 <script>const rows=${JSON.stringify(rows)},intents=${JSON.stringify(intents)},norm=${norm};${rank}
 const q=document.querySelector('#q'),cat=document.querySelector('#cat');
