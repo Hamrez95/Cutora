@@ -380,7 +380,7 @@ export function MediaBrowser({
     } catch (error) { onError(errorText(error)); }
     finally { setConnecting(false); }
   };
-  const [review, setReview] = useState<(SpeechReview & { id: string; index: number; texts: string[] }) | null>(null);
+  const [review, setReview] = useState<(SpeechReview & { initialStyle?: SpeechReview["style"]; id: string; index: number; texts: string[] }) | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
   const speechAudio = useRef<HTMLAudioElement>(null);
   const [listening, setListening] = useState<number>();
@@ -397,7 +397,7 @@ export function MediaBrowser({
       const data = await window.cutora.readStorySpeech(id, index);
       setListening(undefined);
       setAudioUnavailable(false);
-      setReview({ ...data, id, index, texts: data.cues.map(cue => cue.text) });
+      setReview({ ...data, initialStyle:data.style, id, index, texts: data.cues.map(cue => cue.text) });
     } catch (error) {
       onError(errorText(error));
     } finally { setReviewBusy(false); }
@@ -406,7 +406,7 @@ export function MediaBrowser({
     if (!review || reviewBusy) return;
     setReviewBusy(true);
     try {
-      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts);
+      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style);
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       setReelBatch(batch);
       setComparisonStyle(undefined);
@@ -491,8 +491,8 @@ export function MediaBrowser({
     <div className="s-browser">
       {review && <Modal wide title={t('بازبینی زیرنویس فارسی', 'Review Persian captions')}
         onClose={() => { if (!reviewBusy) setReview(null); }}>
-        <p>{t('نام‌ها و عددها را بررسی کن. فقط متن تغییر می‌کند و پیش‌نمایش قبلی در تاریخچه می‌ماند.',
-          'Check names and numbers. Only the text changes. The previous preview stays in history.')}</p>
+        <p>{t('نام‌ها و عددها را بررسی کن. برش و صدا ثابت می‌مانند و نسخهٔ قبلی در تاریخچه می‌ماند.',
+          'Check names and numbers. Cuts and audio stay unchanged. The previous preview stays in history.')}</p>
         {reviewUrl &&
           <audio ref={attachSpeechAudio} src={reviewUrl} preload="metadata"
             onError={() => setAudioUnavailable(true)}
@@ -505,6 +505,17 @@ export function MediaBrowser({
               }
             }} />}
         {audioUnavailable && <small role="status">{t('پخش صدا ممکن نشد. هنوز می‌توانی متن را اصلاح کنی.', 'Audio unavailable. You can still edit the text.')}</small>}
+        <label>{t('ظاهر زیرنویس','Caption style')}
+          <select disabled={reviewBusy} value={review.style??'standard'}
+            onChange={event=>setReview({...review,style:event.target.value as SpeechReview['style']})}>
+            <option value="standard">{t('سفید ساده','Classic')}</option>
+            <option value="box">{t('زمینهٔ تیره','Dark background')}</option>
+            <option value="lime">{t('سبز لیمویی','Lime')}</option>
+            <option value="outline">{t('دورخط پررنگ','Heavy outline')}</option>
+            <option value="cinema">{t('سینمایی','Cinema')}</option>
+            <option value="clean">{t('بدون نوشته، با صدا','Clean with sound')}</option>
+          </select>
+        </label>
         <div className="s-speech-review">
           {review.cues.map((cue, i) => <div key={i}>
             {reviewUrl &&
@@ -527,7 +538,7 @@ export function MediaBrowser({
           </div>)}
         </div>
         <button className="s-button" disabled={reviewBusy || review.texts.some(v => !v.trim() || v.length > 80) ||
-          review.texts.every((v, i) => v.trim() === review.cues[i].text)} onClick={() => void submitSpeech()}>
+          review.style === review.initialStyle && review.texts.every((v, i) => v.trim() === review.cues[i].text)} onClick={() => void submitSpeech()}>
           {reviewBusy ? t('در حال ثبت…', 'Saving…') : t('ساخت پیش‌نمایش اصلاح‌شده', 'Create revised preview')}
         </button>
       </Modal>}
@@ -1152,7 +1163,7 @@ export function MediaBrowser({
               </button>
               {selectedReel?.hasSpeech && selectedReel.engine === 'local-story' &&
                 <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
-                  {t('اصلاح متن زیرنویس', 'Edit captions')}
+                  {t('متن و ظاهر زیرنویس', 'Caption text and style')}
                 </button>}
               {selectedReel && !selectedReel.engine && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
                 <div className="s-reel-caption-compare">

@@ -174,9 +174,17 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   await expect(factory.reviseStorySpeech(batch.id, 0, 'old', texts)).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id, 0, source, [])).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id, 0, source, texts.map(() => '{override}'))).rejects.toThrow();
-  const revised = await factory.reviseStorySpeech(batch.id, 0, source, texts);
+  await expect(factory.reviseStorySpeech(batch.id,0,source,texts,'bad')).rejects.toThrow();
+  const revised = await factory.reviseStorySpeech(batch.id, 0, source, texts,'box');
   const next = await wait(revised.id, 'preview-ready');
   expect(next.cuts).toEqual(first.cuts);
+  const review = await factory.readStorySpeech(revised.id,0);
+  expect(review.style).toBe('box');
+  const clean = await factory.reviseStorySpeech(revised.id,0,review.hash,texts,'clean');
+  const cleanRow = await wait(clean.id,'preview-ready');
+  expect(cleanRow.cuts).toEqual(next.cuts);
+  expect(cleanRow.modelRequests).toBe(0);
+  expect((await factory.readStorySpeech(clean.id,0)).cues).toEqual(review.cues);
   expect(next.modelRequests).toBe(0);
   expect((await factory.readStorySpeech(revised.id, 0)).cues).toEqual(cues.map((cue, i) => ({ ...cue, text: texts[i] })));
   expect(await digest(await factory.preview(revised.id, 0))).not.toBe(hash);
@@ -192,5 +200,6 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   expect(before.length).toBeGreaterThan(0);
   expect(before.equals(await pcm(await factory.preview(revised.id, 0)))).toBe(true);
   expect(before.equals(await pcm(output))).toBe(true);
+  expect(before.equals(await pcm(await factory.preview(clean.id,0)))).toBe(true);
   for (const input of inputs) expect(await digest(path.join(dir, input.relativePath))).toBe(input.sha256);
 }, 240000);

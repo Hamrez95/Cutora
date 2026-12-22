@@ -1,3 +1,4 @@
+import { storyStyles } from '../shared/studio';
 import { reelUsage } from '../shared/reel-usage';
 import { validateStories } from '../shared/reel-story';
 import { spawn } from 'node:child_process';
@@ -212,15 +213,19 @@ export class ReelFactory {
       if (plan.spec.audioSource === undefined) offset += cut.frames * 40;
     }
     if (!cues.length || cues.length > 1024) return fail();
-    return { review: { hash, cues }, plan, dir: item.dir };
+    return { review: { hash, cues, style:plan.spec.style??"standard" }, plan, dir: item.dir };
   }
 
   async readStorySpeech(id: unknown, index: unknown): Promise<SpeechReview> {
     return (await this.speechSource(id, index)).review;
   }
 
-  async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown): Promise<ReelBatch> {
+  async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown, style?: unknown): Promise<ReelBatch> {
     const { review, plan, dir } = await this.speechSource(id, index);
+    if (style!==undefined) {
+      if (!storyStyles.some(value=>value===style)) throw Error('سبک زیرنویس معتبر نیست.');
+      plan.spec.style=style;
+    }
     if (hash !== review.hash || !Array.isArray(texts) || texts.length !== review.cues.length ||
         !review.cues.every((_, i) => typeof texts[i] === 'string' && texts[i].trim() &&
           texts[i].length <= 80 && !/[{}<>\\\x00-\x1f]/.test(texts[i])))

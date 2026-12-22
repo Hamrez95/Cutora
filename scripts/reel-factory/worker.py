@@ -765,8 +765,21 @@ def shot_cue(frames, label):
     return f"1\n00:00:00,000 --> 00:00:{seconds:02},{remainder * 40:03}\n{label}\n"
 
 
+STORY_STYLES = {
+    "standard": "FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48",
+    "box": "FontName=Tahoma,FontSize=12,BorderStyle=3,OutlineColour=&H301B1214,Outline=2,Shadow=0,MarginV=48",
+    "lime": "FontName=Tahoma,FontSize=11,Bold=1,PrimaryColour=&H007BF7BA,Outline=1,MarginV=48",
+    "outline": "FontName=Tahoma,FontSize=13,Bold=1,Outline=2,Shadow=0,MarginV=48",
+    "cinema": "FontName=Tahoma,FontSize=10,Outline=0.65,Shadow=1,MarginV=60",
+    "clean": "",
+}
+
+
 def render_story(inputs, plan, target, height):
     spec = plan["spec"]
+    style = spec.get("style","standard")
+    if style not in STORY_STYLES:
+        raise NeedsReview("plan-changed")
     aspect = spec.get("aspect", "portrait")
     width = height if aspect == "square" else height * 9 // 16
     if aspect == "landscape":
@@ -805,9 +818,9 @@ def render_story(inputs, plan, target, height):
                 subtitle = shot_cue(cut_info["frames"], safe_label(cut_info["text"]))
             else:
                 subtitle = speech_srt(plan.get("speech", {}).get(str(n), []))
-            if subtitle:
+            if subtitle and style != "clean":
                 Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
-                caption = f",subtitles=line{n}.srt:force_style='FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48,Alignment=2'"
+                caption = f",subtitles=line{n}.srt:force_style='{STORY_STYLES[style]},Alignment=2'"
                 if master is not None and spec.get("speech"):
                     speech_filter = caption
                 else:
