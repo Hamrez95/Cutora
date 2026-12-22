@@ -1,5 +1,39 @@
 # وضعیت اجرای Cutora
 
+## ۲ دی ۱۴۰۵ — #49، تحویل ۰۳ و نسخهٔ قابل آزمایش
+
+- مبدأ ff49ff7، درخت محلی جدا همسان با origin/main. FETCH_HEAD در مسیر اصلی مجوز نوشتن نداشت. docs/Jarvis_Studio_Research دست‌نخورده است. ادغام‌های main با GitHub کنترل شدند. روی Windows 10.0.26300 با Node 24.22.3، Python 3.12.10، Pillow 13.0.0، FFmpeg 9.1 و نسخهٔ بسته 9.0.2، Electron 45.1.0، faster-whisper 1.2.1.
+- #56 2c61fc1، #57 a62d306. PASS رندر شفاف از عمق مش، ۳۲ خروجی MOV از همان ۳ شخصیت و ۱۲ حرکت. به شمار مدل‌های مستقل اضافه نشده‌اند. ۲۷ حلقهٔ قبلی محفوظ. ۵۹ WebP و ۲۹۵۰ فریم آلفا کنترل شد. ۳ لایهٔ مرتب با تنظیم رنگ، زمان، سرعت، مکان، اندازه، اخیر، علاقه‌مندی، حذف و بازگشت. روی A:\workspace\story-smoke\batches\a3e20739-1901-4de4-8bcc-edd7c0b1df5a از چهار کلیپ مصنوعی، کنترل حضور در ۴ زمان هر دو فایل و هش PCM یکسان. تصویر A:\workspace\cal-runtime\layers.png.
+- CAL-020 PASS بستهٔ محلی A:\workspace\CAL01\Cutora-Assets-03.zip با SHA256 برابر 14cb3ba1999d797a7d7b7843c3f5b1e797e46a4d3be14c1fab95da3734abd4f3. ۲۸۷ فایل هش‌شده، CRC، نصب تازه و تکراری، خودداری از حذف نسخهٔ تغییرکرده و حفظ فایل اضافهٔ آزمایشی هنگام حذف گذشت. منشأ و حقوق در فهرست‌ها و scripts/creative/README.md. این بستهٔ دارایی شامل اپ، صداهای جدید و نمونه‌های خط فرمان بعدی نیست.
+- #58 d8748dc. PASS R09 مسیر واقعی روایت، دو یا سه ردیف با تنظیم کانون، ترتیب و یک صدای انتخابی. مرزهای ۶۴۰ و ۱۲۸۰ روی ۱۰۸۰×۱۹۲۰، تست صدای ۹۹۰ هرتز و رد ردیف بی‌صدا. نمونهٔ A:\workspace\CAL-rows-r2\deliverable-01\reel.mp4 با صدای یکسان پیش‌نمایش، ۱۵ ثانیه. قاب‌های تکراری نسخهٔ اول در رندر دوم حذف شدند.
+- #59 ee7876e و #60 29d2427. PASS اجرای مستقل R03 و R05 و نمودار ستونی، خطی، حلقه‌ای و شمارنده. سه تست شامل جلوگیری از نمایش متن مخفی در تایم‌لاین و رویداد، رد دادهٔ خالی و کنترل جمع. مسیرهای A:\workspace\CAL-R03-r2 و CAL-R05 و CAL-charts-r2، هرکدام preset.json و timeline.ass و دو MP4. R03 اطلاعات صفحهٔ واقعی را تشخیص نمی‌دهد. اتصال این قالب‌ها به فرم برنامه باز است.
+- #61 959a860 و #62 bda7d2c. پنج ظاهر عبارتی و نسخهٔ پاک از همان گفتار، حفظ صدا و برش و عدم درخواست مدل تدوین. PASS کنترل PCM و زمان‌ها، آزمون اصلاح نسخهٔ قبلی و ۶ نمونهٔ متن مرجع با عرض ۳۶۰ در A:\workspace\CAL-style-checked\qa.png. در اجرای واقعی Whisper روی نمونهٔ سه ردیف و سه لایه، متن خام ۸ عبارت داشت و «مستقیم» و API غلط بود. آزمون مستقیم PyAV خطای metadata_errors داشت. PCM از FFmpeg با beam 5 و راهنمای متنی نیز دقیق نبود و تنظیمات عوض نشد. شواهد خام A:\workspace\CAL61-proof. برای نمایش، با اسکریپت مستقل A:\workspace\cal61.py از پنج عبارت زمان‌دار مرجع مصنوعی استفاده شد، نه تصحیح خودکار. فایل A:\workspace\CAL61-corrected\deliverable-01\reel.mp4 و proof.png. تحت آزمون پیکسلی، موقعیت زیرنویس از چشم ربات به مرز ردیف جابه‌جا شد. هش PCM هر دو خروجی و پیش‌نمایش برابر ea30ab1b34247f20e8f5cb452d2e54fb73a6081a95d23bd77747f7ca4ece16dc.
+- #63 9764c44. PASS ۱۴ افکت مصنوعی و دو قطعهٔ اصلی ۹۶ و ۱۲۰ BPM، فهرست و هش WAV و ZIP، تست افت موسیقی ۲۳٫۴ dB هنگام پخش تون گفتار و سلامت استریم تصویر. A:\workspace\Cutora-Sounds-01.zip و A:\workspace\CAL-sounds\education.mp4. بازبینی شنیداری انسانی و اتصال UI بازند. گالری شش نمونه در A:\workspace\Cutora-Review-03\index.html و ZIP کنار آن، کنترل CRC. هیچ دارایی خصوصی یا مدل به Git اضافه نشده و تعداد تلاش مدل تدوین نمونه‌ها صفر است.
+- دستورها از A:\workspace\cutora-win، با Python محیط آزمایش و والد دارایی‌ها. بازسازی آلفا باید در مقصد تازه طبق README انجام شود. برای جلوگیری از تکرار، در اینجا دستورهای تست روی خروجی موجود آمده است.
+
+~~~powershell
+$env:CAL_MOTION_TEST='A:\workspace\cal-runtime\assets-r2'
+$env:CAL_TEST_DIR="$env:CAL_MOTION_TEST\Cutora-CAL-01"
+$env:CUTORA_ASSETS=$env:CAL_MOTION_TEST
+$env:CUTORA_STORY_TEST_ROOT='A:\workspace\story-smoke'
+$env:CUTORA_TEST_LAYERS='1'
+$env:CUTORA_SYNTHETIC_SPEECH='A:\workspace\speech-proof\voice1.mp4'
+node node_modules/vite/bin/vite.js build --config vite.test-worker.config.ts
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts tests/creative.test.ts tests/reel-story.test.ts
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts -t 'corrects recognized'
+npm.cmd run typecheck
+node node_modules/vite/bin/vite.js build --config vite.production-smoke.config.ts
+$env:CUTORA_REEL_ROOT='A:\workspace\cal-runtime\Local61\Cutora-ReelFactory'
+$py="$env:CUTORA_REEL_ROOT\win-venv\Scripts\python.exe"
+& $py scripts/reel-factory/test_chatgpt.py
+& $py scripts/reel-factory/test_rows.py
+& $py scripts/creative/test_templates.py
+& $py scripts/creative/test_sound_mix.py
+~~~
+
+- PASS ۱۴ تست Vitest پیش از تغییر سبک و تکرار تست گفتار پس از آن، ۱۵ تست Python و کنترل‌های مستقل بالا. نسخهٔ پوشه‌ای #61 با npm.cmd run package و همان تنظیمات موقت کش Electron و SQLite بخش قبلی، سپس worker.py از #62. مسیر A:\workspace\cal-runtime\Try-Cutora-61.cmd. SQLite عدد ۴۲ داد، مدل محلی و پردازندهٔ بسته با FFmpeg خود بسته کار کردند. در پروفایل جدا، کپی فایل‌های اجرایی آزمون و مدل محلی از story-smoke استفاده شده است. این آزمون پوشش کامل تک‌کلیپ یا نصب پاک ندارد.
+- FAIL اجرای Electron در محیط محدود 0x80000003. NOT RUN تعامل CAL-016 و تست دسترسی، پذیرش Blender و Resolve و نصب پاک. CAL-001، 003 تا 018 و مقیاس تولید نهایی بازند. قدم بعد بررسی Try-Cutora-61.cmd در دسکتاپ عادی، انتخاب ۳ کلیپ آزمون از A:\workspace\CAL-rows-r2 و تعیین programmer.mp4 به عنوان صدای اصلی، پیش‌نمایش، جابه‌جایی لایه و تأیید خروجی، سپس کنترل مدل‌ها در Blender قبل از افزایش تعداد است.
+
 ## ۲ دی ۱۴۰۵ — کتابخانهٔ محلی، #49، نسخهٔ آزمایشی دوم
 
 - مبدأ 0e0213f. شاخهٔ اصلی محلی دارای docs/Jarvis_Studio_Research/ بود و دست‌نخورده ماند. fetch در checkout اصلی با Permission denied روی FETCH_HEAD متوقف شد. درخت کار جدا در A:\workspace\cutora-win با درخت origin/main برابر بود. SHA ادغام‌ها از GitHub تأیید شد.
