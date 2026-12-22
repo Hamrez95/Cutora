@@ -71,3 +71,19 @@ export function validateStories(value: unknown, count: number): Story[] {
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;
 }
+
+// Each story segment is rendered at 25 fps. Fade transitions do not overlap.
+export function storyCueFrames(cuts: ReadonlyArray<{ length: number }>) {
+  let next = 0;
+  return cuts.map(cut => {
+    const start = next;
+    next += Math.round(cut.length * 25);
+    return start;
+  });
+}
+
+export function storyShotAt(starts: number[], seconds: number) {
+  const frame = Math.floor(seconds * 25 + 1e-6);
+  const next = starts.findIndex(start => start > frame);
+  return Math.max(0, (next < 0 ? starts.length : next) - 1);
+}

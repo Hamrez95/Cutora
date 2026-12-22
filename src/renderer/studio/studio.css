@@ -1867,3 +1867,23 @@
 .s-cut-info { display: flex; flex-wrap: wrap; gap: 4px 10px; padding-block: 5px; align-items: baseline; }
 .s-cut-info span { font-variant-numeric: tabular-nums; }
 .s-cut-info bdi { overflow-wrap: anywhere; }
+
+.s-shot-jump {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.s-shot-jump select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  background: var(--s-surface);
+  color: var(--s-text);
+  border: 1px solid var(--s-line);
+  border-radius: 8px;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.s-reel-batch:has(.s-reel-inline-preview) { max-height: min(78vh, 92%); }
