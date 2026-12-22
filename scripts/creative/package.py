@@ -30,7 +30,7 @@ with TemporaryDirectory() as test:
     extra.write_text('keep')
     install(root,tmp,True)
     assert list((tmp/PACK).iterdir())==[extra]
-archive=root.parent/(PACK+'.zip')
+archive=Path(sys.argv[2]) if len(sys.argv)>2 else root.parent/(PACK+'.zip')
 with zipfile.ZipFile(archive,'x',zipfile.ZIP_DEFLATED) as z:
     for name in [*expected,INDEX]:
         z.write(root/name,PACK+'/'+name)
