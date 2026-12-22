@@ -14,6 +14,18 @@ class Templates(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(dict(config,title='{bad}'))
 
+    def test_charts(self):
+        from charts import timeline
+        cfg=json.loads(Path(__file__).with_name('charts.json').read_text(encoding='utf-8-sig'))
+        text,events,frames=timeline(cfg)
+        self.assertEqual(frames,300)
+        self.assertEqual([e['frame'] for e in events],[0,75,150,225])
+        self.assertIn('دادهٔ آزمایشی',text)
+        self.assertIn('}60',text)
+        for bad in [dict(cfg,rows=[]),dict(cfg,pages=['unknown']),dict(cfg,sample=None),
+                    dict(cfg,rows=[dict(row,value=0) for row in cfg['rows']])]:
+            with self.assertRaises(ValueError):timeline(bad)
+
     def test_card_validation(self):
         config=json.loads(Path(__file__).with_name('R05.json').read_text(encoding='utf-8-sig'))
         with self.assertRaises(ValueError):

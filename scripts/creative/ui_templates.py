@@ -161,7 +161,11 @@ def build(cfg):
 
 def make(config,dest):
     cfg=json.loads(Path(config).read_text(encoding="utf-8-sig"))
-    script,events,frames=build(cfg)
+    if 'pages' in cfg:
+        from charts import timeline
+        script,events,frames=timeline(cfg)
+    else:
+        script,events,frames=build(cfg)
     dest=Path(dest).resolve()
     dest.mkdir(parents=True,exist_ok=False)
     (dest/'timeline.ass').write_text(script,encoding='utf8')

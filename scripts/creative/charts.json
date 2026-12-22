@@ -1,0 +1,13 @@
+{
+  "title":"ترکیب آرشیو",
+  "sample":true,
+  "unit":"نما",
+  "rows":[
+    {"name":"آموزش","value":24,"color":"ADFE84"},
+    {"name":"بازسازی","value":17,"color":"A893FF"},
+    {"name":"آشپزی","value":11,"color":"FEAB72"},
+    {"name":"ورزش","value":8,"color":"5BCDE0"}
+  ],
+  "pages":["bar","line","donut","counter"],
+  "seconds":3
+}
