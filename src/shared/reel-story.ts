@@ -8,7 +8,19 @@ export interface Story {
   motion: 'cut' | 'fade';
   captions: boolean;
   speech?: boolean;
+  smart?: boolean;
   shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number }[];
+}
+
+// Metadata is advisory. The worker probes the source again before rendering.
+export function shotWarning(shot: Story['shots'][number], duration?: number | null) {
+  const { offset = 0, seconds } = shot;
+  if (!Number.isFinite(offset) || offset < 0 || offset > 86400) return 'offset';
+  if (seconds !== undefined && (!Number.isFinite(seconds) || seconds < 1.52 || seconds > 15)) return 'length';
+  if (duration == null || !Number.isFinite(duration) || duration <= 0) return null;
+  const frames = Math.floor(duration * 25 / (shot.part === 'all' ? 1 : 2));
+  if (Math.round(offset * 25) + Math.round((seconds ?? 1.52) * 25) > frames) return 'short';
+  return null;
 }
 
 export function proposeStories(files: FolderMedia[], series: boolean, fa: boolean, tags: string[] = []): Story[] {
@@ -39,6 +51,7 @@ export function validateStories(value: unknown, count: number): Story[] {
     if (!story || typeof story.title !== 'string' || !['portrait', 'landscape', 'square'].includes(story.aspect ?? 'portrait') || !story.title.trim() || story.title.length > 90 ||
         !['quick','normal','slow'].includes(story.pace) || !['natural','warm','mono'].includes(story.color)
         || !['cut','fade'].includes(story.motion) || typeof story.captions !== 'boolean'
+        || (story.smart !== undefined && typeof story.smart !== 'boolean')
         || (story.speech !== undefined && typeof story.speech !== 'boolean') || (story.speech && story.captions)
         || !Array.isArray(story.shots) || !story.shots.length || story.shots.length > count) return fail();
     const shots = story.shots.map(({ source, part, text, offset, seconds }) => {
@@ -53,7 +66,7 @@ export function validateStories(value: unknown, count: number): Story[] {
     });
     if (new Set(shots.map(s => s.source)).size !== shots.length) return fail();
     const {title, pace, color, motion, captions} = story;
-    return {title, pace, color, motion, captions, speech:story.speech, shots, aspect:story.aspect};
+    return {title, pace, color, motion, captions, speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

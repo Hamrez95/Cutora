@@ -50,6 +50,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     expect(files).toHaveLength(4);
     const drafts = proposeStories(files, true, true, tags);
     drafts[0].captions = true;
+    drafts[0].smart = true;
     Object.assign(drafts[0].shots[0], { text: 'کاشی Atlas 60 — نصب', seconds: 12, offset: 0 });
     drafts[1].shots.reverse();
     drafts[2].motion = 'fade';
@@ -71,6 +72,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
       throw Error('Story timeout');
     }
     await wait(['preview-ready', 'preview-ready', 'preview-ready']);
+    expect((await factory.status(id)).items[0].cuts?.map(c => c.pick)).toEqual(['manual', 'whole']);
     for (const [i, draft] of drafts.entries()) {
       const { plan } = JSON.parse(await readFile(path.join(batch, 'project-0' + (i + 1) + '.json'), 'utf8'));
       expect(plan.cuts).toHaveLength(draft.shots.length);
@@ -125,8 +127,8 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   const factory = new ReelFactory(root, ffmpeg, path.resolve('scripts/reel-factory/worker.py'));
   const batch = await factory.enqueue(inputs.map(({ assetId }) => ({ folderId, assetId })),
     async (_, id) => inputs.find(input => input.assetId === id)!, undefined, 'default', [{
-      title: 'کاشی', pace: 'normal', color: 'natural', motion: 'fade', captions: false, speech: true,
-      shots: [0, 1].map(source => ({ source, part: 'all', text: '', offset: 0, seconds: source ? 6 : 2 })),
+      title: 'کاشی', pace: 'normal', color: 'natural', motion: 'fade', captions: false, speech: true, smart: true,
+      shots: [0, 1].map(source => ({ source, part: 'all', text: '', seconds: source ? 6 : 2 })),
     }]);
   async function wait(id: string, state: string) {
     for (let i = 0; i < 180; i++) {
