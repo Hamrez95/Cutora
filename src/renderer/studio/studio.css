@@ -1895,3 +1895,12 @@
 .cal-grid { max-height: 220px; overflow: auto; padding: 3px; }
 .cal-grid .s-button { flex-direction: column; height: auto; white-space: normal; font-size: 12px; }
 .cal-picker [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+.cal-shelf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; }
+.cal-shelf :is(img,video) { display: block; width: 100%; max-height: 46vh; object-fit: contain; margin-block: 10px; border-radius: 12px; }
+.cal-list { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow-y: auto; }
+.cal-list .s-button { flex: none; white-space: normal; height: auto; }
+.cal-list [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+@media (max-width: 600px) {
+  .cal-shelf { grid-template-columns: 1fr; }
+  .cal-list { max-height: 22vh; }
+}

@@ -1,3 +1,4 @@
+import library from './creative-index.json';
 import pack from '../../scripts/reel-factory/motion01.json';
 
 export type Overlay = {
@@ -31,4 +32,19 @@ export function normalizeAssetText(input:string) {
 export function findAssets(query:string) {
   const tokens=query.trim().split(/\s+/).map(normalizeAssetText);
   return pack.assets.filter(a => tokens.every(t => normalizeAssetText(a.tags.join(' ') + a.id).includes(t)));
+}
+
+export function suggestAssets(brief:string) {
+  const intent = [
+    {tokens:['api','دیتابیس','پایگاه داده','database','رابط برنامه'], picks:['programmer','laptop','api','server','database','arrow','packet','point','workstation','tech']},
+    {tokens:['یلدا','yalda','مزه‌دونه','mazeduneh'],picks:['gift','pistachio','studio','present']},
+    {tokens:['کاشی','بازسازی','renovation'],picks:['tile','tape','presenter','present']},
+  ];
+  const text = normalizeAssetText(brief);
+  const picks = intent.filter(row => row.tokens.some(t=>text.includes(normalizeAssetText(t)))).flatMap(row=>row.picks);
+  return library.map(row=>{
+    const term = normalizeAssetText(row.title+' '+row.id);
+    const pos = picks.indexOf(row.id);
+    return {...row,rank:term.includes(text)?100:pos>=0?60-pos:0};
+  }).filter(row=>row.rank).sort((a,b)=>b.rank-a.rank);
 }

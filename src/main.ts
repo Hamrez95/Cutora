@@ -1,3 +1,4 @@
+import { resolveCreative } from './main/creative';
 import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
 import { connectPlan, disconnectPlan, planner } from './main/chatgpt-plan';
@@ -325,6 +326,12 @@ function installIpcHandlers(): void {
     const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe',
       app.isPackaged ? path.join(process.resourcesPath, 'worker.py') :
         path.join(app.getAppPath(), 'scripts', 'reel-factory', 'worker.py'));
+    if (action === 'creative-asset') {
+      const library = process.env.CUTORA_ASSETS || path.join(process.env.LOCALAPPDATA,'Cutora-ReelFactory','assets');
+      const asset = await resolveCreative(path.join(library,'Cutora-CAL-01'),payload);
+      if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
+      return asset.bytes;
+    }
     if (action === 'connect') return connectPlan(app.getPath('userData'), url => shell.openExternal(url));
     if (action === 'disconnect') return disconnectPlan();
     if (action === 'usage') return shell.openExternal('https://chatgpt.com/settings/usage');
