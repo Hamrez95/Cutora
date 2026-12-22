@@ -1,5 +1,34 @@
 # وضعیت اجرای Cutora
 
+## ۲ دی ۱۴۰۵ — کتابخانهٔ محلی، #49، نسخهٔ آزمایشی دوم
+
+- مبدأ 0e0213f. شاخهٔ اصلی محلی دارای docs/Jarvis_Studio_Research/ بود و دست‌نخورده ماند. fetch در checkout اصلی با Permission denied روی FETCH_HEAD متوقف شد. درخت کار جدا در A:\workspace\cutora-win با درخت origin/main برابر بود. SHA ادغام‌ها از GitHub تأیید شد.
+- #50 0215497 فهرست و نصب پک اول و لایهٔ MOV، #51 a45d581 سازندهٔ مش و گالری، #52 5b0bad9 دو نمونهٔ محصول و نصب آفلاین، #53 f17d2b0 مرورگر داخل برنامه، #54 1ba1c91 ترکیب اشاره و گفتار. CAL-002 و CAL-019 در #49 تیک دارند. تمام اهداف کمی و پذیرش‌های دیگر بازند.
+- Windows 10.0.26300، Node 24.22.3، Python 3.12.10، Pillow 13.0.0، FFmpeg 9.1 و بسته 9.0.2، Electron 45.1.0. رندر CPU با مش واقعی، z-buffer و تبدیل‌های سلسله‌مراتبی. هیچ مدل تدوین یا سرویس ابری برای تولید خروجی فراخوانی نشد. پنج عبارت با Piper محلی و مجزا از تدوین تولید شد. وزن صوت، رسانه خصوصی و بستهٔ باینری به Git نرفتند.
+- PASS کنترل ۲۷ حلقه در ۱۳۵۰ فریم روی دو زمینه و مرز لوپ، A:\workspace\motion-qa.png. حذف و جایگزینی یک لایه روی داستان با انتخاب شروع، پایان، رنگ، مکان، سرعت و اندازه. اجرای واقعی چهار منبع مصنوعی، ۳ پیش‌نمایش، یک تأیید و خروجی در A:\workspace\story-smoke\batches\49769f7f-7781-475d-ab52-2b46b92e3f70. در ۱ ثانیه قابل مشاهده و در ۳ ثانیه غایب. هش صدای دیکودشده هر دو 89fabb9ffcf8dda2337464c8a896fb1f374d4adca7a5d8d7658a75b342684990. تصویر A:\workspace\cal-proof.png. نمونه از API داخلی تأیید شد، کلیک و پخش در پنجره هنوز تست نشده.
+- PASS پک دوم در A:\workspace\CAL01\revision شامل index.html، inventory.json، ۳ شخصیت، ۱۲ حرکت، ۲۰ شیء، ۳ محیط. ۴۱ GLB شامل ۳ صحنهٔ نمایشی فقط بررسی ساختار، ۱۶ MP4 دیکود کامل، ۳ ریل 720×1280 H.264/AAC در ۲۵fps. final.mp4 پانزده ثانیه، yalda.mp4 بیست ثانیه طرح مفهومی، renovation.mp4 پانزده ثانیه شبیه‌سازی. بازبینی قاب‌ها A:\workspace\CAL01\reels-r2.png و A:\workspace\CAL01\gesture.png. صدای ربات با تغییر زیر و بمی ساخته شد. دهان تابع انرژی صداست و تطبیق واج ندارد. صداهای یلدا و بازسازی ساختهٔ محلی با ۹۶ BPM. حقوق و منشأ در scripts/creative/README.md، inventory.json و scripts/reel-factory/motion01.json.
+- PASS A:\workspace\CAL01\Cutora-CAL-01-r2.zip با SHA256 برابر 42757e72624f2765c3b0574a4dffe013f968ce7c134c48a3e3783d74423dca9b، ۱۳۹ فایل ثبت‌شده و فهرست هش. آزمون CRC، نصب تازه، نصب تکراری، حذف روی پوشهٔ موقت با حفظ فایل نامرتبط. پوشهٔ فعال تست A:\workspace\cal-runtime\assets-r2. ۹ آزمون شامل خواندن ۷۶ فایل از بستهٔ واقعی و جست‌وجوی API، آزمون شناسه تکراری و هش و فایل غایب، typecheck و build رابط موفق. اسکریپت گالری در Node با DOM آزمایشی بررسی شد. فرمان‌های بازسازی کامل در scripts/creative/README.md، نمونهٔ فرمان‌های ویندوز از worktree با Python محیط Reel Factory در PATH و مسیر خروجی تازه در $dest:
+
+~~~powershell
+python scripts/motion-pack/check_loops.py ../Cutora-Motion-01
+python scripts/motion-pack/test_catalog.py
+python scripts/motion-pack/catalog.py ../Cutora-Motion-01 ../story-smoke/assets
+$env:CUTORA_STORY_TEST_ROOT='A:\workspace\story-smoke'
+$env:CUTORA_TEST_OVERLAY='1'
+node node_modules/vite/bin/vite.js build --config vite.test-worker.config.ts
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts -t 'tags four'
+$env:CAL_TEST_DIR='A:\workspace\cal-runtime\assets-r2\Cutora-CAL-01'
+node node_modules/vitest/vitest.mjs run tests/creative.test.ts tests/reel-story.test.ts
+npm.cmd run typecheck
+node node_modules/vite/bin/vite.js build --config vite.production-smoke.config.ts
+python scripts/creative/check.py ../CAL01/revision
+python scripts/creative/package.py ../CAL01/revision ../CAL01/Cutora-CAL-01-r2.zip
+~~~
+
+- PASS npm.cmd run package روی #53 با تنظیم موقت همان electronZipDir تأییدشدهٔ d7810ab و rebuildConfig.onlyModules خالی، سپس بازگردانی تنظیمات. SQLite نسخهٔ بازشده SELECT 42، وجود هر دو انتخابگر و worker و فهرست تأیید شد. FAIL اجرای Try-Cutora.cmd و electron.exe --version هر دو 0x80000003. نصب اصلی و آرشیو واقعی تغییری نکردند. نسخهٔ تست پروفایل تازه دارد و ابزارهای کامل تدوین در آن کپی نشده‌اند.
+- NOT RUN تست دستی و نصب پاک، Resolve نصب است ولی در حال اجرا نبود و پروژهٔ واقعی باز نشد. Blender در مسیرها و رجیستری پیدا نشد و pypi.org خطای DNS داشت. فایل blend ساخته نشده، اسکریپت واردکردن آزموده نشده است. GLBها ریگ مفصلی دارند. بازبینی کیفی Blender و ریگ استخوانی پیش از تکثیر ضروری است. کنترل سه‌بعدی روی فیلم، همهٔ قالب‌های R01 تا R11، چندلایه، صدای اختصاصی برندها و تعدادهای نهایی کامل نیست. انتخاب محلی مبتنی بر قواعد محدود است.
+- گام بعد اجرای A:\workspace\cal-runtime\Try-Cutora.cmd در دسکتاپ معمولی و انتخاب «کتابخانهٔ سه‌بعدی» و «نمونهٔ API»، سپس اجرای دستور Blender مستند روی نسخهٔ کپی بسته با ابزار نصب‌شده و کنترل دوربین‌ها، سایه، نگاه و ریگ پیش از گسترش تولید.
+
 ## ۱ دی ۱۴۰۵ — S07، بستهٔ اول المان‌های متحرک
 
 - روی Windows 10.0.26300 با Python 3.12.10 و Pillow 13.0.0 و FFmpeg 9.1 در A:\workspace\Cutora-Motion-01 اجرا شد. با Python محیط Reel Factory، دستورهای python motion.py و python preview.py و python verify.py را از پوشهٔ خالی حاوی اسکریپت‌های scripts/motion-pack اجرا کنید.
