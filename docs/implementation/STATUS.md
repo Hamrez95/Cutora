@@ -1,5 +1,28 @@
 # وضعیت اجرای Cutora
 
+## ۱ دی ۱۴۰۵ — انتخاب تصویری و بازبینی نماها
+
+- پایهٔ GitHub 44c9f6a با درخت worktree مستقل A:\workspace\cutora-win یکسان بود. fetch در پوشهٔ اصلی به دلیل مجوز FETCH_HEAD ممکن نشد. SHA هر مرج از GitHub بررسی شد. #41 در 387d6ba انتخاب تصویری محلی، دلیل انتخاب، هشدار بخش کوتاه و تنظیمات روایت را اضافه کرد. #42 در a883341 پرش به نما در زمان تدوین‌شده و جداسازی پخش نسخه‌ها را اضافه کرد.
+- پیشرفت RF04 و RF06 و RF07 و S03 جزئی است. شروع دستی از جمله صفر اولویت دارد. اگر نمونه‌ها ناکافی یا مشابه باشند، برش وسط بخش حفظ می‌شود. نور، جزئیات و تغییر تصویر معیار هستند. انتخاب موضوعی یا درک محتوای گفتار در این مرحله انجام نمی‌شود. برای بازبینی متن و خروجی همان برش حفظ می‌شود.
+- PASS روی Windows 10.0.26300، Python 3.12.10، FFmpeg بستهٔ 9.0.2 و سیستم 9.1. ۱۴ تست Python، ۱۰ تست Vitest هدفمند شامل دو اجرای واقعی ویندوز با فیلم مصنوعی و سپس ۵ تست داستان شامل پرش روی مرز فریم، typecheck و ساخت renderer. اولین اجرای یکپارچه به‌دلیل نبود catalog-worker.cjs شکست خورد و پس از ساخت وابستگی گذشت. در تست جداگانه با دو فیلم ۲۵ و ۳۰ فریم و میانهٔ تاریک، شروع‌های ۱ و ۱۰ ثانیه انتخاب شدند. دیکد پیش‌نمایش و خروجی، ثبات SHA256 و صفر تلاش مدل تأیید شد. شواهد در A:\workspace\smart-review-zq3v8q47 و گزارش‌های smart-tests.log و jump-test.log زیر A:\workspace است.
+
+~~~powershell
+$env:CUTORA_REEL_ROOT = "$env:USERPROFILE\AppData\Local\Cutora-ReelFactory"
+$env:PYTHONUTF8 = '1'
+$py = "$env:CUTORA_REEL_ROOT\win-venv\Scripts\python.exe"
+& $py scripts/reel-factory/test_chatgpt.py
+& $py ../smart-proof.py
+$env:CUTORA_STORY_TEST_ROOT='A:\workspace\story-smoke'
+$env:CUTORA_SYNTHETIC_SPEECH='A:\workspace\speech-proof\voice1.mp4'
+node node_modules/vite/bin/vite.js build --config vite.test-worker.config.ts
+node node_modules/vitest/vitest.mjs run tests/chatgpt-plan.test.ts tests/reel-story.test.ts tests/story-windows.integration.test.ts
+node node_modules/vitest/vitest.mjs run tests/reel-story.test.ts
+npm.cmd run typecheck
+node node_modules/vite/bin/vite.js build --config vite.production-smoke.config.ts
+~~~
+
+- NOT RUN آزمون مجدد کل مجموعه، نصب و مشاهدهٔ پنجره. نصاب قبلی شامل #41 و #42 نیست. قدم بعدی در دسکتاپ ایزوله npm.cmd start و بررسی عرض کم و زیاد، «انتخاب تصویری نما»، دلیل بازه‌ها، «رفتن به نما» و تعویض سریع پیش‌نمایش پیش از تأیید است. مانع اجرای قبلی Electron با کد 0x80000003 هنوز تعیین تکلیف نشده است.
+
 ## ۳۰ آذر ۱۴۰۵ — بازبینی متن گفتار داستان
 
 - #39 روی main با 8f69acf مرج شد. اصلاح عبارت‌های فارسی از پیش‌نمایش داستان جدید، ساخت دستهٔ مستقل و تأیید جداگانه اضافه شد. تنها متن از رابط می‌آید. شناسهٔ پروژه، هش طرح، شمار عبارت‌ها و بازه‌ها بررسی می‌شوند. نسخهٔ قبلی و حافظهٔ Whisper تغییر نمی‌کنند. محدودیت فعلی، ویرایش فقط متن در زمان‌های ثابت و فقط در روایت‌های گفتاری تولیدشده با این نسخه است. دقت تشخیص خودکار تغییر نکرد.
