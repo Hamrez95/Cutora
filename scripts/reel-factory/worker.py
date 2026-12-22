@@ -820,7 +820,12 @@ def render_story(inputs, plan, target, height):
                 subtitle = speech_srt(plan.get("speech", {}).get(str(n), []))
             if subtitle and style != "clean":
                 Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
-                caption = f",subtitles=line{n}.srt:force_style='{STORY_STYLES[style]},Alignment=2'"
+                appearance = STORY_STYLES[style]
+                if master is not None and spec.get("speech"):
+                    # Anchor on the lower row seam rather than its subject's eyes.
+                    seam = round(288/count) - 9
+                    appearance = re.sub(r"MarginV=\d+", f"MarginV={seam}", appearance)
+                caption = f",subtitles=line{n}.srt:force_style='{appearance},Alignment=2'"
                 if master is not None and spec.get("speech"):
                     speech_filter = caption
                 else:

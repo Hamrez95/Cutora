@@ -37,6 +37,14 @@ def run(root):
         pcm=array.array('h',sp.check_output(['ffmpeg','-v','error','-i',str(f),'-ac','1','-ar','48000','-f','s16le','-']))
         crossings=sum(a<0<=b for a,b in zip(pcm[4800:52799],pcm[4801:52800]))
         assert abs(crossings-990)<5,crossings
+    # Known fixture text tests placement only. Do not invoke ASR for the synthetic tones.
+    reference=w.story_plan(inputs,dict(spec,speech=True,style='box'))
+    reference['speech']={'2':[[0,1500,'کاشی Atlas 60']]}
+    w.render_story(inputs,reference,root/'captions.mp4',640)
+    gray=sp.check_output(['ffmpeg','-v','error','-ss','0.5','-i',str(root/'captions.mp4'),
+                          '-frames:v','1','-pix_fmt','gray','-f','rawvideo','-'])
+    assert max(gray[390*360:463*360])>200
+    assert max(gray[475*360:566*360])<150
     plan=w.story_plan(inputs,dict(spec,shots=shots[:2],audioSource=0))
     w.render_story(inputs,plan,root/'two.mp4',640)
     try:
