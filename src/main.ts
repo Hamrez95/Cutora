@@ -364,9 +364,9 @@ function installIpcHandlers(): void {
     }
     if (action === 'read-speech' || action === 'revise-speech') {
       if (!payload || typeof payload !== 'object') throw Error('درخواست معتبر نیست.');
-      const { id, index, hash, texts } = payload as Record<string, unknown>;
+      const { id, index, hash, texts, style } = payload as Record<string, unknown>;
       return action === 'read-speech' ? factory.readStorySpeech(id, index)
-        : factory.reviseStorySpeech(id, index, hash, texts);
+        : factory.reviseStorySpeech(id, index, hash, texts, style);
     }
     if (action === 'compare-captions' || action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');

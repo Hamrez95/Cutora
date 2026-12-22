@@ -54,7 +54,10 @@ export interface FolderTransferPlan {
 export type ReelCaptionStyle = 'default' | 'plain' | 'color' | 'fill';
 export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'> | 'clean';
 export interface ReelSource { folderId: string; assetId: string }
+export const storyStyles = ['standard','box','lime','outline','cinema','clean'] as const;
+export type StoryStyle = typeof storyStyles[number];
 export interface SpeechReview {
+  style?: StoryStyle;
   hash: string;
   cues: { startMs: number; endMs: number; text: string }[];
 }
@@ -93,7 +96,7 @@ export interface StudioApi {
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[]): Promise<ReelBatch>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;
