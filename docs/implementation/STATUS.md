@@ -1,5 +1,12 @@
 # وضعیت اجرای Cutora
 
+## ۱ دی ۱۴۰۵ — بستهٔ آزمایشی d7810ab پس از #41 تا #43
+
+- PASS Windows 10.0.26300، Electron 45.1.0، FFmpeg 9.0.2 بسته. npm.cmd run make با همان تنظیم موقت آفلاین electronZipDir و onlyModules و vendorDirectory ثبت‌شده برای make7 و کنترل SHA256 کش. تنظیمات بازگردانده شد. فایل محلی A:\workspace\rc-d7810ab\Cutora-d7810ab-Setup.exe با SHA256 برابر 7CA205C2E7B842FAD9A52421D2F793A313821525844DCAD3BB1B5AAEC889B8A4 و نسخهٔ داخلی 0.2.14. نصب یا منتشر نشد.
+- PASS از A:\workspace\cutora-win اجرای & ../rc-d7810ab/check.ps1 برای 7z t و استخراج، اندازه و هش RELEASES و تطبیق app.asar و worker.py. هر دو متن «رفتن به نما» و «انتخاب تصویری» در JS بسته پیدا شد. اجرای جداگانه با ELECTRON_RUN_AS_NODE=1 و دستور Start-Process .\expanded\lib\net45\Cutora.exe -ArgumentList "$PWD\sqlite.cjs" -Wait از پوشهٔ شواهد، SELECT 42 را در sqlite.txt ثبت کرد. گزارش‌ها در A:\workspace\rc-d7810ab شامل build.log و check.log هستند.
+- FAIL اجرای عادی Try-Cutora.cmd با پروفایل جدا و همچنین electron.exe --version از A و مسیر موقت C هر سه با 0x80000003 بسته شدند. دسترسی Get-WinEvent مجاز نبود. علت قطعی مشخص نیست. NOT RUN نصب تمیز و پذیرش تعاملی.
+- گام بعدی در دسکتاپ عادی ویندوز اجرای A:\workspace\rc-d7810ab\Try-Cutora.cmd است. با دادهٔ مصنوعی، انتخاب تصویری و پرش بین نماها، تغییر نسخه و تأیید خروجی را بررسی کنید. پیش از توزیع نسخهٔ داخلی را افزایش دهید.
+
 ## ۱ دی ۱۴۰۵ — انتخاب تصویری و بازبینی نماها
 
 - پایهٔ GitHub 44c9f6a با درخت worktree مستقل A:\workspace\cutora-win یکسان بود. fetch در پوشهٔ اصلی به دلیل مجوز FETCH_HEAD ممکن نشد. SHA هر مرج از GitHub بررسی شد. #41 در 387d6ba انتخاب تصویری محلی، دلیل انتخاب، هشدار بخش کوتاه و تنظیمات روایت را اضافه کرد. #42 در a883341 پرش به نما در زمان تدوین‌شده و جداسازی پخش نسخه‌ها را اضافه کرد.
