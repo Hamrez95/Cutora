@@ -16,7 +16,9 @@ function still(id,model,w,h){
   const res=spawnSync('ffmpeg',['-v','error','-y','-f','rawvideo','-s',w+'x'+h,'-pix_fmt','rgb24','-i','-','-frames:v','1',id+'.png'],{input:render(model,w,h)});
   if(res.status)throw Error(res.stderr.toString());
 }
-if(action==='motions'){
+if(action==='timeline'){
+  store('demo.json',Array.from({length:375},(_,i)=>frame(i)));
+}else if(action==='motions'){
   for(const id of motions) {
     const name=path.join('motion-'+id+'.mp4');
     if(fs.existsSync(name))continue;

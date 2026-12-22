@@ -35,3 +35,14 @@ for file in root.glob('*.mp4'):
     if duration>2:
         assert streams[1]['codec_type']=='audio' and abs(float(streams[1]['duration'])-duration)<.05
 print('Verified',len(list(root.glob('*.glb'))),'GLB and',len(list(root.glob('*.mp4'))),'videos')
+
+frames=json.loads((root/'demo.json').read_text())
+assert len(frames)==375
+def articulation(start,end,speaker):
+    jaw=speaker+'/neckRig/jaw'
+    return [next(n['s'][1] for n in f['nodes'] if n['id']==jaw) for f in frames[start:end]]
+for start,end,speaker in [(0,75,'programmer'),(150,250,'programmer'),(250,325,'robot')]:
+    values=articulation(start,end,speaker)
+    assert max(values)-min(values)>.02
+assert len(set(articulation(150,250,'robot')))==1
+print('Speech and listener tracks passed')

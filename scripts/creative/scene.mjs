@@ -22,9 +22,12 @@ export function scene(t=0,mode='demo',motion='idle',voice=0){
   function actor(which,x,y,z,act,turn=0){
     const robot=which==='robot',woman=which==='presenter',skin=woman?'cf815e':'f7ae7a',hair=woman?'51213f':'24172e';
     const coat=woman?'d85056':'6352bd';
-    const speak=act==='talk',point=act==='point',shock=act==='surprise',thinking=act==='think';
+    const point=act==='point',speak=act==='talk'||(demo&&point),shock=act==='surprise',thinking=act==='think';
     const blink=act==='blink'?Math.max(0,1-12*Math.abs(t%1-.5)):Math.max(0,1-11*Math.abs(t%3.2-1.6));
-    const gap=speak?.025+.092*(demo?voice:Math.abs(wave(t*2.7))):shock?.083:.014;
+    const energy=speak?(demo?voice:Math.abs(wave(t*2.7))):0;
+    const gap=speak?.011+.067*energy:shock?.083:.014;
+    const mouthWidth=shock?.069:.113+energy*.029*wave(t*3);
+    const reach=demo&&point?ease((t-6)/.46)*ease((10-t)/.52):1;
     const gaze=act==='look'?.05*wave(t*.5):turn*.12;
     const nod=act==='nod'?.17*wave(t*1.5):speak?.05*wave(2*t):0;
     group(which,[x,y+.018*wave(t*.45),z],[0,turn,0],()=>{
@@ -41,10 +44,10 @@ export function scene(t=0,mode='demo',motion='idle',voice=0){
           b('trouser'+h,[h*.26,-1.82,0],[.22,.42,.26],navy);
           b('shoe'+h,[h*.27,-2.25,.085],[.235,.12,.34],cream);
           const lift=h>0&&(point||act==='wave'||act==='present'||thinking);
-          const angle=lift?(point?2.58:thinking?1.18:act==='wave'?2.45+.22*wave(1.7*t):1.56):.25;
+          const angle=lift?(point?.25+reach*(2.49+.041*wave(t)):thinking?1.18:act==='wave'?2.45+.22*wave(1.7*t):1.56):.25;
           group('shoulder'+h,[h*.51,-.85,0],[-.26,0,h*angle],()=>{
             b('sleeve',[0,-.26,0],[.155,.34,.17],coat);
-            group('elbow',[0,-.52,0],[act==='type'?-1.35+.19*wave(t*3+h):thinking&&lift?-1.8:point?-.66:lift?-.26:-.73,0,0],()=>{
+            group('elbow',[0,-.52,0],[act==='type'?-1.35+.19*wave(t*3+h):thinking&&lift?-1.8:point&&lift?-.73+reach*.49:lift?-.26:-.73,0,0],()=>{
               b('cuff',[0,-.17,0],[.137,.21,.155],coat);
               ball('palm',[0,-.42,0],[.149,.176,.145],skin);
               ball('thumb',[-h*.108,-.376,.09],[.074,.095,.072],skin);
@@ -55,7 +58,7 @@ export function scene(t=0,mode='demo',motion='idle',voice=0){
         if(!woman)for(const h of [-1,1])cyl('cord'+h,[h*.14,-.94,.39],[.018,.17,.018],cream);
         else ball('pendant',[0,-.88,.41],[.07,.08,.04],gold);
       }
-      group('neckRig',[0,robot?.11:0,0],[nod-(point?.19:0),.043*wave(t*.4),act==='listen'?.12:thinking?-.16:0],()=>{
+      group('neckRig',[0,robot?.11:0,0],[nod-(point?.19*reach:0),.043*wave(t*.4),act==='listen'?.12:thinking?-.16:0],()=>{
         if(robot){
           b('shell',[0,0,0],[.61,.45,.4],'e4e6f4');
           b('visor',[0,0,.24],[.55,.37,.22],'080e24');
@@ -97,9 +100,9 @@ export function scene(t=0,mode='demo',motion='idle',voice=0){
           b('brow'+h,[h*.264,.214+(shock?.062:thinking&&h>0?.065:0),Z-.046],[.126,.034,.044],
             robot?teal:hair,[0,0,-h*(shock?.25:.095)],robot);
         }
-        if(!robot)ball('lip',[0,-.309,.642],[.173,.094,.035],woman?skin:'cb694e');
-        if(!robot&&speak)ball('tongue',[0,-.332-gap*.31,.683],[.073,gap*.33,.018],'ff8d8a');
-        b('jaw',[0,robot?-.196:-.323,robot?.49:.679],[shock?.069:.124,gap*(robot?.6:1),.025],robot?teal:woman?'902442':'100b21',undefined,robot);
+        if(!robot)ball('lip',[0,-.319,.642],[.16,.037+.054*energy,.035],woman?skin:'cb694e');
+        if(!robot&&speak)ball('tongue',[0,-.324-gap*.41,.705],[.06*energy+.001,gap*.26,.012],'ff8d8a');
+        b('jaw',[0,robot?-.196:-.323,robot?.49:.679],[mouthWidth,gap*(robot?.6:1),.025],robot?teal:woman?'902442':'100b21',undefined,robot);
       });
     });
   }
@@ -305,7 +308,7 @@ export function scene(t=0,mode='demo',motion='idle',voice=0){
       cyl('contact'+i,[x,-1.267,z],[w,.005,w*.78],'663639');
     const chart=demo&&t>=6&&t<10;
     actor('programmer',-.69,-.036,-.1,!demo?'idle':t<3||t>=13?'talk':chart?'point':'listen',.28);
-    actor('robot',.905,-.635,.54,!demo?'idle':t>=3&&t<6?'surprise':t>=10&&t<13?'talk':'listen',-.38);
+    actor('robot',.905,-.635,.54,!demo?'idle':t>=3.28&&t<4.96?'surprise':t>=10&&t<13?'talk':'listen',-.38);
     object('laptop',-1.11,-.855,.829,.704,2.85);
     object('mouse',.066,-1.18,.939,.26,.1);
     camera=mode==='workstation'?[0,0,6.8,46]:t<3?[-.636,.042,5.62-.055*t,42]:t<6?[.963,-.513,4.52-.07*(t-3),42]:
