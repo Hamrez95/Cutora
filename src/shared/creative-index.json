@@ -1,0 +1,268 @@
+[
+  {
+    "id": "programmer",
+    "title": "برنامه‌نویس",
+    "kind": "شخصیت",
+    "file": "programmer",
+    "animated": false
+  },
+  {
+    "id": "robot",
+    "title": "ربات رومیزی",
+    "kind": "شخصیت",
+    "file": "robot",
+    "animated": false
+  },
+  {
+    "id": "presenter",
+    "title": "مجری زن",
+    "kind": "شخصیت",
+    "file": "presenter",
+    "animated": false
+  },
+  {
+    "id": "laptop",
+    "title": "لپ‌تاپ",
+    "kind": "شیء",
+    "file": "laptop",
+    "animated": false
+  },
+  {
+    "id": "phone",
+    "title": "گوشی",
+    "kind": "شیء",
+    "file": "phone",
+    "animated": false
+  },
+  {
+    "id": "monitor",
+    "title": "نمایشگر",
+    "kind": "شیء",
+    "file": "monitor",
+    "animated": false
+  },
+  {
+    "id": "keyboard",
+    "title": "صفحه‌کلید",
+    "kind": "شیء",
+    "file": "keyboard",
+    "animated": false
+  },
+  {
+    "id": "mouse",
+    "title": "ماوس",
+    "kind": "شیء",
+    "file": "mouse",
+    "animated": false
+  },
+  {
+    "id": "headphones",
+    "title": "هدفون",
+    "kind": "شیء",
+    "file": "headphones",
+    "animated": false
+  },
+  {
+    "id": "mic",
+    "title": "میکروفون",
+    "kind": "شیء",
+    "file": "mic",
+    "animated": false
+  },
+  {
+    "id": "server",
+    "title": "سرور",
+    "kind": "شیء",
+    "file": "server",
+    "animated": false
+  },
+  {
+    "id": "database",
+    "title": "پایگاه داده",
+    "kind": "شیء",
+    "file": "database",
+    "animated": false
+  },
+  {
+    "id": "chip",
+    "title": "تراشه",
+    "kind": "شیء",
+    "file": "chip",
+    "animated": false
+  },
+  {
+    "id": "api",
+    "title": "مکعب API",
+    "kind": "شیء",
+    "file": "api",
+    "animated": false
+  },
+  {
+    "id": "cloud",
+    "title": "ابر",
+    "kind": "شیء",
+    "file": "cloud",
+    "animated": false
+  },
+  {
+    "id": "packet",
+    "title": "بستهٔ داده",
+    "kind": "شیء",
+    "file": "packet",
+    "animated": false
+  },
+  {
+    "id": "arrow",
+    "title": "فلش",
+    "kind": "شیء",
+    "file": "arrow",
+    "animated": false
+  },
+  {
+    "id": "bulb",
+    "title": "لامپ",
+    "kind": "شیء",
+    "file": "bulb",
+    "animated": false
+  },
+  {
+    "id": "check",
+    "title": "تأیید",
+    "kind": "شیء",
+    "file": "check",
+    "animated": false
+  },
+  {
+    "id": "tile",
+    "title": "کاشی",
+    "kind": "شیء",
+    "file": "tile",
+    "animated": false
+  },
+  {
+    "id": "tape",
+    "title": "متر",
+    "kind": "شیء",
+    "file": "tape",
+    "animated": false
+  },
+  {
+    "id": "gift",
+    "title": "جعبه هدیه",
+    "kind": "شیء",
+    "file": "gift",
+    "animated": false
+  },
+  {
+    "id": "pistachio",
+    "title": "پسته",
+    "kind": "شیء",
+    "file": "pistachio",
+    "animated": false
+  },
+  {
+    "id": "workstation",
+    "title": "میز کار",
+    "kind": "محیط",
+    "file": "workstation",
+    "animated": false
+  },
+  {
+    "id": "tech",
+    "title": "استیج فناوری",
+    "kind": "محیط",
+    "file": "tech",
+    "animated": false
+  },
+  {
+    "id": "studio",
+    "title": "استودیو محصول",
+    "kind": "محیط",
+    "file": "studio",
+    "animated": false
+  },
+  {
+    "id": "idle",
+    "title": "انتظار",
+    "kind": "حرکت",
+    "file": "motion-idle",
+    "animated": true
+  },
+  {
+    "id": "blink",
+    "title": "پلک",
+    "kind": "حرکت",
+    "file": "motion-blink",
+    "animated": true
+  },
+  {
+    "id": "look",
+    "title": "نگاه",
+    "kind": "حرکت",
+    "file": "motion-look",
+    "animated": true
+  },
+  {
+    "id": "talk",
+    "title": "صحبت",
+    "kind": "حرکت",
+    "file": "motion-talk",
+    "animated": true
+  },
+  {
+    "id": "listen",
+    "title": "شنیدن",
+    "kind": "حرکت",
+    "file": "motion-listen",
+    "animated": true
+  },
+  {
+    "id": "point",
+    "title": "اشاره",
+    "kind": "حرکت",
+    "file": "motion-point",
+    "animated": true
+  },
+  {
+    "id": "type",
+    "title": "تایپ",
+    "kind": "حرکت",
+    "file": "motion-type",
+    "animated": true
+  },
+  {
+    "id": "think",
+    "title": "فکر",
+    "kind": "حرکت",
+    "file": "motion-think",
+    "animated": true
+  },
+  {
+    "id": "surprise",
+    "title": "تعجب",
+    "kind": "حرکت",
+    "file": "motion-surprise",
+    "animated": true
+  },
+  {
+    "id": "nod",
+    "title": "تأیید با سر",
+    "kind": "حرکت",
+    "file": "motion-nod",
+    "animated": true
+  },
+  {
+    "id": "wave",
+    "title": "سلام",
+    "kind": "حرکت",
+    "file": "motion-wave",
+    "animated": true
+  },
+  {
+    "id": "present",
+    "title": "معرفی",
+    "kind": "حرکت",
+    "file": "motion-present",
+    "animated": true
+  }
+]

@@ -1,3 +1,4 @@
+import { CreativeShelf } from './CreativeShelf';
 import { CreativePicker } from './CreativePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -1008,6 +1009,7 @@ export function MediaBrowser({
       )}
       <section className="s-reel-batch">
         <div className="s-selection">
+          <CreativeShelf />
           <button type="button" className="s-button" aria-expanded={historyOpen} aria-controls="reel-history-list" onClick={() => {
             setHistoryOpen(!historyOpen);
             if (!historyOpen && !historyLoading) void refreshHistory();
