@@ -548,6 +548,23 @@ def reconcile_interrupted(status_file, status, *, unauthorized=False):
         save_status(status_file, status)
 
 
+def motion_asset(op):
+    catalog = load_json(str(Path(__file__).with_name("motion01.json")))
+    matches = [a for a in catalog["assets"] if a["id"] == op.get("id")]
+    if (len(matches) != 1 or op.get("version") != catalog["version"]
+            or op.get("sha256") != matches[0]["sha256"]
+            or any(type(op.get(k)) not in (int, float) or not lo <= op[k] <= hi
+                   for k, lo, hi in (("x",0,1), ("y",0,1), ("size",.1,.65), ("speed",.5,2),
+                                     ("start",0,180), ("end",0,180), ("hue",-180,180)))
+            or op["end"] <= op["start"]):
+        raise NeedsReview("plan-changed")
+    library = Path(os.environ.get("CUTORA_ASSETS", ROOT / "assets")) / "motion01"
+    path = (library / matches[0]["render"]).resolve()
+    if path.parent != library.resolve() or not path.is_file() or digest_file(path) != op["sha256"]:
+        raise NeedsReview("asset-missing")
+    return path
+
+
 def story_plan(inputs, spec, locked=None):
     """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
@@ -611,6 +628,10 @@ def story_plan(inputs, spec, locked=None):
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
         if reason:
             cuts[-1]["pick"] = reason
+    if spec.get("overlay") is not None:
+        motion_asset(spec["overlay"])
+        if spec["overlay"]["start"] >= sum(c["frames"] for c in cuts) / 25:
+            raise NeedsReview("story-footage")
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
 
@@ -756,8 +777,22 @@ def render_story(inputs, plan, target, height):
             filters.append(audio + f",aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length}[a{n}]")
             pairs.append(f"[v{n}][a{n}]")
         filters.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[v][a]")
+        op = spec.get("overlay")
+        if op:
+            asset = motion_asset(op)
+            local = Path(tmp) / "overlay.mov"
+            shutil.copyfile(asset, local)
+            if digest_file(local) != op["sha256"]:
+                raise NeedsReview("asset-missing")
+            args.extend(["-stream_loop", "-1", "-i", str(local)])
+            size = 2 * round(min(width, height) * op["size"] / 2)
+            filters.append(f"[{len(pairs)}:v]setpts=PTS/{op['speed']},fps=25,"
+                           f"trim=duration={op['end']-op['start']:.6f},setpts=PTS+{op['start']}/TB,"
+                           f"scale={size}:{size},format=yuva444p,hue=h={op['hue']}[sticker]")
+            filters.append(f"[v][sticker]overlay=x=(W-w)*{op['x']}:y=(H-h)*{op['y']}:"
+                           f"eof_action=pass:enable='gte(t,{op['start']})*lt(t,{op['end']})'[decorated]")
         output = Path(tmp) / "story.mp4"
-        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", "[v]", "-map", "[a]",
+        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", "[decorated]" if op else "[v]", "-map", "[a]",
             "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
             "-movflags", "+faststart", str(output)], cwd=tmp, check=True, timeout=600)
         decode_video(output)

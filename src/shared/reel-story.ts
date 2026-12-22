@@ -1,3 +1,4 @@
+import { validateOverlay, type Overlay } from './creative';
 import type { FolderMedia } from './studio';
 
 export interface Story {
@@ -9,6 +10,7 @@ export interface Story {
   captions: boolean;
   speech?: boolean;
   smart?: boolean;
+  overlay?: Overlay;
   shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number }[];
 }
 
@@ -66,7 +68,7 @@ export function validateStories(value: unknown, count: number): Story[] {
     });
     if (new Set(shots.map(s => s.source)).size !== shots.length) return fail();
     const {title, pace, color, motion, captions} = story;
-    return {title, pace, color, motion, captions, speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
+    return {title, pace, color, motion, captions, overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

@@ -70,7 +70,7 @@ export interface ReelBatch {
     hasSpeech?: boolean;
     cuts?: { source: number; name?: string; pick?: 'manual' | 'whole' | 'similar' | 'visual' | 'sparse' | 'unavailable'; start: number; length: number }[];
     state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
-    reason?: 'story-asr' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
+    reason?: 'asset-missing' | 'story-asr' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
 export interface ReelUsage {

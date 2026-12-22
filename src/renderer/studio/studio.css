@@ -1887,3 +1887,11 @@
   text-overflow: ellipsis;
 }
 .s-reel-batch:has(.s-reel-inline-preview) { max-height: min(78vh, 92%); }
+
+.cal-picker { min-width: 0; border-block: 1px solid var(--s-line); padding: 10px 0; }
+.cal-picker summary { cursor: pointer; font-weight: 600; }
+.cal-controls, .cal-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,108px),1fr)); gap: 8px; margin-block: 10px; }
+.cal-controls :is(input,select) { width: 100%; min-width: 0; }
+.cal-grid { max-height: 220px; overflow: auto; padding: 3px; }
+.cal-grid .s-button { flex-direction: column; height: auto; white-space: normal; font-size: 12px; }
+.cal-picker [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
