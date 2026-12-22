@@ -1,4 +1,4 @@
-import { resolveCreative } from './main/creative';
+import { resolveCreative, motionThumbnail } from './main/creative';
 import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
 import { connectPlan, disconnectPlan, planner } from './main/chatgpt-plan';
@@ -326,8 +326,9 @@ function installIpcHandlers(): void {
     const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe',
       app.isPackaged ? path.join(process.resourcesPath, 'worker.py') :
         path.join(app.getAppPath(), 'scripts', 'reel-factory', 'worker.py'));
-    if (action === 'creative-asset') {
+    if (action === 'creative-asset' || action === 'motion-thumb') {
       const library = process.env.CUTORA_ASSETS || path.join(process.env.LOCALAPPDATA,'Cutora-ReelFactory','assets');
+      if (action === "motion-thumb") return motionThumbnail(library,payload);
       const asset = await resolveCreative(path.join(library,'Cutora-CAL-01'),payload);
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;

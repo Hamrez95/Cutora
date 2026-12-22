@@ -1,0 +1,488 @@
+{
+  "version": "1.0.0",
+  "schema": 1,
+  "source": "scripts/creative/scene.mjs",
+  "origin": "Cutora",
+  "license": {
+    "author": "Cutora",
+    "commercial": "Cutora productions",
+    "rawRedistribution": false,
+    "attribution": false
+  },
+  "style": "soft-low-poly",
+  "fps": 25,
+  "size": [
+    512,
+    512
+  ],
+  "seconds": 2,
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "safeBounds": [
+    0.05,
+    0.05,
+    0.95,
+    0.95
+  ],
+  "parameters": [
+    "speed",
+    "hue",
+    "x",
+    "y",
+    "size",
+    "start",
+    "end"
+  ],
+  "assets": [
+    {
+      "id": "programmer-idle",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "انتظار",
+        "programmer",
+        "idle"
+      ],
+      "render": "programmer-idle.mov",
+      "sha256": "7f7f62e1d4472e6e15ad4e06586ba8bc46a37557ce486381d8e7e5d8943243b1",
+      "thumbnail": "programmer-idle.webp",
+      "thumbnailHash": "9b455255370d0a2060b5edd0a211b745b70ccec4fa29c8ad934a55235ef476e0"
+    },
+    {
+      "id": "programmer-blink",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "پلک",
+        "programmer",
+        "blink"
+      ],
+      "render": "programmer-blink.mov",
+      "sha256": "e401bfd00eeb19775ca18b549236951ac08e5a76d58bd51341bdf29a9618443f",
+      "thumbnail": "programmer-blink.webp",
+      "thumbnailHash": "e55d876c2ed7a86b35d37011b87459234cea2354a808c4291f3d59fe24feb323"
+    },
+    {
+      "id": "programmer-look",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "نگاه",
+        "programmer",
+        "look"
+      ],
+      "render": "programmer-look.mov",
+      "sha256": "c2c65debe6817dc48c53fdb9d63116b207e6263a1a4cc7a6882bb6843f5441b7",
+      "thumbnail": "programmer-look.webp",
+      "thumbnailHash": "4e3dd9ed3ac51c28789160c0e87988580d5ea793f24b26e7783978bd250f789c"
+    },
+    {
+      "id": "programmer-talk",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "صحبت",
+        "programmer",
+        "talk"
+      ],
+      "render": "programmer-talk.mov",
+      "sha256": "31b1c6124d05a1605883534469de21c7852de64b557316bef660c4eb24b54f05",
+      "thumbnail": "programmer-talk.webp",
+      "thumbnailHash": "7648bfa3a64fd164be7cd6a42a264670dd2e3d74129a19796c09ce84360d6edd"
+    },
+    {
+      "id": "programmer-listen",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "شنیدن",
+        "programmer",
+        "listen"
+      ],
+      "render": "programmer-listen.mov",
+      "sha256": "04f33cf2249c634396b4af1e996bae7a24e425e90339e7d0f8008d34b88bb0a1",
+      "thumbnail": "programmer-listen.webp",
+      "thumbnailHash": "29b23e092b95992fe347617c13f227ca34d586441b0e7fdc5a514fee5c14a6b4"
+    },
+    {
+      "id": "programmer-point",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "اشاره",
+        "programmer",
+        "point"
+      ],
+      "render": "programmer-point.mov",
+      "sha256": "beffd4d155de33d1daee4a2a3855644d5b27496416b150a8e78be603fd1c3881",
+      "thumbnail": "programmer-point.webp",
+      "thumbnailHash": "05816e447ba08f03eba6fa5df9e1f1b681fa9e4d003cd4a7f658aa40d50757aa"
+    },
+    {
+      "id": "programmer-type",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "تایپ",
+        "programmer",
+        "type"
+      ],
+      "render": "programmer-type.mov",
+      "sha256": "19bde4291e584f0198c902f53c8b3afe7dba94fa56f7370a1806036f1fb36436",
+      "thumbnail": "programmer-type.webp",
+      "thumbnailHash": "e45fbad597a6f0484d9ce2d06e5dc60af3ac8a97dc39f667758570cd49211911"
+    },
+    {
+      "id": "programmer-think",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "فکر",
+        "programmer",
+        "think"
+      ],
+      "render": "programmer-think.mov",
+      "sha256": "0a6ba75c1ead625ff54d5ed13a766c59b85651df96cee02f16c37f7790037488",
+      "thumbnail": "programmer-think.webp",
+      "thumbnailHash": "0a34d47e7e5ca4018c03cb233b6d658b1d098ca5296f899486064cae81089cba"
+    },
+    {
+      "id": "programmer-surprise",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "تعجب",
+        "programmer",
+        "surprise"
+      ],
+      "render": "programmer-surprise.mov",
+      "sha256": "abbc6c1a39b85572034ef25a226750d470547cb938e89fa8d6c6d52a4dd0e217",
+      "thumbnail": "programmer-surprise.webp",
+      "thumbnailHash": "b076acd747b0a72a66988f39fb56c3fc3dbd7d23825a1cd4d805486def5975f4"
+    },
+    {
+      "id": "programmer-nod",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "تأیید",
+        "programmer",
+        "nod"
+      ],
+      "render": "programmer-nod.mov",
+      "sha256": "db65e2386ef4e594b3650a786ea20cbd7aba697bb94cbb691b755c536edcb283",
+      "thumbnail": "programmer-nod.webp",
+      "thumbnailHash": "255e8b5708717dc3d8640d0f81969e0efb8a54ce4146dd6dc6dc05bd71598000"
+    },
+    {
+      "id": "programmer-wave",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "سلام",
+        "programmer",
+        "wave"
+      ],
+      "render": "programmer-wave.mov",
+      "sha256": "461274f96e57ff3a51c75da625afed25b0a0d378e9887955e2e15c2375321e9a",
+      "thumbnail": "programmer-wave.webp",
+      "thumbnailHash": "82d50ac870eb501b37535b7b625c2242e4be7c62ce6f74fd9ccf0e3773435d1a"
+    },
+    {
+      "id": "programmer-present",
+      "type": "3d",
+      "tags": [
+        "برنامه‌نویس",
+        "معرفی",
+        "programmer",
+        "present"
+      ],
+      "render": "programmer-present.mov",
+      "sha256": "d7c59a9dfddc767b5dd141adecde9c29e323c530dcdf821591a954ae75fe0978",
+      "thumbnail": "programmer-present.webp",
+      "thumbnailHash": "2ad83594247ba9ef93544e40f3a2c0acdd6cf86f6f07cf87ba4592e4c1d6fd1b"
+    },
+    {
+      "id": "robot-idle",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "انتظار",
+        "robot",
+        "idle"
+      ],
+      "render": "robot-idle.mov",
+      "sha256": "e26b421da5cd5a39e5d140cf52078283ba764ff351960c6e529b4feb98f91afa",
+      "thumbnail": "robot-idle.webp",
+      "thumbnailHash": "9fe7dcd1180729e32c78d710c159794ed889c10437d5dee46772978a23fd164c"
+    },
+    {
+      "id": "robot-blink",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "پلک",
+        "robot",
+        "blink"
+      ],
+      "render": "robot-blink.mov",
+      "sha256": "39a2f2cc352f0245e66fd0c5eceb22797a085ca70a90f94b3f329f150d2e599f",
+      "thumbnail": "robot-blink.webp",
+      "thumbnailHash": "002d517c410270e4b3551aae89514f5368510b589e9d460a03d75313af0437da"
+    },
+    {
+      "id": "robot-look",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "نگاه",
+        "robot",
+        "look"
+      ],
+      "render": "robot-look.mov",
+      "sha256": "b2484f721ddec801ff47b68c7d9327dfa086fd038d28cd83210ce3e41bf69158",
+      "thumbnail": "robot-look.webp",
+      "thumbnailHash": "98d7905df2da979843b9e7b5c01a9db2d7b17e11329baf5f6c36289cb8558ec7"
+    },
+    {
+      "id": "robot-talk",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "صحبت",
+        "robot",
+        "talk"
+      ],
+      "render": "robot-talk.mov",
+      "sha256": "1637397692389f3b25c07e5db76e59e667f59da205c27f1adebbe3bc0b1d7a76",
+      "thumbnail": "robot-talk.webp",
+      "thumbnailHash": "6629c4d0c325e0a3c7b24a9950f3f87e0ee96308280fa9230b3ec9277dca89d0"
+    },
+    {
+      "id": "robot-listen",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "شنیدن",
+        "robot",
+        "listen"
+      ],
+      "render": "robot-listen.mov",
+      "sha256": "d976136aff79e2bbfb82926d5ae2c795e38901065705766278c3ddab6573bea5",
+      "thumbnail": "robot-listen.webp",
+      "thumbnailHash": "da5cc8a7f5fe0328d8914cf1b2e8b803f83dda0b1ca76b6a23de2624f13910d2"
+    },
+    {
+      "id": "robot-think",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "فکر",
+        "robot",
+        "think"
+      ],
+      "render": "robot-think.mov",
+      "sha256": "700a0c94e0b0e488ec6a0d14f5c7dd2cef35ce59d91c889afdae74671319c026",
+      "thumbnail": "robot-think.webp",
+      "thumbnailHash": "5d09d59b3a3cff17d52bd501c88201fdef7931ff53ae10f1207e337019c6a94c"
+    },
+    {
+      "id": "robot-surprise",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "تعجب",
+        "robot",
+        "surprise"
+      ],
+      "render": "robot-surprise.mov",
+      "sha256": "4fcd9a7a0d8affe47cc0406c94eab2fd6b957c321a92f8699afad5246ae03768",
+      "thumbnail": "robot-surprise.webp",
+      "thumbnailHash": "d672875219d5cdbc2f90242acdb70748baa40792ada2a806e714c5634b5f9b19"
+    },
+    {
+      "id": "robot-nod",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "تأیید",
+        "robot",
+        "nod"
+      ],
+      "render": "robot-nod.mov",
+      "sha256": "15236eac5f8ce1e3de925bd355620ddc5014ab1d2ef562d0f27c66adf3c101f7",
+      "thumbnail": "robot-nod.webp",
+      "thumbnailHash": "f855461498cff8a2d2c2bead48aaadd8dfcc1827fa20b8491f036891625126d3"
+    },
+    {
+      "id": "presenter-idle",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "انتظار",
+        "presenter",
+        "idle"
+      ],
+      "render": "presenter-idle.mov",
+      "sha256": "78e0a8ea39d2586585958dc36ae6f951d94bdb2b728fda9f9ab8770d0c7814cd",
+      "thumbnail": "presenter-idle.webp",
+      "thumbnailHash": "89f6a87ca5602fddbf9eb7acc9120311c0062fefca79a12862cc5d8787019eed"
+    },
+    {
+      "id": "presenter-blink",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "پلک",
+        "presenter",
+        "blink"
+      ],
+      "render": "presenter-blink.mov",
+      "sha256": "1bce27678e2ca6a6151544056ec4c1be0564cbba6dc1399595f06f91a36728f8",
+      "thumbnail": "presenter-blink.webp",
+      "thumbnailHash": "665e458588b4136543244e792b82228d28c2bb78c047fa161a86dbef06af0971"
+    },
+    {
+      "id": "presenter-look",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "نگاه",
+        "presenter",
+        "look"
+      ],
+      "render": "presenter-look.mov",
+      "sha256": "434fc14f9651c78f7917a968c05ab261fe843c2545904119c4e66fb7d60d471e",
+      "thumbnail": "presenter-look.webp",
+      "thumbnailHash": "d59d0aa48dc6c1aa52c98f463ec742372463bbba08be9d1d6528facddcc9b6d4"
+    },
+    {
+      "id": "presenter-talk",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "صحبت",
+        "presenter",
+        "talk"
+      ],
+      "render": "presenter-talk.mov",
+      "sha256": "8d5f1ab0c8f0e349b3b5d1f6df31e14da83ee2d399033d0e1d206000f4a61f99",
+      "thumbnail": "presenter-talk.webp",
+      "thumbnailHash": "5bad05f4b9618065d9c839952937c5119b7c425ab210a8914685f070d9fc2d12"
+    },
+    {
+      "id": "presenter-listen",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "شنیدن",
+        "presenter",
+        "listen"
+      ],
+      "render": "presenter-listen.mov",
+      "sha256": "07fbac90b334f78b831f1218074c06dcdc0c971dc3168527e0cc3d9bcfbb0b18",
+      "thumbnail": "presenter-listen.webp",
+      "thumbnailHash": "cc350810e5555c91df1bb3d3be9c51c6e98dda1fdd75ddeaf8281ab441c8ed5e"
+    },
+    {
+      "id": "presenter-point",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "اشاره",
+        "presenter",
+        "point"
+      ],
+      "render": "presenter-point.mov",
+      "sha256": "65498d3df014ca10d4b4ab2cfe9a58b7635f4939650bdd5b324aeec95f9a2f15",
+      "thumbnail": "presenter-point.webp",
+      "thumbnailHash": "c05215195e8b183321b34a07fbf06519277f765fdb5b176978db5f1652db1470"
+    },
+    {
+      "id": "presenter-type",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "تایپ",
+        "presenter",
+        "type"
+      ],
+      "render": "presenter-type.mov",
+      "sha256": "a657f4bea9550550456a7242f5fe77777549656d835320e9421156d6b7cfd726",
+      "thumbnail": "presenter-type.webp",
+      "thumbnailHash": "e251c258d598c89a2ad29585e39058bc9b299bb67ada1f6e0bf703cb4c336532"
+    },
+    {
+      "id": "presenter-think",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "فکر",
+        "presenter",
+        "think"
+      ],
+      "render": "presenter-think.mov",
+      "sha256": "bd03d3c23bfcf9eebf304b16be2c609b02bec6afa90f44903395418acce92007",
+      "thumbnail": "presenter-think.webp",
+      "thumbnailHash": "579fa6e9b58829d0dbd97373387cbdd0417d2b48af3e6ea92ee22dd752c4c8dc"
+    },
+    {
+      "id": "presenter-surprise",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "تعجب",
+        "presenter",
+        "surprise"
+      ],
+      "render": "presenter-surprise.mov",
+      "sha256": "5ffb1fd35dac0ac1b250b6a98c28774a27a9c08d260d24ebdde8c67cd063f624",
+      "thumbnail": "presenter-surprise.webp",
+      "thumbnailHash": "b6b8724eb425654e28c08a2c6d784951c554d028788f4c335dba4d6bf37d4119"
+    },
+    {
+      "id": "presenter-nod",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "تأیید",
+        "presenter",
+        "nod"
+      ],
+      "render": "presenter-nod.mov",
+      "sha256": "ebe424e0cc92518a3d1390dd5c31b0e6869152ce4f4eee79dc0bf1d1b0d26b65",
+      "thumbnail": "presenter-nod.webp",
+      "thumbnailHash": "e84b22f4248b29491afe624141f6bc1958ab775fb8954ba956b10d39ec9f7815"
+    },
+    {
+      "id": "presenter-wave",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "سلام",
+        "presenter",
+        "wave"
+      ],
+      "render": "presenter-wave.mov",
+      "sha256": "53e8f44faa72fbccb81c6a582d8d25af71765399375a3ec145f9a23463665f49",
+      "thumbnail": "presenter-wave.webp",
+      "thumbnailHash": "9e3926fbb614290f3c5849fd7c1aa64dd248935c7bdab8aa9f1b9e65028fa21a"
+    },
+    {
+      "id": "presenter-present",
+      "type": "3d",
+      "tags": [
+        "مجری",
+        "معرفی",
+        "presenter",
+        "present"
+      ],
+      "render": "presenter-present.mov",
+      "sha256": "d7ad669bc1a72466d738b77cb522ea230422ca8cd2200379b0af891eed8d1ccf",
+      "thumbnail": "presenter-present.webp",
+      "thumbnailHash": "cf2f994cdb5f3e2fcefbfa8408d2a92d14512205b42bafa6dd053ed2b2afd4e8"
+    }
+  ]
+}

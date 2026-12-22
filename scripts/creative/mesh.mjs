@@ -27,10 +27,10 @@ const mul=(a,b)=>a.map((_,i)=>{
   const k=i&3,j=i-k;
   return a[j]*b[k]+a[j+1]*b[k+4]+a[j+2]*b[k+8]+(k===3?a[j+3]:0);
 });
-export function render({nodes,camera,background},width,height){
+export function render({nodes,camera,background},width,height,transparent=false){
   const rgb=Buffer.alloc(width*height*3),depth=new Float32Array(width*height);
   const [cx,cy,cz,fov]=camera, F=height/(2*Math.tan(fov*Math.PI/360));
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  if(!transparent)for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     let i=(y*width+x)*3;
     const r=Math.exp(-((x/width-.5)**2*4+(y/height-.47)**2*6));
     for(let k=0;k<3;k++)rgb[i+k]=background[k]+background[k+3]*r;
@@ -81,5 +81,11 @@ export function render({nodes,camera,background},width,height){
       }
     }
   }
-  return rgb;
+  if(!transparent)return rgb;
+  // Coverage comes from mesh depth. Black details never become transparent.
+  const rgba=Buffer.alloc(width*height*4);
+  for(let i=0;i<depth.length;i++)if(depth[i]){
+    rgba[i*4]=rgb[i*3];rgba[i*4+1]=rgb[i*3+1];rgba[i*4+2]=rgb[i*3+2];rgba[i*4+3]=255;
+  }
+  return rgba;
 }

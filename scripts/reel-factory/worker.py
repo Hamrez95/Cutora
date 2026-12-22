@@ -549,7 +549,8 @@ def reconcile_interrupted(status_file, status, *, unauthorized=False):
 
 
 def motion_asset(op):
-    catalog = load_json(str(Path(__file__).with_name("motion01.json")))
+    pack = "motion3d" if op.get("id","").startswith(("programmer-", "presenter-", "robot-")) else "motion01"
+    catalog = load_json(str(Path(__file__).with_name(pack + ".json")))
     matches = [a for a in catalog["assets"] if a["id"] == op.get("id")]
     if (len(matches) != 1 or op.get("version") != catalog["version"]
             or op.get("sha256") != matches[0]["sha256"]
@@ -558,11 +559,22 @@ def motion_asset(op):
                                      ("start",0,180), ("end",0,180), ("hue",-180,180)))
             or op["end"] <= op["start"]):
         raise NeedsReview("plan-changed")
-    library = Path(os.environ.get("CUTORA_ASSETS", ROOT / "assets")) / "motion01"
+    library = Path(os.environ.get("CUTORA_ASSETS", ROOT / "assets")) / pack
     path = (library / matches[0]["render"]).resolve()
     if path.parent != library.resolve() or not path.is_file() or digest_file(path) != op["sha256"]:
         raise NeedsReview("asset-missing")
     return path
+
+
+def motion_layers(spec):
+    layers = spec.get("layers", [])
+    if not isinstance(layers, list) or len(layers) > 3 or (layers and "overlay" in spec):
+        raise NeedsReview("plan-changed")
+    if spec.get("overlay") is not None:
+        layers = [spec["overlay"]]
+    if any(not isinstance(op, dict) or not isinstance(op.get("id"), str) for op in layers):
+        raise NeedsReview("plan-changed")
+    return layers
 
 
 def story_plan(inputs, spec, locked=None):
@@ -628,9 +640,9 @@ def story_plan(inputs, spec, locked=None):
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
         if reason:
             cuts[-1]["pick"] = reason
-    if spec.get("overlay") is not None:
-        motion_asset(spec["overlay"])
-        if spec["overlay"]["start"] >= sum(c["frames"] for c in cuts) / 25:
+    for layer in motion_layers(spec):
+        motion_asset(layer)
+        if layer["start"] >= sum(c["frames"] for c in cuts) / 25:
             raise NeedsReview("story-footage")
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
@@ -777,22 +789,23 @@ def render_story(inputs, plan, target, height):
             filters.append(audio + f",aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length}[a{n}]")
             pairs.append(f"[v{n}][a{n}]")
         filters.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[v][a]")
-        op = spec.get("overlay")
-        if op:
+        video_out = "[v]"
+        for layer, op in enumerate(motion_layers(spec)):
             asset = motion_asset(op)
-            local = Path(tmp) / "overlay.mov"
+            local = Path(tmp) / f"overlay-{layer}.mov"
             shutil.copyfile(asset, local)
             if digest_file(local) != op["sha256"]:
                 raise NeedsReview("asset-missing")
             args.extend(["-stream_loop", "-1", "-i", str(local)])
             size = 2 * round(min(width, height) * op["size"] / 2)
-            filters.append(f"[{len(pairs)}:v]setpts=PTS/{op['speed']},fps=25,"
+            filters.append(f"[{len(pairs)+layer}:v]setpts=PTS/{op['speed']},fps=25,"
                            f"trim=duration={op['end']-op['start']:.6f},setpts=PTS+{op['start']}/TB,"
-                           f"scale={size}:{size},format=yuva444p,hue=h={op['hue']}[sticker]")
-            filters.append(f"[v][sticker]overlay=x=(W-w)*{op['x']}:y=(H-h)*{op['y']}:"
-                           f"eof_action=pass:enable='gte(t,{op['start']})*lt(t,{op['end']})'[decorated]")
+                           f"scale={size}:{size},format=yuva444p,hue=h={op['hue']}[sticker{layer}]")
+            filters.append(f"{video_out}[sticker{layer}]overlay=x=(W-w)*{op['x']}:y=(H-h)*{op['y']}:"
+                           f"eof_action=pass:enable='gte(t,{op['start']})*lt(t,{op['end']})'[decorated{layer}]")
+            video_out = f"[decorated{layer}]"
         output = Path(tmp) / "story.mp4"
-        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", "[decorated]" if op else "[v]", "-map", "[a]",
+        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", video_out, "-map", "[a]",
             "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
             "-movflags", "+faststart", str(output)], cwd=tmp, check=True, timeout=600)
         decode_video(output)

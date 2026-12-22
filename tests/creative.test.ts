@@ -35,3 +35,25 @@ it.skipIf(!process.env.CAL_TEST_DIR)('checks every installed preview and GLB bef
     }
   }
 });
+import {motionItems} from '../src/shared/creative';
+import {motionThumbnail} from '../src/main/creative';
+import {validateStories} from '../src/shared/reel-story';
+
+it('accepts three ordered layers, rejects spoofed assets and ambiguous older plans',()=>{
+  const layers=['robot-talk','programmer-point','presenter-wave'].map(id=>chooseAsset(id));
+  const spec={title:'Demo',color:'natural',pace:'normal',captions:false,motion:'cut',layers,
+    shots:[0,1].map(source=>({source,text:'',part:'all'}))};
+  expect(validateStories([spec],2)[0].layers).toEqual(layers);
+  expect(()=>validateStories([{...spec,layers:[...layers,layers[0]]}],2)).toThrow();
+  expect(()=>validateStories([{...spec,overlay:layers[0]}],2)).toThrow();
+  expect(()=>validateStories([{...spec,layers:[{...layers[1],sha256:layers[0].sha256}]}],2)).toThrow();
+});
+
+it.skipIf(!process.env.CAL_MOTION_TEST)('validates animated previews for all installed motions',async()=>{
+  expect(new Set(motionItems.map(m=>m.id)).size).toBe(59);
+  for(const item of motionItems){
+    const data=await motionThumbnail(process.env.CAL_MOTION_TEST!,item.id);
+    expect(data.toString('ascii',8,12)).toBe('WEBP');
+  }
+  await expect(motionThumbnail(process.env.CAL_MOTION_TEST!,'../test')).rejects.toThrow();
+});

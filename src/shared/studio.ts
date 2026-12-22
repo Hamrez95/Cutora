@@ -89,6 +89,7 @@ export interface StudioApi {
   chatGPTUsage(): Promise<void>;
   sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle, stories?: import('./reel-story').Story[]): Promise<ReelBatch>;
   controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
+  motionThumbnail(id:string):Promise<Uint8Array>;
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;

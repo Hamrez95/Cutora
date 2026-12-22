@@ -11,6 +11,7 @@ export interface Story {
   speech?: boolean;
   smart?: boolean;
   overlay?: Overlay;
+  layers?: Overlay[];
   shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number }[];
 }
 
@@ -68,7 +69,8 @@ export function validateStories(value: unknown, count: number): Story[] {
     });
     if (new Set(shots.map(s => s.source)).size !== shots.length) return fail();
     const {title, pace, color, motion, captions} = story;
-    return {title, pace, color, motion, captions, overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
+    if (story.layers !== undefined && (!Array.isArray(story.layers) || story.layers.length > 3 || story.overlay !== undefined)) return fail();
+    return {title, pace, color, motion, captions, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

@@ -50,7 +50,8 @@
       "render": "Miso-wave.mov",
       "thumbnail": "Miso-wave.png",
       "sha256": "bc639b0af470417e0c51084bf63311ca5917c8dca0c9e40375f752840859a5f1",
-      "thumbnailHash": "311d28fabb2f1671f0440b216d36a8a21286de9d3bae252e41fb1ba756f29a74"
+      "thumbnailHash": "311d28fabb2f1671f0440b216d36a8a21286de9d3bae252e41fb1ba756f29a74",
+      "animationHash": "796d2d12151e6a252f341c641f007fc698add0a78e3363c89dfc6067583467b7"
     },
     {
       "id": "Miso-point",
@@ -64,7 +65,8 @@
       "render": "Miso-point.mov",
       "thumbnail": "Miso-point.png",
       "sha256": "a26e76f3d9a82576721517712683783d9f5791e4c7dfaa2a0ab509882071f055",
-      "thumbnailHash": "50b6cbb6e5da25e2b2bee29dd91508f6ed16072661a87f20903f382ee6f37878"
+      "thumbnailHash": "50b6cbb6e5da25e2b2bee29dd91508f6ed16072661a87f20903f382ee6f37878",
+      "animationHash": "8b605930af4e5955d9ac9790a54b13eca4e5d3a02eb7dac18cd35a3fe53b2f0b"
     },
     {
       "id": "Miso-jump",
@@ -78,7 +80,8 @@
       "render": "Miso-jump.mov",
       "thumbnail": "Miso-jump.png",
       "sha256": "72dbc8832aa4a48c8388ce7d36c341709d8c6fd118116ef2d4b8a1c8360d2a8b",
-      "thumbnailHash": "a8b7770348929755d43bbb2c0369d2fa072bdbc8216f8ddc62f8b139447e1755"
+      "thumbnailHash": "a8b7770348929755d43bbb2c0369d2fa072bdbc8216f8ddc62f8b139447e1755",
+      "animationHash": "40d4a3c4de19341593d3588ec4d50bf5e28634d106ea9ca08229c6bc6d81a319"
     },
     {
       "id": "Pico-wave",
@@ -92,7 +95,8 @@
       "render": "Pico-wave.mov",
       "thumbnail": "Pico-wave.png",
       "sha256": "c68cc23c8d5308853c079e9286d2cb600de5a08012b578836bd41b5ade5ad816",
-      "thumbnailHash": "28c54629b815dba9e8e78623653b22273035b0d554e1c209e69b1c6991f955cc"
+      "thumbnailHash": "28c54629b815dba9e8e78623653b22273035b0d554e1c209e69b1c6991f955cc",
+      "animationHash": "5cd296b59ee53b7914f7176b34ab9a84ac93aac5aa9f9e5287da7b3f05e8cc7d"
     },
     {
       "id": "Pico-point",
@@ -106,7 +110,8 @@
       "render": "Pico-point.mov",
       "thumbnail": "Pico-point.png",
       "sha256": "f8a308202f3c475050099d1d22fdf2ce7f68636b0b8afe024097dccd6d2d03ca",
-      "thumbnailHash": "b6b936c527868121eee94810c9db20b916ae1b74d9527eeb422d1646a54d11fa"
+      "thumbnailHash": "b6b936c527868121eee94810c9db20b916ae1b74d9527eeb422d1646a54d11fa",
+      "animationHash": "ea9b600ad4c0608d1d885249b9e44c6be2376601d421a4cd39d4d75c297fbd64"
     },
     {
       "id": "Pico-jump",
@@ -120,7 +125,8 @@
       "render": "Pico-jump.mov",
       "thumbnail": "Pico-jump.png",
       "sha256": "df29d22f43ba16703907175f70dbf06fc9ff09f1111bc86dc35d5d7cdb44fcb5",
-      "thumbnailHash": "e9edf6716321c18fb19b8bd536b8349e470350e06693d2dea79f6970fbbd12c8"
+      "thumbnailHash": "e9edf6716321c18fb19b8bd536b8349e470350e06693d2dea79f6970fbbd12c8",
+      "animationHash": "fc2cc9da3e9f012bae4e8bcc6f49113574136cbea5e215a39984abba0f732232"
     },
     {
       "id": "Lumi-wave",
@@ -134,7 +140,8 @@
       "render": "Lumi-wave.mov",
       "thumbnail": "Lumi-wave.png",
       "sha256": "b68fb80bc30370bbe274fa428d04e837a548bc252047cd42432f493103c544e3",
-      "thumbnailHash": "7787d6e93ee39284fbcc3381a089f0aac1349478bc3a33ccfa3d25bfaeba3428"
+      "thumbnailHash": "7787d6e93ee39284fbcc3381a089f0aac1349478bc3a33ccfa3d25bfaeba3428",
+      "animationHash": "465983dcc0a8dc6ae15fdc54cbccccb7f805c35a2a8421d4ff191f06d5b3274b"
     },
     {
       "id": "Lumi-point",
@@ -148,7 +155,8 @@
       "render": "Lumi-point.mov",
       "thumbnail": "Lumi-point.png",
       "sha256": "c83b02d1af70d19a4e9ea6e073a550f8de8302945ae60109987e02fba5e38da1",
-      "thumbnailHash": "79233332cea6cc61334a0e20c66e74ccf8f40ee0e050f92efb555908cd389b88"
+      "thumbnailHash": "79233332cea6cc61334a0e20c66e74ccf8f40ee0e050f92efb555908cd389b88",
+      "animationHash": "327a8872ed01146b9850ee06b6cffe553f50cd053f88acc8e71352c54efdad25"
     },
     {
       "id": "Lumi-jump",
@@ -162,7 +170,8 @@
       "render": "Lumi-jump.mov",
       "thumbnail": "Lumi-jump.png",
       "sha256": "0c0cb81316f4d15da54ff4b5f8ef940b1b695fcf43cb4eef6b4c405586671b3f",
-      "thumbnailHash": "897a061ccd4532f91e34188671e69f9c9a7191316a7653201399789a389ab648"
+      "thumbnailHash": "897a061ccd4532f91e34188671e69f9c9a7191316a7653201399789a389ab648",
+      "animationHash": "e2e4bee9c83326d4b2bccfada049fa4ba222b463c6732e1a724845d1113a9495"
     },
     {
       "id": "heart-bounce",
@@ -176,7 +185,8 @@
       "render": "heart-bounce.mov",
       "thumbnail": "heart-bounce.png",
       "sha256": "ee45781e1b61df906f497d0721e257373fee4866ff4a39383435b14c726216c8",
-      "thumbnailHash": "2411177e07d57f396b6bb37a2289ceade93f81eaf5e91bda7eef5a90bf4c9b8f"
+      "thumbnailHash": "2411177e07d57f396b6bb37a2289ceade93f81eaf5e91bda7eef5a90bf4c9b8f",
+      "animationHash": "9f71bd313194db5a705c4ec97d56b37e7d82211aedc0c5a31fcf5cda1a540d31"
     },
     {
       "id": "heart-pulse",
@@ -190,7 +200,8 @@
       "render": "heart-pulse.mov",
       "thumbnail": "heart-pulse.png",
       "sha256": "144a1f9f0927998a1db5325d7e7f0764473b8abb8ea50957ca0f961e261e8e1a",
-      "thumbnailHash": "66a55c73d1c4821c95e45394095a10f0dfe9831667c21ae8592729053fa3d870"
+      "thumbnailHash": "66a55c73d1c4821c95e45394095a10f0dfe9831667c21ae8592729053fa3d870",
+      "animationHash": "d2efb37576773e4fd8744d16fd2f18c7ed88ab7f26333624d02739c72d616cc6"
     },
     {
       "id": "star-bounce",
@@ -204,7 +215,8 @@
       "render": "star-bounce.mov",
       "thumbnail": "star-bounce.png",
       "sha256": "8486e05aa946c7d2040bbee708edd9abd9746cbe4bf6734aaa0ff86e03ffc8b8",
-      "thumbnailHash": "a26f162dfa392bdef61326c410a69a4314be17347a872f02943f6d06413d403c"
+      "thumbnailHash": "a26f162dfa392bdef61326c410a69a4314be17347a872f02943f6d06413d403c",
+      "animationHash": "5cd750dd8d20f8f33a910ef1c1e5dc64b35a674177d251cf9e87a31d6338217d"
     },
     {
       "id": "star-pulse",
@@ -218,7 +230,8 @@
       "render": "star-pulse.mov",
       "thumbnail": "star-pulse.png",
       "sha256": "ce3c0db29399699d2d4bd60ec6719c3b9b0ee677d1a67c04c7a896ce01995e00",
-      "thumbnailHash": "c03e4b49ecbe49c212b68f1ad4cd526ef823c6ba794e27e689a1a4516f585ac2"
+      "thumbnailHash": "c03e4b49ecbe49c212b68f1ad4cd526ef823c6ba794e27e689a1a4516f585ac2",
+      "animationHash": "76df9a8215f5de31d2376e250f2eae8dd6611108309dd139621003a91bb9b09f"
     },
     {
       "id": "chat-bounce",
@@ -232,7 +245,8 @@
       "render": "chat-bounce.mov",
       "thumbnail": "chat-bounce.png",
       "sha256": "531d1427a2d127ec3848171e8b02c22c9806faa4efa3b89bc6b994361e5f0a95",
-      "thumbnailHash": "e78210636b4bc0ca947fef91689c095ad0a616daf47c7b9d3fe98c4ea21b01d7"
+      "thumbnailHash": "e78210636b4bc0ca947fef91689c095ad0a616daf47c7b9d3fe98c4ea21b01d7",
+      "animationHash": "9cb20f893ae4c23c8f6bed38a3f00a1a673dcf7fedd637ce571d9461b60d0d68"
     },
     {
       "id": "chat-pulse",
@@ -246,7 +260,8 @@
       "render": "chat-pulse.mov",
       "thumbnail": "chat-pulse.png",
       "sha256": "0735489690cd1c289210f0f880255d3cb3f2b256ba91866f24b3f6ab36b1dfac",
-      "thumbnailHash": "26e6ec82851092bc81b5464552bef1ac51b7c8e0d2f91dbd67d90275bd44d560"
+      "thumbnailHash": "26e6ec82851092bc81b5464552bef1ac51b7c8e0d2f91dbd67d90275bd44d560",
+      "animationHash": "fca32defdc6d3eab490dc73952c53c7aefdd756ab2e8ae207a90d818a4fb5c6a"
     },
     {
       "id": "camera-bounce",
@@ -260,7 +275,8 @@
       "render": "camera-bounce.mov",
       "thumbnail": "camera-bounce.png",
       "sha256": "f3be22ab415eb8620f29b3d893b33dd6cba398bd6e81c3a54fd3de31b2f51c84",
-      "thumbnailHash": "b156a8e10ac65f20dbb2d1f70492262366adc09a0e0243328bc40a04c93c15eb"
+      "thumbnailHash": "b156a8e10ac65f20dbb2d1f70492262366adc09a0e0243328bc40a04c93c15eb",
+      "animationHash": "cee3a26286dd4cc6505625cee4a1b953087128172bfbd9691e0fc353c7784d51"
     },
     {
       "id": "camera-pulse",
@@ -274,7 +290,8 @@
       "render": "camera-pulse.mov",
       "thumbnail": "camera-pulse.png",
       "sha256": "031409e627a6ed4c87cd580d3029724815c52ee6190c98c32e3bcc271d8c1e61",
-      "thumbnailHash": "0e58ff6db7c3b6fd63f34aada3efa868ae9586018d2b4f5f221e869c5233eace"
+      "thumbnailHash": "0e58ff6db7c3b6fd63f34aada3efa868ae9586018d2b4f5f221e869c5233eace",
+      "animationHash": "d99d1d53be12f44cc5262634fac6370f4d274c05673124a36ee8416998f789bd"
     },
     {
       "id": "idea-bounce",
@@ -288,7 +305,8 @@
       "render": "idea-bounce.mov",
       "thumbnail": "idea-bounce.png",
       "sha256": "1317f33ff7ac0b4a54baf602a2c10c221cec904fd94fe637bb49e113a203f925",
-      "thumbnailHash": "24961969d805ef206b503b26796fec9170147a93f05f570e50a7204487e62b8e"
+      "thumbnailHash": "24961969d805ef206b503b26796fec9170147a93f05f570e50a7204487e62b8e",
+      "animationHash": "6777916a88fbe60953ca560d8a2d2f5c1332f4f80dd83660c4a77327b1db329f"
     },
     {
       "id": "idea-pulse",
@@ -302,7 +320,8 @@
       "render": "idea-pulse.mov",
       "thumbnail": "idea-pulse.png",
       "sha256": "b1453464f3f53fbbf2aea97036bd85beaa2d71e781a33cf88ad66a662db651de",
-      "thumbnailHash": "e2d5c5d9f865f90f6f327ea8f75fe96a33a724b4c088a65fb9f984d957100589"
+      "thumbnailHash": "e2d5c5d9f865f90f6f327ea8f75fe96a33a724b4c088a65fb9f984d957100589",
+      "animationHash": "ed6384849c3edc8e469b0e6856089642c5a19d5127bafdaba75d208267f86b4e"
     },
     {
       "id": "location-bounce",
@@ -316,7 +335,8 @@
       "render": "location-bounce.mov",
       "thumbnail": "location-bounce.png",
       "sha256": "45c98a204fd0b6b680ee7b50501aa3d07a6357929d6f7aa1053084ed9105d5cc",
-      "thumbnailHash": "ec7645ddb6d95a08b15495da6ac6bdc47554757c2955ca9d9f819e4d0cb36c6b"
+      "thumbnailHash": "ec7645ddb6d95a08b15495da6ac6bdc47554757c2955ca9d9f819e4d0cb36c6b",
+      "animationHash": "64d45b3cbf59cdbd9b5dfc5508631ebeaf4d8ee37fa83b5da245292202d5f62b"
     },
     {
       "id": "location-pulse",
@@ -330,7 +350,8 @@
       "render": "location-pulse.mov",
       "thumbnail": "location-pulse.png",
       "sha256": "238f7f156ba17a3ae4927646ba3c11d2d5ac06186192794c61ec5c22baefc7f2",
-      "thumbnailHash": "2bd58c5f6514bb87cc4fc01146dc1e78f8eb849ffd0ed723db497d6117681777"
+      "thumbnailHash": "2bd58c5f6514bb87cc4fc01146dc1e78f8eb849ffd0ed723db497d6117681777",
+      "animationHash": "6ea88dc01013e743cde70ced9334922032c67de23f89dda4e3d061673cb484f0"
     },
     {
       "id": "check-bounce",
@@ -344,7 +365,8 @@
       "render": "check-bounce.mov",
       "thumbnail": "check-bounce.png",
       "sha256": "bee37c28706dee4b8f59be626bd174853123b4d578562cc02cc1a2a74a1456fe",
-      "thumbnailHash": "5e7c09cd08094c38516b1760a7fc3a1ebefbe2874e9b635e2b6bc3d2feae4cc3"
+      "thumbnailHash": "5e7c09cd08094c38516b1760a7fc3a1ebefbe2874e9b635e2b6bc3d2feae4cc3",
+      "animationHash": "07063a5e7af74569ba12a7c98d81a8022d69e3e9ab1013a23d00999425418438"
     },
     {
       "id": "check-pulse",
@@ -358,7 +380,8 @@
       "render": "check-pulse.mov",
       "thumbnail": "check-pulse.png",
       "sha256": "10d490f573a754a8c129f0e55476c94e0cc5ba7b1474d4f1b79d7635a119b984",
-      "thumbnailHash": "d481976003bc39e9bf7b7ce163772d7b3cf97d3f8788792d6ea4fb654977c4e5"
+      "thumbnailHash": "d481976003bc39e9bf7b7ce163772d7b3cf97d3f8788792d6ea4fb654977c4e5",
+      "animationHash": "4c10ae204d99ede4c41c45d57f0213dbf1b43335783cf12be6c48126edd15cb1"
     },
     {
       "id": "tiles-bounce",
@@ -372,7 +395,8 @@
       "render": "tiles-bounce.mov",
       "thumbnail": "tiles-bounce.png",
       "sha256": "883ee8891b7cfb6443c5c7824ae29032267926bd3a9b6b98e64963c672557f29",
-      "thumbnailHash": "150c601519847c63388c4fcc2424451c52235e926897f7acd9557aee8d017de9"
+      "thumbnailHash": "150c601519847c63388c4fcc2424451c52235e926897f7acd9557aee8d017de9",
+      "animationHash": "6e191cbad48cde95f1febd433ca5c95f09b7857c7e87e52aa52a0f569c740607"
     },
     {
       "id": "tiles-pulse",
@@ -386,7 +410,8 @@
       "render": "tiles-pulse.mov",
       "thumbnail": "tiles-pulse.png",
       "sha256": "78c50a498c009cce2a4e6a7768eb82ea7260029b9edcad146dfddb59d45ae1b8",
-      "thumbnailHash": "aa694681f2077cc6e1487ca95aca5b9665211c7366ef27de6dea712589d48058"
+      "thumbnailHash": "aa694681f2077cc6e1487ca95aca5b9665211c7366ef27de6dea712589d48058",
+      "animationHash": "47871c08d19669a87284b8ef8520a7eb427ecde39d16157655994893192f3a1e"
     },
     {
       "id": "arrow-bounce",
@@ -400,7 +425,8 @@
       "render": "arrow-bounce.mov",
       "thumbnail": "arrow-bounce.png",
       "sha256": "8f28c9ac3b0f79bfc996b10dc132c8f357a64e7cb0be1207926535a01c13619f",
-      "thumbnailHash": "6bcfd5063e27001b3700f7005327e0b15f374af8b514794f23f1e38478e1c744"
+      "thumbnailHash": "6bcfd5063e27001b3700f7005327e0b15f374af8b514794f23f1e38478e1c744",
+      "animationHash": "1ad2c538916df1e5636168e13c4f1338373ba602f4a38e6cb7540930d5aa0d99"
     },
     {
       "id": "arrow-pulse",
@@ -414,7 +440,8 @@
       "render": "arrow-pulse.mov",
       "thumbnail": "arrow-pulse.png",
       "sha256": "aa6ad35cd62fe2d9180a3e4c85a03bb62a40d3f9052be6dedbd00d1869b656d4",
-      "thumbnailHash": "d4ada9b4bc6ff35f93c699af12b6f9baca9f39b7723d901728ea55e61fa5ef46"
+      "thumbnailHash": "d4ada9b4bc6ff35f93c699af12b6f9baca9f39b7723d901728ea55e61fa5ef46",
+      "animationHash": "b78ab1031a711d556187145004d19a2cea5ab12319473ee09f7e8a3ecee9081e"
     }
   ]
 }
