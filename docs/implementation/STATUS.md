@@ -1,5 +1,24 @@
 # وضعیت اجرای Cutora
 
+## ۱ دی ۱۴۰۵ — نسخهٔ آزمایشی c9aa16d
+
+- #45 ادغام 34bb76f. تست چهار نمای سیاه و سفید با نرخ‌های ۱۲ و ۳۰ پیش از اصلاح با story-footage شکست خورد. پس از اصلاح هر ۲۰۴ فریم و مرزهای ۵۱ فریمی درست بود. #46 ادغام c9aa16d. شنیدن عبارت با صدای پیش‌نمایش و ۱۶۰ میلی‌ثانیه زمینه در هر طرف. هیچ فراخوانی جدید تدوین یا ASR ندارد.
+- PASS Windows 10.0.26300، FFmpeg سیستم 9.1 و بسته 9.0.2، Python 3.12.10، Electron 45.1.0. ۱۵ تست پایتون شامل رقابت سهمیه، دو تست واقعی ویندوز، typecheck و build رابط. اجرای اول Vitest به دلیل نبود catalog-worker بعد از بسته‌بندی شکست خورد. ساخت test-worker و تکرار موفق بود. پنج بازهٔ گفتار speech-proof/preview-01.mp4 با FFmpeg به PCM تبدیل و وجود سیگنال بررسی شد. بررسی دیداری فایل‌های پیش‌نمایش و خروجی در عرض ۳۶۰، زمان‌های ۸٫۵ و ۱۰٫۵ و ۱۲٫۱۲، متن ترکیبی خوانا و نمای دوم بدون برچسب. شواهد در A:\workspace\rc-c9aa16d\labels.png و A:\workspace\story-smoke\batches\c7f149bf-ccc2-41c0-b382-cb29549b2b3d.
+- فرمان‌ها از A:\workspace\cutora-win با محیط PowerShell بخش انتخاب تصویری همین سند، با همان تنظیمات آفلاین موقت Forge بخش d7810ab برای make که پس از اجرا بازگردانده شدند.
+
+~~~powershell
+& $py scripts/reel-factory/test_chatgpt.py
+node node_modules/vite/bin/vite.js build --config vite.test-worker.config.ts
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts
+npm.cmd run typecheck
+node node_modules/vite/bin/vite.js build --config vite.production-smoke.config.ts
+npm.cmd run make
+& ../rc-c9aa16d/check.ps1
+~~~
+
+- PASS پوشهٔ A:\workspace\rc-c9aa16d شامل build.log، check.log و Cutora-c9aa16d-Setup.exe با SHA256 برابر CFDB1E2A5356C766F1B17A25C4927DA5248F89AF2B568C0F659A8DA771942064. تطبیق worker و asar، حضور «شنیدن عبارت»، اجرای sqlite.cjs مثل نسخهٔ قبل و ثبت ۴۲ در sqlite.txt. منتشر یا نصب نشد. نسخهٔ داخلی 0.2.14 است.
+- FAIL نسخهٔ استخراج‌شده در محیط محدود با 0x80000003 خارج شد. NOT RUN پذیرش تعاملی و نصب پاک. قدم بعدی اجرای A:\workspace\rc-c9aa16d\Try-Cutora.cmd در دسکتاپ عادی با دادهٔ مصنوعی و کنترل شنیدن، توقف، اصلاح و تأیید نسخه، سپس تست نصب در ویندوز جداگانه است.
+
 ## ۱ دی ۱۴۰۵ — بستهٔ آزمایشی d7810ab پس از #41 تا #43
 
 - PASS Windows 10.0.26300، Electron 45.1.0، FFmpeg 9.0.2 بسته. npm.cmd run make با همان تنظیم موقت آفلاین electronZipDir و onlyModules و vendorDirectory ثبت‌شده برای make7 و کنترل SHA256 کش. تنظیمات بازگردانده شد. فایل محلی A:\workspace\rc-d7810ab\Cutora-d7810ab-Setup.exe با SHA256 برابر 7CA205C2E7B842FAD9A52421D2F793A313821525844DCAD3BB1B5AAEC889B8A4 و نسخهٔ داخلی 0.2.14. نصب یا منتشر نشد.
