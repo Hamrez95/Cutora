@@ -54,3 +54,16 @@ ZIP را در مسیر جدید باز کنید. از داخل پوشهٔ است
     node scripts/creative/alpha.mjs PATH_TO_ASSETS/motion3d
     python scripts/creative/check_alpha.py PATH_TO_ASSETS
     python scripts/creative/bundle.py PATH_TO_ASSETS OUTPUT.zip
+
+## قالب‌های داده و آموزش
+
+فرمان‌های زیر از ریشهٔ مخزن اجرا می‌شوند. هر خروجی در پوشهٔ تازه شامل preview.mp4، final.mp4، فایل ASS، رویدادهای زمان‌بندی و ورودی ویرایش‌پذیر است. برای تغییر رنگ، نوشته یا مدت، JSON را کپی و ویرایش کنید. دادهٔ آزمایشی را با sample=true مشخص کنید. این ابزارهای مستقل هنوز از فرم داخل برنامه اجرا نمی‌شوند. privateRows فقط متن ردیف‌های تولیدشده را می‌پوشاند. فیلم صفحه را بررسی یا ناشناس نمی‌کند.
+
+    python scripts/creative/ui_templates.py scripts/creative/R03.json ../portrait-mobile
+    python scripts/creative/ui_templates.py scripts/creative/R05.json ../portrait-desktop
+    python scripts/creative/ui_templates.py scripts/creative/charts.json ../portrait-data
+
+برای ساخت نمونهٔ سه‌قاب از فایل‌های گفتار تولید شده در پوشهٔ نسخهٔ سه‌بعدی، فرمان‌های زیر را با مسیر پوشهٔ گفتار اجرا کنید. در اپ، دو یا سه نما در «روایت مشترک» انتخاب کنید. از «چیدمان و صدای اصلی» فایل صدادار را مشخص کنید. ترتیب نماها برابر ترتیب ردیف‌هاست. کانون عمودی و شروع را برای هر ردیف جدا تعیین کنید. مدت خروجی از کوتاه‌ترین برش به دست می‌آید.
+
+    node scripts/creative/rows.mjs ../portrait-rows PATH_TO_CREATIVE_OUTPUT
+    python scripts/creative/rows.py ../portrait-rows
