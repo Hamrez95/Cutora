@@ -732,7 +732,10 @@ def render_story(inputs, plan, target, height):
             source = verify_source(inputs[cut_info["source"]])
             length = cut_info["length"]
             args.extend(["-threads", "1", "-ss", str(cut_info["start"]), "-t", str(length), "-i", str(source)])
-            video = (f"[{n}:v:0]setpts=PTS-STARTPTS,fps=25,scale={width}:{height}:"
+            video = (f"[{n}:v:0]setpts=PTS-STARTPTS,fps=25,"
+                     # Bound rounding compensation before fades, subtitles and concat.
+                     f"tpad=stop_mode=clone:stop=2,trim=end_frame={cut_info['frames']},"
+                     f"setpts=N/(25*TB),scale={width}:{height}:"
                      f"force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:"
                      "(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
             if spec["color"] == "mono":
@@ -759,9 +762,11 @@ def render_story(inputs, plan, target, height):
             "-movflags", "+faststart", str(output)], cwd=tmp, check=True, timeout=600)
         decode_video(output)
         durations = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
-            "stream=duration", "-of", "json", str(output)], timeout=20))["streams"]
+            "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], timeout=20))["streams"]
         expected = sum(c["frames"] for c in plan["cuts"]) / 25
-        if len(durations) != 2 or any(abs(float(s["duration"]) - expected) > .09 for s in durations):
+        if (len(durations) != 2 or not any(s["codec_type"] == "video" and
+                s.get("nb_frames") == str(sum(c["frames"] for c in plan["cuts"])) for s in durations)
+                or any(abs(float(s["duration"]) - expected) > .09 for s in durations)):
             raise NeedsReview("story-footage")
         for cut_info in plan["cuts"]:
             verify_source(inputs[cut_info["source"]])

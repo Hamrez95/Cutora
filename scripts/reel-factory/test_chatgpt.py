@@ -10,6 +10,31 @@ ROWS = [{"text": "نمونه", "s": 0, "e": 5}, {"text": "پایان", "s": 6, "
 
 
 class StorySelectionTests(unittest.TestCase):
+    def test_mixed_fps_respects_every_cut_boundary(self):
+        import subprocess
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inputs = []
+            for fps, color in [(12, "black"), (30, "white")]:
+                file = root / f"{fps}.mp4"
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                    f"color={color}:s=90x160:r={fps}:d=3", str(file)], check=True, timeout=15)
+                inputs.append(dict(file=str(file), sha256=worker.digest_file(file), bytes=file.stat().st_size))
+            spec = dict(color="natural", motion="cut", captions=False)
+            cuts = [dict(source=i, start=0, frames=51, length=2.04, audio=False, text="")
+                    for i in [0, 1, 0, 1]]
+            target = root / "story.mp4"
+            worker.render_story(inputs, dict(spec=spec, cuts=cuts), target, 160)
+            frames = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(target),
+                "-vf", "scale=1:1", "-fps_mode", "passthrough", "-pix_fmt", "gray",
+                "-f", "rawvideo", "-"], timeout=15)
+            self.assertEqual([i for i, value in enumerate(frames)
+                              if (value > 128) != bool((i // 51) % 2)], [])
+            self.assertEqual(len(frames), 204)
+
+
     def test_sustained_motion_in_each_half_and_locked_approval(self):
         import subprocess
         from tempfile import TemporaryDirectory
