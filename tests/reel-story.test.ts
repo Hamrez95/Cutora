@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import type { FolderMedia } from '../src/shared/studio';
-import { proposeStories, shotWarning, validateStories } from '../src/shared/reel-story';
+import { proposeStories, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
 
 const tags = ['خرید کاشی','کاشی‌کاری'];
 const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
@@ -46,4 +46,10 @@ it('keeps visual selection optional and warns only for known short sections', ()
   expect(shotWarning(shot, null)).toBeNull();
   expect(shotWarning({ ...shot, offset: -1 })).toBe('offset');
   expect(shotWarning({ ...shot, seconds: 16 })).toBe('length');
+});
+
+it('seeks by accumulated cut frames, independent of source time and shot order', () => {
+  const starts = storyCueFrames([{length: 1.52}, {length: 2.04}, {length: 12}]);
+  expect(starts).toEqual([0, 38, 89]);
+  expect([0, 1.519, 1.52, 3.55, 3.56, 15.56].map(s => storyShotAt(starts, s))).toEqual([0, 0, 1, 1, 2, 2]);
 });

@@ -19,7 +19,7 @@ import { reelRequestCount, reelUsage } from '../../shared/reel-usage';
 import type { ReelUsage, SpeechReview } from '../../shared/studio';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
-import { proposeStories, shotWarning, type Story } from '../../shared/reel-story';
+import { proposeStories, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
@@ -36,6 +36,37 @@ interface Props {
   onDelete: (a: FolderMedia) => Promise<boolean>;
   onTransfer: (a: FolderMedia[], mode: 'copy' | 'move' | 'export') => void;
 }
+function ReelPlayer({ url, cuts, onError }: {
+  url: string;
+  cuts?: ReelBatch['items'][number]['cuts'];
+  onError: () => void;
+}) {
+  const { text: t, number } = useLanguage();
+  const player = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+  const [active, setActive] = useState(0);
+  const starts = storyCueFrames(cuts ?? []);
+  return <>
+    <video ref={player} src={url} controls playsInline preload="metadata"
+      aria-label={t('پیش‌نمایش ریل', 'Reel preview')} onError={onError}
+      onLoadedMetadata={() => setReady(true)}
+      onTimeUpdate={cuts?.length ? event => setActive(storyShotAt(starts, event.currentTarget.currentTime)) : undefined} />
+    {cuts && cuts.length > 1 && <label className="s-shot-jump">
+      {t('رفتن به نما', 'Jump to shot')}
+      <select disabled={!ready} value={active} onChange={event => {
+        const index = Number(event.target.value);
+        if (!player.current || starts[index] === undefined) return;
+        player.current.currentTime = starts[index] / 25;
+        setActive(index);
+      }}>
+        {cuts.map((cut, index) => <option key={cut.source} value={index}>
+          {number(index + 1)} · {(starts[index] / 25).toFixed(2)} {t('ثانیه', 's')} · {cut.name || '#' + (cut.source + 1)}
+        </option>)}
+      </select>
+    </label>}
+  </>;
+}
+
 export function MediaBrowser({
   tagMode = false,
   folder,
@@ -134,9 +165,13 @@ export function MediaBrowser({
     return () => { active = false; clearInterval(timer); };
   }, [reelBatchId]);
   const [reelPreviewIndex, setReelPreviewIndex] = useState<number | null>(null);
-  const [reelPreview, setReelPreview] = useState<{ token: string; url: string } | null>(null);
-  const [reelPreviewError, setReelPreviewError] = useState(false);
+  const [reelPlayback, setReelPlayback] = useState<{ key: string; token: string; url: string } | null>(null);
+  const [failedPlayback, setFailedPlayback] = useState<string>();
   const [comparisonStyle, setComparisonStyle] = useState<ReelComparisonStyle>();
+  // Do not expose approval for the new selection while the old token is still mounted.
+  const playbackKey = [reelBatchId, reelPreviewIndex, comparisonStyle].join(':');
+  const reelPreview = reelPlayback?.key === playbackKey ? reelPlayback : null;
+  const reelPreviewError = failedPlayback === playbackKey;
   const [comparisonChoice, setComparisonChoice] = useState<ReelComparisonStyle>('plain');
   const [comparisonLaunch, setComparisonLaunch] = useState<string>();
   const selectedReel = reelPreviewIndex !== null ? reelBatch?.items[reelPreviewIndex] : undefined;
@@ -157,15 +192,15 @@ export function MediaBrowser({
     let active = true;
     let token: string | undefined;
     const release = (value: string) => void window.cutora.releaseMediaPlayback(value).catch(() => undefined);
-    setReelPreview(null);
-    setReelPreviewError(false);
+    setReelPlayback(null);
+    setFailedPlayback(undefined);
     void window.cutora.prepareReelFactoryPreview(reelBatchId, reelPreviewIndex, comparisonStyle).then(value => {
       if (!active) { release(value.token); return; }
       token = value.token;
-      setReelPreview(value);
-    }).catch(() => { if (active) setReelPreviewError(true); });
+      setReelPlayback({ ...value, key: playbackKey });
+    }).catch(() => { if (active) setFailedPlayback(playbackKey); });
     return () => { active = false; if (token) release(token); };
-  }, [reelBatchId, reelPreviewIndex, historyOpen, comparisonStyle]);
+  }, [reelBatchId, reelPreviewIndex, historyOpen, comparisonStyle, playbackKey]);
   const [inspected, setInspected] = useState<FolderMedia | null>(null);
   const previewVideo=useRef<HTMLVideoElement>(null);
   const [deleting, setDeleting] = useState(false);
@@ -1091,8 +1126,8 @@ export function MediaBrowser({
                   void window.cutora.openReelFactoryPreview(reelBatch.id, reelPreviewIndex, comparisonStyle).catch(error => onError(errorText(error)));
                 }}>{t('پخش با برنامهٔ سیستم', 'Open in system player')}</button>}</p>
                 : reelPreview
-                  ? <video key={reelPreview.token} src={reelPreview.url} controls playsInline preload="metadata"
-                    aria-label={t('پیش‌نمایش ریل', 'Reel preview')} onError={() => setReelPreviewError(true)} />
+                  ? <ReelPlayer key={reelPreview.token} url={reelPreview.url} cuts={selectedReel?.cuts}
+                      onError={() => setFailedPlayback(playbackKey)} />
                   : <p role="status">{t('در حال آماده‌سازی پخش…', 'Preparing playback…')}</p>}
               {activeVariant?.exportState === 'delivered' && <p role="status">{t('نسخهٔ انتخابی در پوشهٔ دسته ذخیره شد.', 'Selected version saved in batch folder.')}</p>}
               {activeVariant?.exportState === 'failed' && <p role="alert">{t('خروجی ساخته نشد. نسخه و فایل‌های مبدا را بررسی کن.', 'Export failed. Check source and version.')}</p>}
