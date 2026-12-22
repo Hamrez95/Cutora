@@ -67,3 +67,11 @@ ZIP را در مسیر جدید باز کنید. از داخل پوشهٔ است
 
     node scripts/creative/rows.mjs ../portrait-rows PATH_TO_CREATIVE_OUTPUT
     python scripts/creative/rows.py ../portrait-rows
+
+## صدای محلی
+
+فرمان اول ۱۴ افکت مصنوعی و دو قطعهٔ بی‌کلام را در پوشهٔ تازه می‌سازد. عنوان، سبک، حس، سرعت، منشأ و هش در sounds.json ثبت می‌شوند. در index.html می‌توانید جداگانه بشنوید. فرمان دوم برای MP4 دارای گفتار است. موسیقی با سطح گفتار کم می‌شود. ویدئو مجدداً فشرده نمی‌شود. نتیجه در فایل تازه ذخیره می‌شود. هنوز داخل انتخابگر دسکتاپ نیست.
+
+    python scripts/creative/sounds.py ../sounds
+    python scripts/creative/sounds.py ../mix.mp4 --mix INPUT.mp4 ../sounds/morning.wav
+    python scripts/creative/test_sound_mix.py
