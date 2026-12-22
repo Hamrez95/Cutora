@@ -640,9 +640,22 @@ def story_plan(inputs, spec, locked=None):
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
         if reason:
             cuts[-1]["pick"] = reason
+    master = spec.get("audioSource")
+    if master is not None:
+        if (type(master) is not int or len(cuts) not in (2,3) or spec.get("aspect","portrait")!="portrait"
+                or master not in used):
+            raise NeedsReview("plan-changed")
+        common = min(c["frames"] for c in cuts)
+        for shot,cut in zip(spec["shots"],cuts):
+            focus = shot.get("focus",.5)
+            if type(focus) not in (float,int) or not 0 <= focus <= 1:
+                raise NeedsReview("plan-changed")
+            cut.update(frames=common, length=common/25, focus=focus, simultaneous=True)
+            if cut["source"]==master and not cut["audio"]:
+                raise NeedsReview("master-silent")
     for layer in motion_layers(spec):
         motion_asset(layer)
-        if layer["start"] >= sum(c["frames"] for c in cuts) / 25:
+        if layer["start"] >= (common if master is not None else sum(c["frames"] for c in cuts)) / 25:
             raise NeedsReview("story-footage")
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
@@ -718,7 +731,7 @@ def cached_words(owner, key, words=None):
 def story_speech(inputs, plan, cache, get_model, owner=None):
     speech = {}
     for n, shot in enumerate(plan["cuts"]):
-        if not shot["audio"]:
+        if not shot["audio"] or plan.get("spec",{}).get("audioSource") not in (None,shot.get("source")):
             continue
         source = verify_source(inputs[shot["source"]])
         key = (shot["sha256"], shot["start"], shot["frames"])
@@ -761,6 +774,9 @@ def render_story(inputs, plan, target, height):
     with tempfile.TemporaryDirectory(prefix=".story-", dir=target.parent) as tmp:
         args = ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "2"]
         filters, pairs = [], []
+        master = spec.get("audioSource")
+        count = len(plan["cuts"])
+        speech_filter = ""
         for n, cut_info in enumerate(plan["cuts"]):
             source = verify_source(inputs[cut_info["source"]])
             length = cut_info["length"]
@@ -768,9 +784,17 @@ def render_story(inputs, plan, target, height):
             video = (f"[{n}:v:0]setpts=PTS-STARTPTS,fps=25,"
                      # Bound rounding compensation before fades, subtitles and concat.
                      f"tpad=stop_mode=clone:stop=2,trim=end_frame={cut_info['frames']},"
-                     f"setpts=N/(25*TB),scale={width}:{height}:"
-                     f"force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:"
-                     "(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
+                     "setpts=N/(25*TB)")
+            if master is not None:
+                # Quantize row boundaries to chroma pairs, including the 640p preview.
+                top = 2*round(height*n/(2*count))
+                row = 2*round(height*(n+1)/(2*count))-top
+                video += (
+                    f",scale={width}:{row}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+                    f"crop={width}:{row}:(iw-ow)/2:(ih-oh)*{cut_info['focus']},setsar=1,format=yuv420p")
+            else:
+                video += (f",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                          f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
             if spec["color"] == "mono":
                 video += ",hue=s=0"
             elif spec["color"] == "warm":
@@ -783,12 +807,22 @@ def render_story(inputs, plan, target, height):
                 subtitle = speech_srt(plan.get("speech", {}).get(str(n), []))
             if subtitle:
                 Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
-                video += f",subtitles=line{n}.srt:force_style='FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48,Alignment=2'"
+                caption = f",subtitles=line{n}.srt:force_style='FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48,Alignment=2'"
+                if master is not None and spec.get("speech"):
+                    speech_filter = caption
+                else:
+                    video += caption
             filters.append(video + f"[v{n}]")
+            pairs.append(f"[v{n}]" if master is not None else f"[v{n}][a{n}]")
+            if master is not None and cut_info["source"] != master:
+                continue
+            audio_label = "a" if master is not None else f"a{n}"
             audio = f"[{n}:a:0]asetpts=PTS-STARTPTS,aresample=48000" if cut_info["audio"] else "anullsrc=r=48000:cl=stereo"
-            filters.append(audio + f",aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length}[a{n}]")
-            pairs.append(f"[v{n}][a{n}]")
-        filters.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[v][a]")
+            filters.append(audio + f",aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length}[{audio_label}]")
+        if master is not None:
+            filters.append("".join(pairs) + f"vstack=inputs={count}:shortest=1{speech_filter}[v]")
+        else:
+            filters.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[v][a]")
         video_out = "[v]"
         for layer, op in enumerate(motion_layers(spec)):
             asset = motion_asset(op)
@@ -811,9 +845,10 @@ def render_story(inputs, plan, target, height):
         decode_video(output)
         durations = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
             "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], timeout=20))["streams"]
-        expected = sum(c["frames"] for c in plan["cuts"]) / 25
+        planned = plan["cuts"][0]["frames"] if master is not None else sum(c["frames"] for c in plan["cuts"])
+        expected = planned / 25
         if (len(durations) != 2 or not any(s["codec_type"] == "video" and
-                s.get("nb_frames") == str(sum(c["frames"] for c in plan["cuts"])) for s in durations)
+                s.get("nb_frames") == str(planned) for s in durations)
                 or any(abs(float(s["duration"]) - expected) > .09 for s in durations)):
             raise NeedsReview("story-footage")
         for cut_info in plan["cuts"]:

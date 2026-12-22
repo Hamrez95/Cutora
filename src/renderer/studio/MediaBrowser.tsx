@@ -57,7 +57,7 @@ function ReelPlayer({ url, cuts, onError, reviewing }: {
       aria-label={t('پیش‌نمایش ریل', 'Reel preview')} onError={onError}
       onLoadedMetadata={() => setReady(true)}
       onTimeUpdate={cuts?.length ? event => setActive(storyShotAt(starts, event.currentTarget.currentTime)) : undefined} />
-    {cuts && cuts.length > 1 && <label className="s-shot-jump">
+    {cuts && cuts.length > 1 && !cuts[0].simultaneous && <label className="s-shot-jump">
       {t('رفتن به نما', 'Jump to shot')}
       <select disabled={!ready} value={active} onChange={event => {
         const index = Number(event.target.value);
@@ -545,10 +545,22 @@ export function MediaBrowser({
               <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
               <CreativePicker layers={draft.layers ?? (draft.overlay ? [draft.overlay] : [])} change={layers=>change({layers,overlay:undefined})}/>
               <label>{t('قاب', 'Frame')}
-                <select value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
+                <select disabled={draft.audioSource!==undefined} value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
                 </select>
               </label>
+              {draft.shots.length>=2 && draft.shots.length<=3 && <label>
+                {t('چیدمان و صدای اصلی','Layout and main audio')}
+                <select value={draft.audioSource??''} onChange={e=>change(e.target.value===''?
+                    {audioSource:undefined}:{audioSource:Number(e.target.value),aspect:'portrait'})}>
+                  <option value="">{t('پشت سر هم','Sequential')}</option>
+                  {draft.shots.map(s=><option key={s.source} value={s.source}>
+                    {t('هم‌زمان با صدای','Stack with audio from')} {pickedVideos[s.source]?.fileName}
+                  </option>)}
+                </select>
+                {draft.audioSource!==undefined && <small>{t('مدت همهٔ ردیف‌ها برابر کوتاه‌ترین برش است. فقط صدای فایل انتخابی پخش می‌شود.',
+                  'Rows play for the shortest cut. Only the selected audio is heard.')}</small>}
+              </label>}
               <label>{t('ریتم', 'Pace')}
                 <select value={draft.pace} onChange={e => change({pace:e.target.value as Story['pace']})}>
                   <option value="quick">{t('سریع', 'Quick')}</option><option value="normal">{t('معمولی', 'Normal')}</option><option value="slow">{t('آرام', 'Slow')}</option>
@@ -586,6 +598,10 @@ export function MediaBrowser({
                 const warning = shotWarning(shot, pickedVideos[shot.source]?.duration);
                 return <div key={shot.source} className="s-story-shot">
                   <strong><bdi>{pickedVideos[shot.source]?.fileName}</bdi></strong>
+                  {draft.audioSource!==undefined && <label>{t('کانون عمودی قاب','Vertical crop focus')}
+                    <input type="range" min="0" max="1" step="0.01" value={shot.focus??.5}
+                      onChange={e=>change({shots:draft.shots.map((v,k)=>k===j?{...v,focus:Number(e.target.value)}:v)})}/>
+                  </label>}
                   <small>{shot.part === 'all' ? t('کل فایل', 'Full source') : shot.part === 'first' ? t('نیمهٔ اول', 'First half') : t('نیمهٔ دوم', 'Second half')}</small>
                   {(['offset', 'seconds'] as const).map(field => <label key={field}>
                     {field === 'offset' ? t('شروع در این بخش (ثانیه)', 'Offset in section (s)') : t('مدت (ثانیه)', 'Length (s)')}
@@ -1084,6 +1100,7 @@ export function MediaBrowser({
               <span dir="auto">{item.name}</span>
               <small>{t('تلاش مدل', 'Model attempts')}: {reelRequestCount(item.modelRequests) === undefined
                 ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>
+              {item.reason === 'master-silent' && <small>{t('فایل انتخابی صدا ندارد. برای چیدمان هم‌زمان یک فایل صدادار انتخاب کن.', 'Select a row with an audio track.')}</small>}
               {item.reason === 'asset-missing' && <small>{t('فایل المان موجود نیست یا تغییر کرده. پوشهٔ دارایی‌ها را بررسی کن.', 'Check the local motion files.')}</small>}
               {item.reason === 'story-asr' && <small>{t('استخراج صدا یا تشخیص محلی گفتار ناموفق بود. نصب FFmpeg و مدل Whisper را بررسی کن.', 'Check FFmpeg and local Whisper installation.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}

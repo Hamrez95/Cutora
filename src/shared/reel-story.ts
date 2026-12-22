@@ -12,7 +12,8 @@ export interface Story {
   smart?: boolean;
   overlay?: Overlay;
   layers?: Overlay[];
-  shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number }[];
+  audioSource?: number;
+  shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number; focus?: number }[];
 }
 
 // Metadata is advisory. The worker probes the source again before rendering.
@@ -57,7 +58,7 @@ export function validateStories(value: unknown, count: number): Story[] {
         || (story.smart !== undefined && typeof story.smart !== 'boolean')
         || (story.speech !== undefined && typeof story.speech !== 'boolean') || (story.speech && story.captions)
         || !Array.isArray(story.shots) || !story.shots.length || story.shots.length > count) return fail();
-    const shots = story.shots.map(({ source, part, text, offset, seconds }) => {
+    const shots = story.shots.map(({ source, part, text, offset, seconds, focus }) => {
       const key = source + ':' + part;
       if (!Number.isInteger(source) || source < 0 || source >= count || used.has(key)
           || !(value.length === 1 ? part === 'all' : part === 'first' || part === 'last')
@@ -65,12 +66,16 @@ export function validateStories(value: unknown, count: number): Story[] {
       if ((offset !== undefined && (!Number.isFinite(offset) || offset < 0 || offset > 86400)) ||
           (seconds !== undefined && (!Number.isFinite(seconds) || seconds < 1.52 || seconds > 15))) return fail();
       used.add(key);
-      return { source, part, text, offset, seconds };
+      if (focus !== undefined && (!Number.isFinite(focus) || focus < 0 || focus > 1)) return fail();
+      return { source, part, text, offset, seconds, focus };
     });
     if (new Set(shots.map(s => s.source)).size !== shots.length) return fail();
     const {title, pace, color, motion, captions} = story;
     if (story.layers !== undefined && (!Array.isArray(story.layers) || story.layers.length > 3 || story.overlay !== undefined)) return fail();
-    return {title, pace, color, motion, captions, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
+    const {audioSource}=story;
+    if (audioSource!==undefined && (shots.length<2 || shots.length>3 || (story.aspect??'portrait')!=='portrait' ||
+        !shots.some(s=>s.source===audioSource))) return fail();
+    return {title, pace, color, motion, captions, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;
