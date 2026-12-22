@@ -1816,7 +1816,7 @@
   padding: 4px;
   margin-block-end: 16px;
 }
-.s-speech-review label {
+.s-speech-review > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

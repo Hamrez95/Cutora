@@ -36,7 +36,8 @@ interface Props {
   onDelete: (a: FolderMedia) => Promise<boolean>;
   onTransfer: (a: FolderMedia[], mode: 'copy' | 'move' | 'export') => void;
 }
-function ReelPlayer({ url, cuts, onError }: {
+function ReelPlayer({ url, cuts, onError, reviewing }: {
+  reviewing: boolean;
   url: string;
   cuts?: ReelBatch['items'][number]['cuts'];
   onError: () => void;
@@ -45,6 +46,9 @@ function ReelPlayer({ url, cuts, onError }: {
   const player = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState(0);
+  useEffect(() => {
+    if (reviewing) player.current?.pause();
+  }, [reviewing]);
   const starts = storyCueFrames(cuts ?? []);
   return <>
     <video ref={player} src={url} controls playsInline preload="metadata"
@@ -376,10 +380,21 @@ export function MediaBrowser({
   };
   const [review, setReview] = useState<(SpeechReview & { id: string; index: number; texts: string[] }) | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
+  const speechAudio = useRef<HTMLAudioElement>(null);
+  const [listening, setListening] = useState<number>();
+  const [audioUnavailable, setAudioUnavailable] = useState(false);
+  const reviewUrl = review && review.id === reelBatchId && review.index === reelPreviewIndex && !audioUnavailable
+    ? reelPreview?.url : undefined;
+  const attachSpeechAudio = useCallback((audio: HTMLAudioElement | null) => {
+    speechAudio.current?.pause();
+    speechAudio.current = audio;
+  }, []);
   const editSpeech = async (id: string, index: number) => {
     setReviewBusy(true);
     try {
       const data = await window.cutora.readStorySpeech(id, index);
+      setListening(undefined);
+      setAudioUnavailable(false);
       setReview({ ...data, id, index, texts: data.cues.map(cue => cue.text) });
     } catch (error) {
       onError(errorText(error));
@@ -476,12 +491,38 @@ export function MediaBrowser({
         onClose={() => { if (!reviewBusy) setReview(null); }}>
         <p>{t('نام‌ها و عددها را بررسی کن. فقط متن تغییر می‌کند و پیش‌نمایش قبلی در تاریخچه می‌ماند.',
           'Check names and numbers. Only the text changes. The previous preview stays in history.')}</p>
+        {reviewUrl &&
+          <audio ref={attachSpeechAudio} src={reviewUrl} preload="metadata"
+            onError={() => setAudioUnavailable(true)}
+            onEnded={() => setListening(undefined)}
+            onTimeUpdate={event => {
+              if (listening !== undefined && !event.currentTarget.seeking &&
+                  event.currentTarget.currentTime * 1000 >= review.cues[listening].endMs + 160) {
+                event.currentTarget.pause();
+                setListening(undefined);
+              }
+            }} />}
+        {audioUnavailable && <small role="status">{t('پخش صدا ممکن نشد. هنوز می‌توانی متن را اصلاح کنی.', 'Audio unavailable. You can still edit the text.')}</small>}
         <div className="s-speech-review">
-          {review.cues.map((cue, i) => <label key={i}>
+          {review.cues.map((cue, i) => <div key={i}>
+            {reviewUrl &&
+              <button type="button" className="s-button" disabled={reviewBusy}
+                aria-label={t('شنیدن عبارت', 'Listen to phrase') + ' ' + number(i + 1)}
+                aria-pressed={listening === i} onClick={() => {
+                  const audio = speechAudio.current;
+                  if (!audio) return;
+                  audio.pause();
+                  if (listening === i) { setListening(undefined); return; }
+                  audio.currentTime = Math.max(0, cue.startMs - 160) / 1000;
+                  setListening(i);
+                  void audio.play().catch(error => {
+                    if (error.name !== 'AbortError' && speechAudio.current === audio) setAudioUnavailable(true);
+                  });
+                }}>{listening === i ? t('توقف', 'Stop') : t('شنیدن', 'Listen')}</button>}
             <span dir="ltr">{(cue.startMs / 1000).toFixed(2)} – {(cue.endMs / 1000).toFixed(2)} s</span>
-            <input dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
+            <input aria-label={t('متن عبارت', 'Phrase text') + ' ' + number(i + 1)} dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
               onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
-          </label>)}
+          </div>)}
         </div>
         <button className="s-button" disabled={reviewBusy || review.texts.some(v => !v.trim() || v.length > 80) ||
           review.texts.every((v, i) => v.trim() === review.cues[i].text)} onClick={() => void submitSpeech()}>
@@ -1126,7 +1167,7 @@ export function MediaBrowser({
                   void window.cutora.openReelFactoryPreview(reelBatch.id, reelPreviewIndex, comparisonStyle).catch(error => onError(errorText(error)));
                 }}>{t('پخش با برنامهٔ سیستم', 'Open in system player')}</button>}</p>
                 : reelPreview
-                  ? <ReelPlayer key={reelPreview.token} url={reelPreview.url} cuts={selectedReel?.cuts}
+                  ? <ReelPlayer reviewing={!!review} key={reelPreview.token} url={reelPreview.url} cuts={selectedReel?.cuts}
                       onError={() => setFailedPlayback(playbackKey)} />
                   : <p role="status">{t('در حال آماده‌سازی پخش…', 'Preparing playback…')}</p>}
               {activeVariant?.exportState === 'delivered' && <p role="status">{t('نسخهٔ انتخابی در پوشهٔ دسته ذخیره شد.', 'Selected version saved in batch folder.')}</p>}
