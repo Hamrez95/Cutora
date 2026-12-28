@@ -6,6 +6,7 @@ import models from '../../scripts/reel-factory/motion3d.json';
 export const motionItems=[...pack.assets,...models.assets];
 
 export type Overlay = {
+  path?: import('./referenceMotion').MotionPoint[];
   id: string; version: string; sha256: string;
   start: number; end: number; speed: number; size: number; x: number; y: number; hue: number;
 };
@@ -27,7 +28,11 @@ export function validateOverlay(op: Overlay) {
         const v = op[key as keyof typeof ranges];
         return !Number.isFinite(v) || v < lo || v > hi;
       })) throw Error('زمان یا مشخصات المان معتبر نیست');
-  return {id,version,sha256,start,end,speed,size,x,y,hue};
+  if (op.path !== undefined && (!Array.isArray(op.path) || op.path.length !== 17 ||
+    Array.from(op.path).some(p => !Array.isArray(p) || p.length !== 2 ||
+      ![p[0],p[1]].every(v => Number.isFinite(v) && v >= 0 && v <= 1))))
+    throw Error('مسیر حرکت معتبر نیست');
+  return {id,version,sha256,start,end,speed,size,x,y,hue,...(op.path ? {path:op.path} : {})};
 }
 export function normalizeAssetText(input:string) {
   return input.normalize('NFKC').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک')

@@ -20,3 +20,14 @@ The library SHALL support parameterized R01–R11 templates, objects, scenes, ca
 #### Scenario: Complete local templates
 - **WHEN** a template is selected without adequate inputs
 - **THEN** show missing requirements and fallback instead of inventing source or data
+
+### Requirement: Local reference paths
+Cutora SHALL transfer numeric position timing from a supported local Lottie layer onto a chosen overlay without loading reference media or executing expressions.
+
+#### Scenario: Applying a reference path
+- **WHEN** a user selects a compatible animated 2D position and applies the path
+- **THEN** preview and approved export follow the same normalized samples over the chosen layer interval and preserve audio
+
+#### Scenario: Unsupported motion
+- **WHEN** there is no compatible motion or the file exceeds 2 MB
+- **THEN** the picker reports the limitation and keeps the existing layer unchanged

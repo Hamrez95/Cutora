@@ -1,3 +1,4 @@
+import { referencePaths } from '../src/shared/referenceMotion';
 import { chooseAsset } from '../src/shared/creative';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -62,7 +63,10 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
       delete drafts[0].overlay;
       drafts[0].layers = [
         {...chooseAsset('programmer-wave'),x:.05,y:.08,size:.5,end:4},
-        {...chooseAsset('robot-rig-wave'),x:.92,y:.08,size:.42,start:.5,end:2},
+        {...chooseAsset('robot-rig-wave'),x:.92,y:.08,size:.42,start:.5,end:2,
+          path:referencePaths(JSON.stringify({w:100,h:100,layers:[{ks:{p:{a:1,k:[
+            {t:0,s:[100,8]},{t:25,s:[70,8]},
+          ]}}}]}))[0].path},
         {...chooseAsset('Miso-wave'),x:.5,y:.39,size:.28,start:1,end:3,speed:1.5},
       ];
     }
@@ -114,6 +118,17 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     for (const [kind, file] of [['preview', await factory.preview(id, 0)],
       ['export', path.join(batch, 'deliverable-01', 'reel.mp4')]]) {
       if (drafts[0].layers) {
+        const centers = [];
+        for (const time of ['0.6','1.88']) {
+          const {stdout}=await run(ffmpeg,['-v','error','-ss',time,'-i',file,'-frames:v','1',
+            '-vf','scale=360:640','-pix_fmt','gray','-f','rawvideo','-'],{encoding:'buffer'});
+          const pixels=[];
+          for(let y=44;y<176;y++)for(let x=175;x<360;x++)
+            if(stdout[y*360+x]>206)pixels.push(x);
+          expect(pixels.length).toBeGreaterThan(100);
+          centers.push(pixels.reduce((a,b)=>a+b,0)/pixels.length);
+        }
+        expect(centers[0]-centers[1]).toBeGreaterThan(35);
         for (const [t,expected] of [['0.2',[true,false,false]],['1.5',[true,true,true]],['3.5',[true,false,false]],['5',[false,false,false]]] as const) {
           const {stdout}=await run(ffmpeg,['-v','error','-ss',t,'-i',file,'-frames:v','1','-vf','scale=360:640','-pix_fmt','gray','-f','rawvideo','-'],{encoding:'buffer'});
           const regions=[[20,38,172,212],[205,40,343,186],[130,213,231,316]];

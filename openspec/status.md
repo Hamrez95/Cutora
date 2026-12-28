@@ -38,3 +38,7 @@ Graphify local bootstrap verified on Linux at main #67: graphifyy 0.9.131, 148 t
 ## Updating this file
 
 Append concise evidence entries with date, commit/PR, exact command and OS/version, PASS/FAIL/NOT RUN and artifact paths outside Git. Keep current summary accurate and link detailed evidence under openspec/evidence/. Check tasks only when full acceptance is satisfied; keep actual issue open until its scope is complete.
+
+## Windows reference motion · 2026-12-28
+
+Base #71 9107432, local implementation e906b92, refs #49. Windows 10.0.26300, Node 24.22.3, bundled FFmpeg 9.0.2. Same PowerShell environment and fixture paths as [Windows evidence](evidence/windows-70.md), including test worker build. PASS npm.cmd run typecheck and node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts tests/reel-factory-history.test.ts (11). PASS node node_modules/vitest/vitest.mjs run tests/reference-motion.test.ts tests/creative.test.ts (7 with two optional asset checks skipped in that invocation). Robot position moved over 35 mobile pixels at 0.6 vs 1.88 s in both renders. Audio PCM equal. Original media hashes unchanged. Batch A:\workspace\story-smoke\batches\f1d93fc4-f404-4daa-ae4f-2bc83a6450ca. Example and render in A:\workspace\Cutora-Delivery-71. Native GUI NOT RUN. Next use Robot-slide.json on robot-rig-wave in the picker on an isolated normal desktop. Test undo and restore before accepting.

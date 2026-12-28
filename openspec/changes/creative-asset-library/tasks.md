@@ -25,3 +25,6 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## 3. Reference motion
+- [ ] 3.1 CAL-016/017: confirm local Lottie path selection, apply, undo, replacement and fixed-position restore in native Windows picker. Compare preview/export and PCM with the service proof.
