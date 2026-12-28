@@ -8,3 +8,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · RF05
+
+- [ ] RF05-A Exercise contention, cancellation and restart with two projects sharing filenames. Check atomic final slot and legacy unknown usage.
+- [ ] RF05-B Verify style-only changes consume zero editing attempts and cache eviction cannot affect another workspace.

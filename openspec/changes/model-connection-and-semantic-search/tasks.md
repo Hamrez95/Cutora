@@ -7,3 +7,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · RF11
+
+- [ ] RF11-A Measure top-one, top-three and false positives on 30 new Persian queries including absent classes and contradictory weights.
+- [ ] RF11-B Validate workspace, source, times, locks and missing steps for every model reply. Remove the opt-in index and verify originals and manual labels remain.

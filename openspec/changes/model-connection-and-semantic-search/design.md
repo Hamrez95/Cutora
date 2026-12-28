@@ -17,3 +17,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 ## References
 - [RF01 / issue #1](https://github.com/Hamrez95/Cutora/issues/1) · [snapshot](../../evidence/baseline-f7ebf7c/issues/01.md)
 - [RF11 / issue #11](https://github.com/Hamrez95/Cutora/issues/11) · [snapshot](../../evidence/baseline-f7ebf7c/issues/11.md)
+
+## Reject unsupported matches
+
+Prefer exact normalized words, project-approved aliases and number constraints. Compare optional vectors in a top-three shortlist. Use local vision only on selected ambiguous frames. Keep one named field per step with explicit MISSING. Treat generated identifiers as untrusted.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

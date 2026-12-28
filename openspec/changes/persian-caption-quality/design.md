@@ -16,3 +16,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 
 ## References
 - [RF10 / issue #10](https://github.com/Hamrez95/Cutora/issues/10) · [snapshot](../../evidence/baseline-f7ebf7c/issues/10.md)
+
+## Verifiable Persian terms
+
+Preserve raw timing and approved corrections separately. Normalize Persian digits and units for matching only. Keep spoken and visible evidence distinct. Subtitle appearance must reuse the cut.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

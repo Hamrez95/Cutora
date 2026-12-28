@@ -20,3 +20,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 - [RF07 / issue #7](https://github.com/Hamrez95/Cutora/issues/7) · [snapshot](../../evidence/baseline-f7ebf7c/issues/07.md)
 - [RF08 / issue #8](https://github.com/Hamrez95/Cutora/issues/8) · [snapshot](../../evidence/baseline-f7ebf7c/issues/08.md)
 - [RF09 / issue #9](https://github.com/Hamrez95/Cutora/issues/9) · [snapshot](../../evidence/baseline-f7ebf7c/issues/09.md)
+
+## Evidence and missing shots
+
+Keep the current tag baseline. First allow an optional checklist of requested shots with explicit metadata matches. Then bind each step to a source ID, hash, half-open time range and evidence or MISSING. A filename or tag is a candidate only. Validate locks and chronology outside the model.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

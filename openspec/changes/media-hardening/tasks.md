@@ -11,3 +11,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · T09
+
+- [ ] T09-A Compare proxy and source timestamps across a mixed-rate boundary and a silent shot.
+- [ ] T09-B Test replaced original and redirected cache path. Refuse stale reads without deleting user files.

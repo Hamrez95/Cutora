@@ -28,3 +28,8 @@
 
 ## 3. Reference motion
 - [ ] 3.1 CAL-016/017: confirm local Lottie path selection, apply, undo, replacement and fixed-position restore in native Windows picker. Compare preview/export and PCM with the service proof.
+
+## Creator acceptance · CAL-011/016
+
+- [ ] CAL-011/016-A Build four editable examples with safe text zones, natural sound, approved brand data and per-template required inputs.
+- [ ] CAL-011/016-B Verify native apply, replace and undo on one recipe. Test path tracking loss, manual correction and render parity before reuse.

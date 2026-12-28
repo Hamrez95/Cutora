@@ -10,3 +10,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · RF12
+
+- [ ] RF12-A Run a normal-desktop launch and collect actual picker and seek screenshots with matching recipe and source hashes.
+- [ ] RF12-B Compare active editing minutes and render wait separately across renovation, food and product. Pilot goal 30% less median active time with no new critical errors.

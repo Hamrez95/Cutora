@@ -16,3 +16,7 @@ Complete RF04/06/07/08/09 and S03/S04/S05/S06: improve story and visual selectio
 - [RF08 / issue #8](https://github.com/Hamrez95/Cutora/issues/8) · [snapshot](../../evidence/baseline-f7ebf7c/issues/08.md)
 - [RF09 / issue #9](https://github.com/Hamrez95/Cutora/issues/9) · [snapshot](../../evidence/baseline-f7ebf7c/issues/09.md)
 No paid services, private uploads, destructive operations, publishing or production deployment. Existing working behavior is preserved unless explicitly changed.
+
+## Creator workflow · RF04/RF06
+
+The two-tag split cannot establish whether a final reveal exists. Evidence and missing shots extends this change under the existing reel-story capability. See [measurements and scope](../../evidence/creator-direction-2026-12-28.md). Pilot results do not establish native acceptance.

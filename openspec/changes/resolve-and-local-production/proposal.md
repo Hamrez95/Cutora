@@ -12,3 +12,7 @@ Finish T07/T08 and remaining local Content Studio handoff; avoid building a gene
 ## Impact
 - [Resolve runbook](../../runbooks/resolve-integration.md) · [original implementation plan](../../evidence/baseline-f7ebf7c/docs/implementation/PLAN.md)
 No paid services, private uploads, destructive operations, publishing or production deployment. Existing working behavior is preserved unless explicitly changed.
+
+## Creator workflow · T07/T08
+
+The same shoot needs a coherent long edit and shorter standalone narratives. Independent destination review extends this change under the existing content-studio capability. See [measurements and scope](../../evidence/creator-direction-2026-12-28.md). Pilot results do not establish native acceptance.

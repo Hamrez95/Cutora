@@ -17,3 +17,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 ## References
 - [RF12 / issue #12](https://github.com/Hamrez95/Cutora/issues/12) · [snapshot](../../evidence/baseline-f7ebf7c/issues/12.md)
 - Prior precise Windows commands: [runbook](../../runbooks/reel-factory-windows.md).
+
+## Native creator session
+
+Compare clean pinned Electron with the exact packaged binary in isolated profiles. Capture exit, logs, GPU, OS and runtime ABI. Keep application security and real profiles untouched.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.
