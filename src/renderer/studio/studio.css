@@ -1904,3 +1904,11 @@
   .cal-shelf { grid-template-columns: 1fr; }
   .cal-list { max-height: 22vh; }
 }
+
+.s-gap-options { display: grid; gap: 10px; margin-block: 12px; }
+.s-gap-options h3, .s-gap-options h4 { margin: 0 0 6px; }
+.s-gap-option { border: 1px solid var(--s-line); border-radius: 12px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+.s-gap-motion { border-color: var(--s-purple); }
+.s-gap-option p { margin-block: 6px; }
+.s-gap-row { margin-block: 10px; }
+.s-gap-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 6px; }

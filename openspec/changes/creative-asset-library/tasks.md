@@ -33,3 +33,6 @@
 
 - [ ] CAL-011/016-A Build four editable examples with safe text zones, natural sound, approved brand data and per-template required inputs.
 - [ ] CAL-011/016-B Verify native apply, replace and undo on one recipe. Test path tracking loss, manual correction and render parity before reuse.
+
+## 2026-12-29 · Concept motion (D11)
+- [ ] CAL-011/015/016-C Strengthen local AI-assisted selection and generation of editable concept motion (original 2D/3D, diagrams and explanatory animations), with typed bounded recipes, provenance, source evidence separation, user-review and rendered disclosure. Initial local rule-based catalog suggestions are not an AI generation feature. Test Persian briefs and negative/unknown examples, safe placement, animation quality and native workflow before expanding.

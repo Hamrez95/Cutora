@@ -549,7 +549,7 @@ export function MediaBrowser({
               'The first two stories use the first halves. The recap uses the second halves.')
           : t('ترتیب نماها و زمان برش را انتخاب کن. صدای اصلی حفظ می‌شود.',
               'Choose shot order and timing. Original audio is preserved.')}</p>
-        <ShotChecklist files={pickedVideos}/>
+        <ShotChecklist files={pickedVideos} drafts={drafts} onChange={setDrafts}/>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));

@@ -1,7 +1,10 @@
 import {useState} from 'react';
 import {useLanguage} from '../i18n';
 import type {FolderMedia} from '../../shared/studio';
-import {shotCandidates} from '../../shared/shot-evidence';
+import {coverageSuggestions} from '../../shared/shot-evidence';
+import {appendGapIllustration,existingLayers,gapMotionSuggestions} from '../../shared/shot-gap';
+import {motionItems} from '../../shared/creative';
+import type {Story} from '../../shared/reel-story';
 
 const presets=[
   ['بازسازی','Renovation','خرید کاشی\nکاشی‌کاری\nنمای نهایی','Tile shopping\nInstallation\nFinal room'],
@@ -10,10 +13,28 @@ const presets=[
   ['آموزش','Tutorial','مسئله\nآموزش\nنتیجه','Problem\nDemo\nResult'],
 ];
 
-export function ShotChecklist({files}:{files:FolderMedia[]}){
+export function ShotChecklist({files,drafts,onChange}:{files:FolderMedia[];drafts:Story[];onChange:(drafts:Story[])=>void}){
   const {text:t}=useLanguage();
   const [brief,setBrief]=useState('');
+  const [target,setTarget]=useState(0);
+  const [notice,setNotice]=useState('');
   const requests=brief.split('\n').map(s=>s.trim()).filter(Boolean);
+  const coverage=coverageSuggestions(files,requests);
+  const missing=coverage.filter(row=>!row.matches.length);
+  const matched=coverage.filter(row=>row.matches.length);
+  const draft=drafts[target]??drafts[0];
+  const index=drafts.indexOf(draft);
+  const layers=draft?existingLayers(draft):[];
+  function add(id:string){
+    if(!draft)return;
+    try{
+      const next=appendGapIllustration(draft,id);
+      onChange(drafts.map((d,i)=>i===index?next:d));
+      setNotice(t('تصویرسازی اضافه شد؛ در انتخابگر المان زمان و موقعیت را تنظیم کن.','Illustration added; adjust timing and placement in the motion picker.'));
+    }catch{
+      setNotice(t('لایه اضافه نشد؛ ظرفیت یا انتخاب را بررسی کن.','Layer not added; check capacity or selection.'));
+    }
+  }
   return <details>
     <summary>{t('بررسی نماها پیش از تدوین','Check shot coverage')}</summary>
     <p>{t('فقط نام و برچسب فایل‌های انتخابی بررسی می‌شود. محتوای فیلم را خودت تأیید کن. این یادداشت با بستن پنجره پاک می‌شود.',
@@ -27,12 +48,44 @@ export function ShotChecklist({files}:{files:FolderMedia[]}){
     </select>
     <textarea rows={4} maxLength={600} dir="auto" style={{width:'100%',boxSizing:'border-box'}}
       aria-label={t('فهرست نماها','Shot list')} placeholder={t('هر نما در یک خط','One shot per line')}
-      value={brief} onChange={e=>setBrief(e.target.value)}/>
-    <ul>{requests.map((q,i)=>{
-      const matches=shotCandidates(files,q);
-      return <li key={i}><strong><bdi>{q}</bdi></strong> · {matches.length
+      value={brief} onChange={e=>{setBrief(e.target.value);setNotice('');}}/>
+    <ul>{coverage.map(({request:q,matches},i)=><li key={i}><strong><bdi>{q}</bdi></strong> · {matches.length
         ? matches.map(m=><span key={m.index}> <bdi>{m.file}</bdi> ({m.tag?<bdi>{m.tag}</bdi>:t('نام فایل','Filename')}) </span>)
-        : t('تطابقی پیدا نشد؛ فیلم‌ها را بررسی کن یا این نما را بگیر.','No match. Check footage or record this shot.')}</li>;
-    })}</ul>
+        : t('تطابقی پیدا نشد؛ شاید نما در فایل‌ها وجود داشته باشد.','No metadata match; the footage may still contain this shot.')}</li>)}</ul>
+    {!!missing.length && <section className="s-gap-options" aria-label={t('راهکارهای نماهای ناقص','Missing shot options')}>
+      <h3>{t('برای نماهای بدون تطابق، انتخاب با توست','Choose how to handle unmatched shots')}</h3>
+      <div className="s-gap-option s-gap-motion">
+        <h4>{t('پیشنهاد ویژه · تصویرسازی با موشن','Featured · Motion illustration')}</h4>
+        <p>{t('به‌جای وانمود کردن به ضبط یک اتفاق، از گرافیک توضیحی روی فیلم موجود استفاده کن. برچسب «تصویرسازی مفهومی» در پیش‌نمایش و خروجی باقی می‌ماند. این پیشنهاد محلی و قاعده‌محور است.',
+          'Illustrate on existing footage rather than pretend an event was filmed. The concept disclosure remains in preview and export. These are local rule-based suggestions.')}</p>
+        <label>{t('افزودن به روایت','Add to story')} <select value={index} onChange={e=>{setTarget(Number(e.target.value));setNotice('');}}>
+          {drafts.map((d,i)=><option key={i} value={i}>{i+1} · {d.title}</option>)}
+        </select></label>
+        {missing.map(({request},i)=><div key={i} className="s-gap-row">
+          <strong><bdi>{request}</bdi></strong>
+          <div className="s-gap-actions">{gapMotionSuggestions(request).map(id=>{
+            const asset=motionItems.find(a=>a.id===id);
+            if(!asset)return null;
+            return <button key={id} type="button" className="s-button"
+              disabled={layers.length>=3||layers.some(l=>l.concept&&l.id===id)}
+              onClick={()=>add(id)}>{t(asset.tags.slice(0,2).join(' · '),id)}</button>;
+          })}</div>
+        </div>)}
+        <small>{t('لایه‌ها','Layers')}: {layers.length}/3 · {t('زمان و موقعیت قابل ویرایش است.','Timing and position are editable.')}</small>
+        {notice&&<p role="status">{notice}</p>}
+      </div>
+      <div className="s-gap-option">
+        <h4>{t('داستان جایگزین با فیلم‌های موجود','Alternative story with available footage')}</h4>
+        <p>{t('فقط بخش‌های دارای تطابق را پس از مشاهدهٔ واقعی روایت کن؛ پایان باز یا «تا اینجای کار» بگذار. این پیشنهاد به‌تنهایی برش‌ها را تغییر نمی‌دهد.',
+          'After reviewing actual footage, tell only matched steps; use an open ending or progress-so-far story. This suggestion does not change cuts.')}</p>
+        {matched.length?<ol>{matched.map(({request},i)=><li key={i}><bdi>{request}</bdi></li>)}</ol>
+          :<p>{t('هیچ مرحله‌ای با نام یا برچسب تطابق ندارد. اول فیلم‌ها را بررسی کن.','No steps match metadata. Review footage first.')}</p>}
+      </div>
+      <div className="s-gap-option">
+        <h4>{t('فهرست برداشت‌های بعدی','Next shots to record')}</h4>
+        <ul>{missing.map(({request},i)=><li key={i}><bdi>{request}</bdi></li>)}</ul>
+        <p>{t('می‌توانی بعداً این نماها را بگیری و به پروژه برگردی.','Record these shots later and return to the project.')}</p>
+      </div>
+    </section>}
   </details>;
 }

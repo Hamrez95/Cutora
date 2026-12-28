@@ -19,3 +19,8 @@ export function shotCandidates(files:Pick<FolderMedia,'labels'|'fileName'>[], re
     return hit<0?[]:[{index,file:file.fileName,tag:hit<file.labels.length?fields[hit]:null}];
   });
 }
+
+// These are advisory metadata matches, not proof of what actually happened.
+export function coverageSuggestions(files:Pick<FolderMedia,'labels'|'fileName'>[],requests:string[]) {
+  return requests.map(request => ({request, matches:shotCandidates(files,request)}));
+}

@@ -135,6 +135,7 @@ export function CreativePicker({layers,change}:{layers:Overlay[];change:(ops:Ove
     </div>
     {!items.length && <small>{t('موردی پیدا نشد','No matches')}</small>}
     {value && <>
+      {value.concept && <small role="status">{t('تصویرسازی مفهومی؛ برچسب توضیحی در خروجی حفظ می‌شود.','Concept illustration; disclosure stays in the output.')}</small>}
       <ReferenceMotion key={index+value.id} value={value}
         apply={next=>replace(layers.map((op,i)=>i===index?next:op))}/>
       <div className="cal-controls">
