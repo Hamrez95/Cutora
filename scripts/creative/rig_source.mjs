@@ -3,7 +3,7 @@ import { scene } from './scene.mjs';
 import { mesh } from './mesh.mjs';
 
 const actor = process.argv[2];
-if (!['programmer', 'presenter'].includes(actor)) throw Error('Unsupported humanoid rig');
+if (!['programmer', 'presenter', 'robot'].includes(actor)) throw Error('Unsupported character rig');
 const model = scene(0, actor, 'idle');
 const geometry = Object.fromEntries([...new Set(model.nodes.filter(n => n.kind).map(n => n.kind))]
   .map(kind => [kind, mesh(kind)]));
