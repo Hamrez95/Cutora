@@ -1,0 +1,22 @@
+schema: spec-driven
+skillsScope: project
+context: |
+  Product: Cutora, local-first Windows desktop media library and Reel Factory for Persian content.
+  Architecture: Electron/React/TypeScript, Node/SQLite, Python workers, pinned FFmpeg/FFprobe, optional Blender and Resolve.
+  Read openspec/context.md and openspec/status.md first, then the relevant capability and active change only.
+  Current specs describe implemented or mandatory existing contracts, not full platform acceptance. Pending behavior lives in change deltas.
+  Author artifacts in English with English normative headings and SHALL/MUST; user-facing UI and reports in natural Persian.
+  Human decisions supersede old evidence. Originals read-only by default; no private upload, paid service, account access or publishing without specific authorization.
+  Use synthetic tests; retain PASS/FAIL/NOT RUN and exact environment, commit, evidence and next step. Do not equate build, mock, Linux or worker proof with native Windows GUI acceptance.
+rules:
+  proposal:
+    - Link existing GitHub issues and avoid duplicate backlog items.
+    - State scope, non-goals and affected capabilities.
+  design:
+    - Explain local data boundaries, migration/recovery, compatibility and tests where relevant.
+  specs:
+    - Requirements must have concrete WHEN/THEN scenarios, with externally observable behavior.
+    - Separate current behavior from pending changes; do not claim untested functionality.
+  tasks:
+    - Keep stable RF/CAL/T/S IDs and check only fully proven tasks.
+    - Record exact evidence path, commit, tool versions and PASS/FAIL/NOT RUN before archive.

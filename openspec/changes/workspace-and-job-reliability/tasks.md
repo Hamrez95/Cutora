@@ -1,0 +1,10 @@
+## 1. Implementation and acceptance
+
+- [ ] 1.1 RF02: history UI and durable context on restart, legacy unknown counts and bounded queries.
+- [ ] 1.2 RF03/S01: cancel, pause, reopen mid-stage with verified checkpoints and idempotent outputs.
+- [ ] 1.3 RF05: review project ownership and atomic reservation; test two jobs for last slot, expiry/error, old unknown and per-video caps.
+- [ ] 1.4 S01/CAL-014: four local workspaces with same names/tags, brand data and caches isolated; migration backup, rollback and paths/reparse protection.
+
+## 2. Completion
+
+- [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
