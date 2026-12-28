@@ -27,6 +27,10 @@ Baseline: main `f7ebf7cde4b7474461fdcb75ad7676fdbfb28ed8` (PR #66). This migrati
 
 Commands, actual prior PASS/FAIL/NOT RUN, path-specific reports, tests/timings and artifact hashes are in the [full log](evidence/baseline-f7ebf7c/docs/implementation/STATUS.md). Prior Windows paths are historical, do not assume installed files exist. The Linux rig evidence and package are not in Git; reconstruct with scripts. No additional application tests performed during documentation-only migration. Run `openspec validate --all --strict` after edits.
 
+## Development tooling
+
+Graphify local bootstrap verified on Linux at main #67: graphifyy 0.9.131, 148 tracked source files, 1,307 nodes / 3,606 edges, scoped explain/path queries passed. See [runbook](runbooks/graphify-local.md). Windows installation/query and actual token savings not measured. No graph/cache is committed.
+
 ## Updating this file
 
 Append concise evidence entries with date, commit/PR, exact command and OS/version, PASS/FAIL/NOT RUN and artifact paths outside Git. Keep current summary accurate and link detailed evidence under openspec/evidence/. Check tasks only when full acceptance is satisfied; keep actual issue open until its scope is complete.
