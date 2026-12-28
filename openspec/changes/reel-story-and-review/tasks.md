@@ -1,0 +1,12 @@
+## 1. Implementation and acceptance
+
+- [ ] 1.1 RF04/S03: compare actual image-and-speech selection, quiet clips, dark/duplicate footage and source timestamps.
+- [ ] 1.2 RF06/S03: four mixed-fps clips, two tags, three distinct narratives, reorder/trim, unsupported gaps and no fabricated result.
+- [ ] 1.3 RF07/S04: real in-app seek, style samples same material, cover choices and one explicit approval; pass native gate.
+- [ ] 1.4 RF08: scoped conversation/manual revisions, locked shots, compare and restore previous version without rerunning stable analysis.
+- [ ] 1.5 RF09: local rhythm, allowed music/no music, environment audio, safe beat cuts, no clipping/drift.
+- [ ] 1.6 S05/S06: requested output set, quality/size constraints, clean manifests and interrupted second export without rewriting first.
+
+## 2. Completion
+
+- [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
