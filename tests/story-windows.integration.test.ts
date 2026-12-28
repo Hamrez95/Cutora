@@ -33,10 +33,13 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const tags = ['خرید کاشی', 'کاشی‌کاری'];
     const paths = [25, 30, 24, 50].map((rate, i) => ({ rate, file: path.join(media, i + '.mp4') }));
     const ffmpeg = path.resolve('.tools/runtime/ffmpeg/ffmpeg.exe');
+    const lengths = [25, synthetic ? 14 : 5, 5, 5];
     for (const [i, { rate, file }] of paths.entries()) {
       await run(ffmpeg, ['-v', 'error', '-nostdin', '-f', 'lavfi', '-i',
-        'color=c=' + ['gray', 'blue', 'green', 'red'][i] + ':s=360x640:r=' + rate + ':d=' + (i ? 5 : 25),
-        ...(i ? ['-f', 'lavfi', '-i', 'sine=d=5'] : []), file]);
+        'color=c=' + ['gray', 'blue', 'green', 'red'][i] + ':s=360x640:r=' + rate + ':d=' + lengths[i],
+        ...(i === 1 && synthetic
+          ? ['-i', synthetic, '-map', '0:v', '-map', '1:a', '-af', 'apad', '-t', String(lengths[i])]
+          : i ? ['-f', 'lavfi', '-i', 'sine=d=5'] : []), file]);
     }
     const hashes = await Promise.all(paths.map(p => digest(p.file)));
     await studio.scan(folder.id);
@@ -54,6 +57,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     drafts[0].smart = true;
     if (process.env.CUTORA_TEST_OVERLAY) drafts[0].overlay = chooseAsset('Miso-wave');
     Object.assign(drafts[0].shots[0], { text: 'کاشی Atlas 60 — نصب', seconds: 12, offset: 0 });
+    if (synthetic) Object.assign(drafts[0].shots[1], { seconds: 6.4, offset: 0 });
     if (process.env.CUTORA_TEST_LAYERS) {
       delete drafts[0].overlay;
       drafts[0].layers = [
@@ -82,7 +86,8 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
       throw Error('Story timeout');
     }
     await wait(['preview-ready', 'preview-ready', 'preview-ready']);
-    expect((await factory.status(id)).items[0].cuts?.map(c => c.pick)).toEqual(['manual', 'whole']);
+    expect((await factory.status(id)).items[0].cuts?.map(c => c.pick)).toEqual(['manual', synthetic ? 'manual' : 'whole']);
+    expect(new Set(drafts.map(draft => JSON.stringify(draft.shots))).size).toBe(3);
     for (const [i, draft] of drafts.entries()) {
       const { plan } = JSON.parse(await readFile(path.join(batch, 'project-0' + (i + 1) + '.json'), 'utf8'));
       expect(plan.cuts).toHaveLength(draft.shots.length);
@@ -90,7 +95,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
         const cut = plan.cuts[j];
         expect(cut.sha256).toBe(hashes[source]);
         expect(cut.frames).toBe(Math.round(cut.length * 25));
-        const half = Math.floor((source ? 5 : 25) * 25 / 2) / 25;
+        const half = Math.floor(lengths[source] * 25 / 2) / 25;
         if (part === 'first') expect(cut.start + cut.length).toBeLessThanOrEqual(half);
         else expect(cut.start).toBeGreaterThanOrEqual(half);
       });
