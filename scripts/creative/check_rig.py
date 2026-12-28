@@ -6,6 +6,7 @@ import bpy
 
 folder = Path(sys.argv[sys.argv.index("--")+1])
 proof = json.loads((folder/"rig-proof.json").read_text())
+assert proof["results"]
 for row in proof["results"]:
     actor = row["actor"]
     bpy.ops.wm.open_mainfile(filepath=str(folder/(actor+".blend")))
@@ -42,4 +43,10 @@ for row in proof["results"]:
     middle = positions(round((start+end)/2))
     moved = max((x-y).length for x,y in zip(first,middle))
     assert moved > .15, moved
+    # A rigid translation also passes a displacement-only check.
+    assert max(abs((x-first[0]).length-(y-middle[0]).length)
+               for x,y in zip(first,middle)) > .01
+    scene.frame_set(int(end), subframe=end-int(end))
+    last = sleeve.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    assert max((v.co-x).length for v,x in zip(last.vertices,first)) < .003
     print(f"{actor}: editable Blender rig, skin weights and animated GLB reimport PASS ({moved:.3f})")
