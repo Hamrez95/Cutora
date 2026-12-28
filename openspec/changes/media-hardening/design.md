@@ -16,3 +16,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 
 ## References
 - [Full legacy media contract](../../evidence/baseline-f7ebf7c/docs/specs/MEDIA_WORKFLOWS.md) · [T01–T11](../../evidence/baseline-f7ebf7c/docs/implementation/TASKS.md)
+
+## Private proxy inspection
+
+Sample proxy frames around scene changes using source timestamps. Keep only the minimum cache under project ownership. Invalidate on digest or decoder changes.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

@@ -16,3 +16,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 
 ## References
 - [Resolve runbook](../../runbooks/resolve-integration.md) · [original implementation plan](../../evidence/baseline-f7ebf7c/docs/implementation/PLAN.md)
+
+## Independent destination review
+
+Share immutable source evidence across editions. Store framing, hook, cover, captions and approval per version. Probe Resolve edition before offering editable interchange. Keep a reference render and report transfer losses.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

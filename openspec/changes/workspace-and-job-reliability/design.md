@@ -19,3 +19,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 - [RF03 / issue #3](https://github.com/Hamrez95/Cutora/issues/3) · [snapshot](../../evidence/baseline-f7ebf7c/issues/03.md)
 - [RF05 / issue #5](https://github.com/Hamrez95/Cutora/issues/5) · [snapshot](../../evidence/baseline-f7ebf7c/issues/05.md)
 - [S01/V2](../../evidence/baseline-f7ebf7c/docs/planning/CUTORA_STUDIO_V2.md)
+
+## Bounded local analysis
+
+Start with one heavy job per device. Cache analysis by workspace, source hash, range, model and settings. Separate cut and presentation keys. Record attempts separately from billing and development quota.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

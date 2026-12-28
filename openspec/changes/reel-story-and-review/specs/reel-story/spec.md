@@ -20,3 +20,10 @@ The system SHALL select independent reels/shorts and a coherent requested combin
 #### Scenario: Multi-destination outputs
 - **WHEN** the user chooses episodes one and three
 - **THEN** only include those episodes, preserve audio and verify output limits
+
+### Requirement: Evidence and missing shots
+The application SHALL show the unsupported step and suggest another take or a shorter story without substituting unrelated material.
+
+#### Scenario: Evidence and missing shots in production
+- **WHEN** a brief asks for a completed room but only purchase and installation have evidence
+- **THEN** show the unsupported step and suggest another take or a shorter story without substituting unrelated material

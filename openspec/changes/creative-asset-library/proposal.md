@@ -21,3 +21,7 @@ Finish CAL-001–020, S07–S09, prioritize R04 and R11 with a real Blender-to-R
 - [RF11 / issue #11](https://github.com/Hamrez95/Cutora/issues/11) · [snapshot](../../evidence/baseline-f7ebf7c/issues/11.md)
 - [RF12 / issue #12](https://github.com/Hamrez95/Cutora/issues/12) · [snapshot](../../evidence/baseline-f7ebf7c/issues/12.md)
 No paid services, private uploads, destructive operations, publishing or production deployment. Existing working behavior is preserved unless explicitly changed.
+
+## Creator workflow · CAL-011/016
+
+Recurring productions need reusable editing choices with input contracts. Reusable creator templates extends this change under the existing creative-assets capability. See [measurements and scope](../../evidence/creator-direction-2026-12-28.md). Pilot results do not establish native acceptance.

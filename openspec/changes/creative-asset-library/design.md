@@ -29,3 +29,9 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 ## Local motion reference (CAL-016/017)
 
 Inspired by the timing analysis in NiazMorshed2007/reanimate at 3f7a55a (MIT). Independent implementation. No redistributed code or assets. Use only owned or licensed references. Read local JSON up to 2 MB in the renderer. Limit parsing to 200 layers and 256 keys per layer. Transfer 17 evenly spaced samples from first to last position key, including temporal cubic easing. Map coordinates to available placement space to keep the overlay inside the frame. Speed controls the underlying animation loop. Start and end retime the path. Sharp turns may be smoothed. Exclude parented, 3D, spatial Bezier, hold, split position and expression-driven paths. No web capture, Lottie playback, external URLs, image data, AI calls or new runtime dependencies.
+
+## Reusable creator templates
+
+Author offline templates on synthetic assets with Codex. Use FFmpeg, HyperFrames and Blender as appropriate. Never execute arbitrary model code in the player. Keep original assets and licenses explicit. Evaluate tracked MP4 or GIF paths only after native Lottie acceptance.
+
+Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.

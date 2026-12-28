@@ -9,3 +9,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · RF10
+
+- [ ] RF10-A Benchmark small, medium and multilingual turbo on identical licensed fixtures including silence, mixed brands and 50 timed words. Record WER, CER, brand accuracy, drift, memory and correction time.
+- [ ] RF10-B Compare phrase, word color, fill and clean variants at 360 px with identical cuts, decoded audio and zero extra planning calls.

@@ -13,3 +13,10 @@ The scheduler SHALL recover committed items and identify incomplete/uncertain op
 #### Scenario: Durable recovery
 - **WHEN** the application exits mid-stage
 - **THEN** resume only verified safe work and do not duplicate paid/uncertain requests
+
+### Requirement: Bounded local analysis
+The application SHALL offer queued or explicit CPU/manual continuation, reuse verified stages and avoid implicit cloud fallback.
+
+#### Scenario: Bounded local analysis in production
+- **WHEN** the GPU is busy or a job resumes after cancellation
+- **THEN** offer queued or explicit CPU/manual continuation, reuse verified stages and avoid implicit cloud fallback

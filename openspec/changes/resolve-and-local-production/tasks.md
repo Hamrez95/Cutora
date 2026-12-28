@@ -7,3 +7,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · T07/T08
+
+- [ ] T07/T08-A Test one long story and three shorts with separate openings, captions, covers and export manifests. No account or publishing actions.
+- [ ] T07/T08-B Round-trip five synthetic clips when supported. Compare time, alpha and audio, list lost effects and provide an explicit fallback.

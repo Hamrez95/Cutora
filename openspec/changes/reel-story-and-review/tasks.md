@@ -10,3 +10,8 @@
 ## 2. Completion
 
 - [ ] 2.1 Record exact evidence and remaining limitations; review delta against actual behavior; validate strictly; archive only after acceptance.
+
+## Creator acceptance · RF04/RF06
+
+- [ ] RF04/RF06-A Add optional pre-render checklist for renovation, food, product and tutorials. Show matching file and tag or filename, editable request and unresolved steps. Verify missing reveal, exact numbers and no draft mutation.
+- [ ] RF04/RF06-B Compare tag baseline with independently grounded steps on unseen footage. Test lock, undo, scoped Persian revision and three meaningfully different openings.

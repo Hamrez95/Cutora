@@ -31,3 +31,10 @@ Cutora SHALL transfer numeric position timing from a supported local Lottie laye
 #### Scenario: Unsupported motion
 - **WHEN** there is no compatible motion or the file exceeds 2 MB
 - **THEN** the picker reports the limitation and keeps the existing layer unchanged
+
+### Requirement: Reusable creator templates
+The application SHALL identify the missing input and let the editor replace or omit the affected beat without fabricating product claims.
+
+#### Scenario: Reusable creator templates in production
+- **WHEN** a recipe, renovation, product or software template lacks a mandatory asset
+- **THEN** identify the missing input and let the editor replace or omit the affected beat without fabricating product claims
