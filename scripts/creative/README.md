@@ -75,3 +75,14 @@ ZIP را در مسیر جدید باز کنید. از داخل پوشهٔ است
     python scripts/creative/sounds.py ../sounds
     python scripts/creative/sounds.py ../mix.mp4 --mix INPUT.mp4 ../sounds/morning.wav
     python scripts/creative/test_sound_mix.py
+
+## پایلوت ریگ وزنی در Blender (دو شخصیت انسانی)
+
+این مسیر مستقل، مدل‌های برنامه‌نویس و مجری زن موجود را از همان هندسه و رنگ‌های `scene.mjs` بازسازی می‌کند. آستین هر دست یک مش پیوسته با وزن‌های نرمال‌شده و مشترک در آرنج است، نه دو قطعهٔ سفت. کنترل‌های `hand_ik.L` و `hand_ik.R` در Pose Mode قابل جابه‌جایی‌اند؛ زنجیرهٔ دو استخوانی بدون کشش به هدف دست می‌رسد. اکشن نمونه حرکت دست چپ و بازگشت در ۵۰ فریم با ۲۵fps دارد. بقیهٔ قسمت‌ها هنوز وزن سفت روی یک استخوان دارند؛ این نسخه ریگ انگشت، پا، صورت یا ربات، کنترل pole، کتابخانهٔ ۴۰ حرکت یا اتصال جدید به انتخابگر نیست.
+
+Blender 4.3.2 و Node 24 در لینوکس آزموده شدند. مقصد باید تازه باشد. هیچ فایل نمونهٔ قبلی یا صوت لازم نیست. در Windows در PowerShell، مسیر Blender را در PATH قرار دهید، یا نام executable را با مسیر نصب جایگزین کنید. آزمون بعدی هر دو BLEND را باز می‌کند و GLB را دوباره داخل Blender وارد می‌کند تا وزن‌ها و حرکت واقعی تأیید شوند. PNGها دو فریم رندر Blender هستند؛ فایل‌های ویرایش‌پذیر و پیش‌نمایش‌ها در مقصد محلی باقی می‌مانند، نه Git.
+
+    blender --background --factory-startup --threads 4 --python-exit-code 1 --python scripts/creative/blender_rig.py -- PATH_TO_NEW_OUTPUT
+    blender --background --factory-startup --python-exit-code 1 --python scripts/creative/check_rig.py -- PATH_TO_NEW_OUTPUT
+
+برای بازبینی در Blender، فایل programmer.blend یا presenter.blend را باز کنید، Cutora_Rig را انتخاب کنید و در Pose Mode کنترل دست را جابه‌جا کنید. GLB حرکت پخته‌شده و skin را دارد؛ کنترل IK قابل ویرایش Blender در GLB تضمین نشده است. برای ریگ‌کردن ربات و استفاده از حرکت‌های جدید در Cutora/Resolve، تست جدا لازم است. بستهٔ قبلی دست‌نخورده است.
