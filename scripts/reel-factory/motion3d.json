@@ -483,6 +483,30 @@
       "sha256": "d7ad669bc1a72466d738b77cb522ea230422ca8cd2200379b0af891eed8d1ccf",
       "thumbnail": "presenter-present.webp",
       "thumbnailHash": "cf2f994cdb5f3e2fcefbfa8408d2a92d14512205b42bafa6dd053ed2b2afd4e8"
+    },
+    {
+      "id": "robot-rig-wave",
+      "type": "3d",
+      "tags": [
+        "ربات",
+        "سلام",
+        "robot",
+        "wave"
+      ],
+      "render": "robot-rig-wave.mov",
+      "sha256": "02c6f53932775306b3403bf46f00b1adffb28eaa55db4fdd290668d22dea59f5",
+      "thumbnail": "robot-rig-wave.webp",
+      "thumbnailHash": "edec4e6e4adad447a2e2013c84341c051870531634c29a58e0965b5bb8a18da2",
+      "source": "scripts/creative/blender_robot.py",
+      "action": "Cutora Robot Wave",
+      "sources": {
+        "scene.mjs": "62254e4839201ad42539314beacb1db86d83752f4ed5a3a2816e601d0db7c850",
+        "rig_source.mjs": "ccbc587c083867731480aa395d91771bcdd626c4c0384369c9490a9a1e76fa3f",
+        "mesh.mjs": "ab8b6bb3b027b479172031f6dbf4e57ed6302a01523d491b28cb806ebcd6775c",
+        "blender_rig.py": "956202ca775c2c71d3b403b6100487c1cef5e9d7e60d2e92cb89eceb01a31445",
+        "blender_robot.py": "a6dff042ec23fd5dfd9619944a4f5e1287476e2333567a964b15ee21f9e278df",
+        "render_wave.py": "d0408c0f05f279ee441bd5232ab0ce19cd7f2a52baa70819e50282493a4f8f53"
+      }
     }
   ]
 }

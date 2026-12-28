@@ -1,5 +1,6 @@
 """Package only manifest-listed original assets. Never collect arbitrary library files."""
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import sys
@@ -19,6 +20,12 @@ for group in GROUPS[1:]:
     manifest = here.parent / "reel-factory" / (group+".json")
     catalogs[group+"/manifest.json"] = manifest
     for a in json.loads(manifest.read_text(encoding="utf8"))["assets"]:
+        for name, digest in a.get("sources", {}).items():
+            if Path(name).name != name or name in (".",".."):
+                raise ValueError("Invalid generator name")
+            content = (here/name).read_bytes().replace(b"\r\n", b"\n")
+            if hashlib.sha256(content).hexdigest() != digest:
+                raise ValueError("Review generator changes before packaging: "+name)
         expected[group+"/"+a["render"]] = a["sha256"]
         expected[group+"/"+a["thumbnail"]] = a["thumbnailHash"]
         if group=="motion01":

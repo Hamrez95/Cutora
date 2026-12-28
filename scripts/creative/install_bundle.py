@@ -8,7 +8,7 @@ import stat
 import tempfile
 from pathlib import Path
 
-NAME = "Cutora-Assets-03"
+NAME = "Cutora-Assets-04"
 GROUPS = ("Cutora-CAL-01", "motion01", "motion3d")
 INDEX = "bundle-sha256.json"
 

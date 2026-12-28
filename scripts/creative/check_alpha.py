@@ -8,11 +8,13 @@ import numpy as np
 from PIL import Image
 
 root=Path(sys.argv[1])
-sheet=Image.new('RGB',(768,8*96),'#e3deee')
+
 for folder in ('motion01','motion3d'):
     path=root/folder
     manifest=path/('manifest.json' if folder=='motion01' else 'motion3d.json')
     data=json.loads(manifest.read_text(encoding='utf8'))
+    if folder=='motion3d':
+        sheet=Image.new('RGB',(768,((len(data['assets'])+3)//4)*96),'#e3deee')
     for i,asset in enumerate(data['assets']):
         file=path/asset['render']
         assert hashlib.sha256(file.read_bytes()).hexdigest()==asset['sha256']
