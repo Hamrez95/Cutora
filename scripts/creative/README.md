@@ -86,3 +86,12 @@ Blender 4.3.2 و Node 24 در لینوکس آزموده شدند. مقصد با�
     blender --background --factory-startup --python-exit-code 1 --python scripts/creative/check_rig.py -- PATH_TO_NEW_OUTPUT
 
 برای بازبینی در Blender، فایل programmer.blend یا presenter.blend را باز کنید، Cutora_Rig را انتخاب کنید و در Pose Mode کنترل دست را جابه‌جا کنید. GLB حرکت پخته‌شده و skin را دارد؛ کنترل IK قابل ویرایش Blender در GLB تضمین نشده است. برای ریگ‌کردن ربات و استفاده از حرکت‌های جدید در Cutora/Resolve، تست جدا لازم است. بستهٔ قبلی دست‌نخورده است.
+
+## ریگ مکانیکی ربات (پایلوت)
+
+ربات همان مدل قبلی با پنج استخوان (root، body، head و دو fin) است. قطعات مکانیکی هر کدام وزن کامل یک استخوان دارند تا شکل صلب بدنه حفظ شود. دو Action مستقل `Cutora Robot Nod` و `Cutora Robot Wave` در robot.blend ذخیره شده‌اند و با Action Editor قابل انتخاب‌اند. GLB جدا برای هر حرکت با پخت صحنه صادر می‌شود؛ آزمون ورود مجدد باید حرکت مخصوص همان فایل و حفظ فاصلهٔ رأس‌های بدنه را تأیید کند. در این نسخه هنوز حرکت صورت، مسیر لب‌خوانی، IK ربات، کنترل‌های کتابخانه داخل Cutora و رندر ویدیویی آلفا اضافه نشده‌اند.
+
+    blender --background --factory-startup --threads 4 --python-exit-code 1 --python scripts/creative/blender_robot.py -- PATH_TO_NEW_ROBOT_OUTPUT
+    blender --background --factory-startup --python-exit-code 1 --python scripts/creative/check_robot.py -- PATH_TO_NEW_ROBOT_OUTPUT
+
+مقصد تازه شامل BLEND، دو GLB، دو PNG و robot-proof.json است. هیچ فایل قبلی جایگزین نمی‌شود.
