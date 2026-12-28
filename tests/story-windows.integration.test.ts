@@ -58,7 +58,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
       delete drafts[0].overlay;
       drafts[0].layers = [
         {...chooseAsset('programmer-wave'),x:.05,y:.08,size:.5,end:4},
-        {...chooseAsset('robot-surprise'),x:.92,y:.08,size:.42,start:.5,end:2},
+        {...chooseAsset('robot-rig-wave'),x:.92,y:.08,size:.42,start:.5,end:2},
         {...chooseAsset('Miso-wave'),x:.5,y:.39,size:.28,start:1,end:3,speed:1.5},
       ];
     }
@@ -101,6 +101,11 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     await wait(['delivered', 'preview-ready', 'preview-ready']);
     expect((await readdir(batch)).filter(n => n.startsWith('deliverable-'))).toEqual(['deliverable-01']);
     await run(ffmpeg, ['-v', 'error', '-xerror', '-i', path.join(batch, 'deliverable-01', 'reel.mp4'), '-f', 'null', '-']);
+    const pcm = async (file: string) => (await run(ffmpeg, ['-v','error','-xerror','-i',file,
+      '-map','0:a:0','-f','s16le','-'], { encoding:'buffer',maxBuffer:8*1024*1024 })).stdout;
+    const audio = await pcm(await factory.preview(id, 0));
+    expect(audio.some(value => value !== 0)).toBe(true);
+    expect(audio.equals(await pcm(path.join(batch,'deliverable-01','reel.mp4')))).toBe(true);
     for (const [kind, file] of [['preview', await factory.preview(id, 0)],
       ['export', path.join(batch, 'deliverable-01', 'reel.mp4')]]) {
       if (drafts[0].layers) {

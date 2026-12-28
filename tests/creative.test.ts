@@ -50,7 +50,7 @@ it('accepts three ordered layers, rejects spoofed assets and ambiguous older pla
 });
 
 it.skipIf(!process.env.CAL_MOTION_TEST)('validates animated previews for all installed motions',async()=>{
-  expect(new Set(motionItems.map(m=>m.id)).size).toBe(59);
+  expect(new Set(motionItems.map(m=>m.id)).size).toBe(60);
   for(const item of motionItems){
     const data=await motionThumbnail(process.env.CAL_MOTION_TEST!,item.id);
     expect(data.toString('ascii',8,12)).toBe('WEBP');

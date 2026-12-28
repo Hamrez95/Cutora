@@ -16,6 +16,11 @@ def build(dest):
     nodes = data["model"]["nodes"]
     world = {}
     for n in nodes:
+        # Extend the paddles below the oversized visor. Keep the existing
+        # rigid motion pack geometry untouched.
+        if n["id"] in ("robot/fin1", "robot/fin-1"):
+            n["p"][1] = -.49
+            n["s"][1] = .29
         local = Matrix.Translation(n["p"]) @ Euler(n["r"], "XYZ").to_matrix().to_4x4()
         world[n["id"]] = world.get(n["parent"], Matrix.Identity(4)) @ local
     point = lambda name, p=(0, 0, 0): C @ (world[name] @ Vector(p))
@@ -44,7 +49,7 @@ def build(dest):
     for h, side in ((-1,"R"),(1,"L")):
         name = "robot/fin"+str(h)
         # Pivot on the upper edge where the fin joins the shell.
-        bone("fin."+side, point(name,(0,.13,0)), point(name,(0,-.18,0)), "body")
+        bone("fin."+side, point(name,(0,.20,0)), point(name,(0,-.18,0)), "body")
     bpy.ops.object.mode_set(mode="OBJECT")
 
     for n in nodes:
@@ -103,7 +108,7 @@ def build(dest):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 48
     scene.cycles.use_denoising = False
-    scene.render.resolution_x, scene.render.resolution_y = 480,640
+    scene.render.resolution_x, scene.render.resolution_y = 540,640
     scene.render.resolution_percentage = 100
 
     def vertices(name, frame):
