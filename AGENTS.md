@@ -1,7 +1,7 @@
 # Cutora: repository instructions
 
 ## Model recommendation and usage
-Before implementation, group up to three ready tasks and tell Hamidreza in Persian which available model and effort are sufficient, why, and when to escalate. Suggest Luna for routine changes and Sol Medium for multi-file logic if available and suitable. Never silently switch. Follow [OpenSpec context](openspec/context.md) on every ticket, including new ones. Use local Graphify only for dependency questions, focused tests and small synthetic fixtures. Track model calls per video separately from developer quota.
+Before implementation, group up to three ready tasks and tell Hamidreza in Persian which available model and effort are sufficient, why, and when to escalate. Suggest Luna for routine changes and Sol Medium for multi-file logic if available and suitable. Never silently switch. Follow [OpenSpec context](openspec/context.md) on every ticket, including new ones. For cross-file dependency questions, use the pinned local [Graphify runbook](openspec/runbooks/graphify-local.md) first: `python scripts/dev/graphify_local.py`, then scoped `explain` or `path`. Reuse the graph; verify edges in source. Use focused tests and small synthetic fixtures. Track model calls per video separately from developer quota.
 
 ## OpenSpec workflow
 

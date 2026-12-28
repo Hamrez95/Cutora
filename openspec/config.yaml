@@ -4,6 +4,7 @@ context: |
   Product: Cutora, local-first Windows desktop media library and Reel Factory for Persian content.
   Architecture: Electron/React/TypeScript, Node/SQLite, Python workers, pinned FFmpeg/FFprobe, optional Blender and Resolve.
   Read openspec/context.md and openspec/status.md first, then the relevant capability and active change only.
+  For cross-file dependencies, use the pinned local Graphify wrapper and scoped explain/path; see openspec/runbooks/graphify-local.md. Reuse the graph; verify against source. No remote semantic indexing, global hooks or full graph dumps.
   Current specs describe implemented or mandatory existing contracts, not full platform acceptance. Pending behavior lives in change deltas.
   Author artifacts in English with English normative headings and SHALL/MUST; user-facing UI and reports in natural Persian.
   Human decisions supersede old evidence. Originals read-only by default; no private upload, paid service, account access or publishing without specific authorization.

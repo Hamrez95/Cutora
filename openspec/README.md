@@ -6,7 +6,8 @@ Official framework: [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec
 
 1. [Current decisions and architecture](context.md), [current progress and next actions](status.md).
 2. Read the capability in [specs/](specs/) and the selected change in [changes/](changes/). Do not reread all historical documents.
-3. Propose, design, delta spec and tasks → implement → test → archive. Archive merges delta into the current spec. No pending task may be marked complete simply because code exists. See [retained evidence and source mapping](evidence/README.md).
+3. For cross-file dependency questions use the [local Graphify runbook](runbooks/graphify-local.md), not broad repeated repository scans.
+4. Propose, design, delta spec and tasks → implement → test → archive. Archive merges delta into the current spec. No pending task may be marked complete simply because code exists. See [retained evidence and source mapping](evidence/README.md).
 
 ## Install and use
 
