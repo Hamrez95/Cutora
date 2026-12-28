@@ -548,6 +548,24 @@ def reconcile_interrupted(status_file, status, *, unauthorized=False):
         save_status(status_file, status)
 
 
+def motion_coordinate(op, axis):
+    if "path" not in op:
+        return str(op[axis])
+    points = op["path"]
+    if (not isinstance(points, list) or len(points) != 17 or
+            any(not isinstance(p, list) or len(p) != 2 or
+                any(type(v) not in (int, float) or not 0 <= v <= 1 for v in p) for p in points)):
+        raise NeedsReview("plan-changed")
+    # Piecewise linear interpolation over layer time, in available screen space.
+    values = [p[0 if axis == "x" else 1] for p in points]
+    time = f"(t-{op['start']})*16/({op['end']}-{op['start']})"
+    terms = [str(values[0])]
+    for i, (a, b) in enumerate(zip(values, values[1:])):
+        if a != b:
+            terms.append(f"({b-a:.8f})*clip({time}-{i},0,1)")
+    return "+".join(terms)
+
+
 def motion_asset(op):
     pack = "motion3d" if op.get("id","").startswith(("programmer-", "presenter-", "robot-")) else "motion01"
     catalog = load_json(str(Path(__file__).with_name(pack + ".json")))
@@ -559,6 +577,7 @@ def motion_asset(op):
                                      ("start",0,180), ("end",0,180), ("hue",-180,180)))
             or op["end"] <= op["start"]):
         raise NeedsReview("plan-changed")
+    motion_coordinate(op, "x")
     library = Path(os.environ.get("CUTORA_ASSETS", ROOT / "assets")) / pack
     path = (library / matches[0]["render"]).resolve()
     if path.parent != library.resolve() or not path.is_file() or digest_file(path) != op["sha256"]:
@@ -853,7 +872,8 @@ def render_story(inputs, plan, target, height):
             filters.append(f"[{len(pairs)+layer}:v]setpts=PTS/{op['speed']},fps=25,"
                            f"trim=duration={op['end']-op['start']:.6f},setpts=PTS+{op['start']}/TB,"
                            f"scale={size}:{size},format=yuva444p,hue=h={op['hue']}[sticker{layer}]")
-            filters.append(f"{video_out}[sticker{layer}]overlay=x=(W-w)*{op['x']}:y=(H-h)*{op['y']}:"
+            filters.append(f"{video_out}[sticker{layer}]overlay=x='(W-w)*({motion_coordinate(op, 'x')})':"
+                           f"y='(H-h)*({motion_coordinate(op, 'y')})':"
                            f"eof_action=pass:enable='gte(t,{op['start']})*lt(t,{op['end']})'[decorated{layer}]")
             video_out = f"[decorated{layer}]"
         output = Path(tmp) / "story.mp4"

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { chooseAsset, findAssets, ranges, type Overlay } from '../../shared/creative';
+import {referencePaths} from '../../shared/referenceMotion';
 import icons from './creative-icons.json';
 import { useLanguage } from '../i18n';
 
@@ -24,6 +25,48 @@ function Thumbnail({id}:{id:string}){
   },[id]);
   const still=icons[id as keyof typeof icons];
   return <span ref={host}>{url||still ? <img width="58" height="58" alt="" src={url||'data:image/webp;base64,'+still}/> : '3D'}</span>;
+}
+
+function ReferenceMotion({value, apply}:{value:Overlay;apply:(op:Overlay)=>void}){
+  const {text:t}=useLanguage();
+  const [choices,setChoices]=useState<ReturnType<typeof referencePaths>>([]);
+  const [selected,setSelected]=useState(0);
+  const [failed,setFailed]=useState(false);
+  const request=useRef(0);
+  const path=choices[selected]?.path ?? value.path;
+  return <details>
+    <summary>{value.path?t('مسیر حرکت فعال','Motion path active'):t('گرفتن حرکت از Lottie','Import Lottie motion')}</summary>
+    <small>{t('فقط مسیر دوبعدی در بازهٔ شروع تا پایان المان اعمال می‌شود.','Only the 2D path is fitted to the layer duration.')}</small>
+    <input type="file" accept=".json,application/json" aria-label={t('فایل حرکت','Motion file')}
+      onChange={async e=>{
+        const file=e.target.files?.[0];
+        if(!file)return;
+        const id=++request.current;
+        e.target.value='';
+        setFailed(false);setChoices([]);setSelected(0);
+        try{
+          if(file.size>2_000_000)throw Error();
+          const paths=referencePaths(await file.text());
+          if(!paths.length)throw Error();
+          if(id===request.current)setChoices(paths);
+        }catch{if(id===request.current)setFailed(true)}
+      }}/>
+    {failed && <small role="alert">{t('مسیر سازگار پیدا نشد. فایل JSON دوبعدی تا ۲ مگابایت انتخاب کنید.','No supported path. Choose 2D Lottie JSON up to 2 MB.')}</small>}
+    {choices.length>0 && <select aria-label={t('لایهٔ مرجع','Reference layer')} value={selected}
+      onChange={e=>setSelected(Number(e.target.value))}>
+      {choices.map(({name},i)=><option key={i} value={i}>{name}</option>)}
+    </select>}
+    {path && <svg viewBox="-4 -4 108 108" width="104" height="104" role="img" aria-label={t('مسیر از نقطهٔ سبز','Path from green dot')}>
+      <polyline fill="none" stroke="currentColor" strokeWidth="2" points={path.map(([x,y])=>[x*100,y*100].join(',')).join(' ')}/>
+      <circle cx={path[0][0]*100} cy={path[0][1]*100} r="4" fill="#24bd80"/>
+    </svg>}
+    {choices[selected] && <button className="s-button" type="button" onClick={()=>{
+      apply({...value,path:choices[selected].path});setChoices([]);
+    }}>{t('اعمال مسیر','Apply path')}</button>}
+    {value.path && <button className="s-button" type="button" onClick={()=>{
+      const next={...value};delete next.path;apply(next);
+    }}>{t('بازگشت به موقعیت ثابت','Restore fixed position')}</button>}
+  </details>;
 }
 
 export function CreativePicker({layers,change}:{layers:Overlay[];change:(ops:Overlay[])=>void}){
@@ -92,8 +135,11 @@ export function CreativePicker({layers,change}:{layers:Overlay[];change:(ops:Ove
     </div>
     {!items.length && <small>{t('موردی پیدا نشد','No matches')}</small>}
     {value && <>
+      <ReferenceMotion key={index+value.id} value={value}
+        apply={next=>replace(layers.map((op,i)=>i===index?next:op))}/>
       <div className="cal-controls">
         {(Object.keys(ranges) as (keyof typeof ranges)[]).map(k=>{
+          if(value.path && (k==='x'||k==='y'))return null;
           const [min,max,step]=ranges[k];
           return <label key={k}>{labels[k]}<input type="number" dir="ltr" {...{min,max,step}} value={value[k]}
             onChange={e=>replace(layers.map((op,i)=>i===index?{...op,[k]:Number(e.target.value)}:op))}/></label>;
