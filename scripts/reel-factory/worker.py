@@ -4,6 +4,7 @@ from copy import deepcopy
 import hashlib
 import http.client
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -575,7 +576,8 @@ def motion_asset(op):
             or any(type(op.get(k)) not in (int, float) or not lo <= op[k] <= hi
                    for k, lo, hi in (("x",0,1), ("y",0,1), ("size",.1,.65), ("speed",.5,2),
                                      ("start",0,180), ("end",0,180), ("hue",-180,180)))
-            or op["end"] <= op["start"]):
+            or op["end"] <= op["start"]
+            or ("concept" in op and op["concept"] is not True)):
         raise NeedsReview("plan-changed")
     motion_coordinate(op, "x")
     library = Path(os.environ.get("CUTORA_ASSETS", ROOT / "assets")) / pack
@@ -708,9 +710,50 @@ def speech_phrases(words, cut_info):
 
 def speech_srt(cues):
     def stamp(ms):
-        return f"00:00:{ms // 1000:02},{ms % 1000:03}"
+        return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
     return "".join(f"{i+1}\n{stamp(a)} --> {stamp(b)}\n{safe_label(text)}\n\n"
                    for i, (a, b, text) in enumerate(cues))
+
+
+def concept_cues(layers, duration_ms):
+    """Union visible illustration intervals; this disclosure is not a caption style."""
+    intervals = sorted((max(0, math.ceil(op["start"] * 25 - 1e-8) * 40),
+                        min(duration_ms, math.ceil(op["end"] * 25 - 1e-8) * 40))
+                       for op in layers if op.get("concept") is True)
+    cues = []
+    for start, end in intervals:
+        if start >= end:
+            continue
+        if cues and start <= cues[-1][1]:
+            cues[-1][1] = max(cues[-1][1], end)
+        else:
+            cues.append([start, end, "تصویرسازی مفهومی / Illustration"])
+    return cues
+
+
+def concept_ass(cues, width, height):
+    if not cues:
+        return ""
+    def stamp(ms):
+        return f"{ms // 3600000}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02}.{ms // 10 % 100:02}"
+    size = max(12, round(min(width, height) * .044))
+    # Explicit ASS position and alignment; keep clear of the vertical app chrome.
+    x, y = width // 2, round(height * .12)
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 2
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Concept,DejaVu Sans,{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,3,2,0,8,8,8,8,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    # The label is fixed, never interpolated from the brief into an ASS command.
+    label = r"{\an8\pos(" + f"{x},{y}" + r")}"+safe_label("تصویرسازی مفهومی")+r"\NIllustration"
+    return header + "".join(f"Dialogue: 0,{stamp(start)},{stamp(end)},Concept,,0,0,0,,{label}\n"
+                            for start, end, _ in cues)
 
 
 def cached_words(owner, key, words=None):
@@ -876,6 +919,13 @@ def render_story(inputs, plan, target, height):
                            f"y='(H-h)*({motion_coordinate(op, 'y')})':"
                            f"eof_action=pass:enable='gte(t,{op['start']})*lt(t,{op['end']})'[decorated{layer}]")
             video_out = f"[decorated{layer}]"
+        planned = plan["cuts"][0]["frames"] if master is not None else sum(c["frames"] for c in plan["cuts"])
+        disclosure = concept_ass(concept_cues(motion_layers(spec), planned * 40), width, height)
+        if disclosure:
+            Path(tmp, "concept.ass").write_text(disclosure, encoding="utf-8")
+            # Deliberately independent of speech/shot captions, including clean exports.
+            filters.append(f"{video_out}ass=concept.ass[concept]")
+            video_out = "[concept]"
         output = Path(tmp) / "story.mp4"
         subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", video_out, "-map", "[a]",
             "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
@@ -883,7 +933,6 @@ def render_story(inputs, plan, target, height):
         decode_video(output)
         durations = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
             "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], timeout=20))["streams"]
-        planned = plan["cuts"][0]["frames"] if master is not None else sum(c["frames"] for c in plan["cuts"])
         expected = planned / 25
         if (len(durations) != 2 or not any(s["codec_type"] == "video" and
                 s.get("nb_frames") == str(planned) for s in durations)

@@ -38,3 +38,12 @@ The application SHALL identify the missing input and let the editor replace or o
 #### Scenario: Reusable creator templates in production
 - **WHEN** a recipe, renovation, product or software template lacks a mandatory asset
 - **THEN** identify the missing input and let the editor replace or omit the affected beat without fabricating product claims
+
+### Requirement: Disclosed conceptual motion
+
+The application SHALL distinguish explanatory graphics and AI-generated conceptual motion from recorded footage and require explicit choice and review. A generated substitute SHALL NOT be represented as evidence of a physical event or actual product result.
+
+#### Scenario: Concept asset on an unsupported step
+
+- **WHEN** an editor chooses an illustration for a missing shot
+- **THEN** show a visible concept disclosure during that layer in both preview and approved export, even in a clean caption style, preserve audio and existing asset identities, and do not add fictional evidence.

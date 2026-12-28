@@ -6,6 +6,8 @@ import models from '../../scripts/reel-factory/motion3d.json';
 export const motionItems=[...pack.assets,...models.assets];
 
 export type Overlay = {
+  // Illustrative fallback, never documentary evidence. Burned-in disclosure.
+  concept?: true;
   path?: import('./referenceMotion').MotionPoint[];
   id: string; version: string; sha256: string;
   start: number; end: number; speed: number; size: number; x: number; y: number; hue: number;
@@ -24,6 +26,7 @@ export function validateOverlay(op: Overlay) {
   const {id,version,sha256,start,end,speed,size,x,y,hue} = op;
   const known = chooseAsset(id);
   if (version !== known.version || sha256 !== known.sha256 || end-start < .03999 ||
+      (op.concept !== undefined && op.concept !== true) ||
       Object.entries(ranges).some(([key,[lo,hi]]) => {
         const v = op[key as keyof typeof ranges];
         return !Number.isFinite(v) || v < lo || v > hi;
@@ -32,7 +35,7 @@ export function validateOverlay(op: Overlay) {
     Array.from(op.path).some(p => !Array.isArray(p) || p.length !== 2 ||
       ![p[0],p[1]].every(v => Number.isFinite(v) && v >= 0 && v <= 1))))
     throw Error('مسیر حرکت معتبر نیست');
-  return {id,version,sha256,start,end,speed,size,x,y,hue,...(op.path ? {path:op.path} : {})};
+  return {id,version,sha256,start,end,speed,size,x,y,hue,...(op.path ? {path:op.path} : {}),...(op.concept ? {concept:true as const} : {})};
 }
 export function normalizeAssetText(input:string) {
   return input.normalize('NFKC').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک')

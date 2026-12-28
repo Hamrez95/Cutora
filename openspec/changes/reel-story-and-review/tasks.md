@@ -15,3 +15,7 @@
 
 - [ ] RF04/RF06-A Add optional pre-render checklist for renovation, food, product and tutorials. Show matching file and tag or filename, editable request and unresolved steps. Verify missing reveal, exact numbers and no draft mutation.
 - [ ] RF04/RF06-B Compare tag baseline with independently grounded steps on unseen footage. Test lock, undo, scoped Persian revision and three meaningfully different openings.
+
+## 2026-12-29 · Missing footage choices (D11)
+- [ ] RF04/RF06-C Native UI: show all three routes, featured motion graphics but no auto-choice; test matching uncertainty, explicit selection on one draft, layer limit, removal/undo, preview and approved export with disclosure, PCM and SHA unchanged. Service-level disclosure fixture and typed draft tests pass; native picker acceptance is still open.
+- [ ] RF04/RF06-D Ground alternative narratives in independently verified source-time evidence; evaluate genuinely different openings and missing-shot handling. Current alternative outline is advisory metadata, not automatic recut.
