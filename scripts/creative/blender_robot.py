@@ -66,7 +66,7 @@ def build(dest):
     actions = {}
     poses = {
         "Nod": [(1,0,0), (12,.28,0), (25,-.17,0), (38,.2,0), (50,0,0)],
-        "Wave": [(1,0,0), (12,-.08,.72), (25,.07,1.05), (38,-.08,.55), (50,0,0)],
+        "Wave": [(1,0,0), (12,-.08,1.23), (19,.01,.58), (26,.07,1.25), (34,-.03,.62), (40,-.08,1.12), (50,0,0)],
     }
     for act, frames in poses.items():
         a = bpy.data.actions.new("Cutora Robot "+act)
@@ -77,7 +77,7 @@ def build(dest):
             for name in ("head", "fin.L", "fin.R"):
                 pb = rig.pose.bones[name]
                 pb.rotation_mode = "XYZ"
-                pb.rotation_euler = (head,0,0) if name=="head" else (0,0,fin if name=="fin.L" else 0)
+                pb.rotation_euler = (head,0,0) if name=="head" else (0,0,-fin if name=="fin.L" else 0)
                 pb.keyframe_insert("rotation_euler",frame=frame,group=name)
 
     camera = bpy.data.objects.new("Portrait",bpy.data.cameras.new("Portrait"))
