@@ -46,3 +46,9 @@ Base #71 9107432, local implementation e906b92, refs #49. Windows 10.0.26300, No
 ## 2026-12-28 · Local creator workflow research
 
 [Persian decision record, sources and reproduction commands](evidence/creator-direction-2026-12-28.md) for RF04/06/08/10/11, S03–06 and #49. Base #72, probe 4fe131b, Windows 10.0.26300, Ollama 0.40.21. PASS experimental per-step text matching on six comparison and six new synthetic briefs. FAIL automatic trust in image labels, vector-only retrieval and synthetic brand recognition. Logs outside Git under A:\workspace\creator-*.log. Native desktop and actual family footage NOT RUN. No runtime model selection, product requirements or acceptance checklists changed. Next verify native acceptance, then compare tag-only and evidence-backed suggestions on the same timeline including an absent final shot.
+
+## 2026-12-28 · Creator acceptance and shot checklist
+
+PR #74 4bdaa2f moved the #73 findings into eight active proposals, designs, delta specs and task lists. Sixteen acceptance items remain open. Local ef8010d starts RF04/RF06-A on Windows 10.0.26300, Node 24.22.3. In the shared story modal, expand Check shot coverage, choose a template or type one request per line. Matches cover the selected pool, not timeline use or verified visual evidence. Notes are temporary. No new model requests.
+
+PASS node node_modules/vitest/vitest.mjs run tests/shot-evidence.test.ts tests/reel-story.test.ts (7), npm.cmd run typecheck, node node_modules/vite/bin/vite.js build --config vite.renderer.config.ts --outDir A:/workspace/renderer75 and openspec validate --all --strict. Logs A:/workspace/shots75.log, types75.log, render75.log. NOT RUN native GUI. Next verify RTL and editability in the four-source project, missing reveal, restore and no draft mutation. Then attach source time evidence independently of filename matches.

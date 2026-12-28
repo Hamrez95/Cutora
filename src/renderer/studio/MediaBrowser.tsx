@@ -21,6 +21,7 @@ import { reelRequestCount, reelUsage } from '../../shared/reel-usage';
 import type { ReelUsage, SpeechReview } from '../../shared/studio';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
+import { ShotChecklist } from './ShotChecklist';
 import { proposeStories, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
@@ -548,6 +549,7 @@ export function MediaBrowser({
               'The first two stories use the first halves. The recap uses the second halves.')
           : t('ترتیب نماها و زمان برش را انتخاب کن. صدای اصلی حفظ می‌شود.',
               'Choose shot order and timing. Original audio is preserved.')}</p>
+        <ShotChecklist files={pickedVideos}/>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
