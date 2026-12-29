@@ -17,3 +17,5 @@ Partial [#85 extracted installer checks and disposable trial](../../evidence/rc8
 
 - [ ] RF12-A Run a normal-desktop launch and collect actual picker and seek screenshots with matching recipe and source hashes.
 - [ ] RF12-B Compare active editing minutes and render wait separately across renovation, food and product. Pilot goal 30% less median active time with no new critical errors.
+
+- [ ] 1.7 Verify [native review](../../evidence/native-review-89.md) with visible desktop interaction, playback, speech, edit invalidation and manual approval.

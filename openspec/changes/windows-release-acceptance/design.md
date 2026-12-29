@@ -23,3 +23,7 @@ Read the relevant base specs, implement incrementally, validate concrete accepta
 Compare clean pinned Electron with the exact packaged binary in isolated profiles. Capture exit, logs, GPU, OS and runtime ABI. Keep application security and real profiles untouched.
 
 Verify with synthetic material before enabling this in normal projects. Keep prior recipes readable. On unavailable inputs preserve the last reviewed version and explain the blocked step.
+
+## Windows fallback
+
+Use a separately compiled WPF client against the existing isolated worker for local portrait editing. Bind approval to the preview, manifest and plan. Keep automated delivery outside the interactive build. This trial does not replace full acceptance.

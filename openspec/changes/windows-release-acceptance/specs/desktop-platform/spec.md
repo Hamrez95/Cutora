@@ -13,3 +13,10 @@ The application SHALL support tag selection, three previews, seeking, layer edit
 #### Scenario: Native creator session in production
 - **WHEN** an editor opens the isolated four-source renovation project
 - **THEN** support tag selection, three previews, seeking, layer edits and one approved delivery without touching originals
+
+### Requirement: Offline Windows trial
+The alternate Windows client SHALL invalidate export approval when editing settings change.
+
+#### Scenario: Changed selection
+- **WHEN** an editor changes the order after preview
+- **THEN** a fresh preview and explicit approval are required before delivery
