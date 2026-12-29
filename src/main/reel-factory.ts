@@ -308,7 +308,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '518d55af1a0eb28382aa4d8258d0e33a8d516d225e4e4a1b08692daac88a59b4') {
+          '3acf695045e11a30b8b37862c863cdefb2663351004d885f3e9e3ba795df6686') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
