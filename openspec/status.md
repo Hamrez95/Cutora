@@ -1,5 +1,7 @@
 # Cutora: current implementation and handoff
 
+2026-12-30 [Windows director evidence](evidence/windows-director-83.md) on #82. Offline Codex thread lifecycle passed. Electron launch still blocked.
+
 Migration baseline: main `f7ebf7cde4b7474461fdcb75ad7676fdbfb28ed8` (PR #66). This migration changes documentation and OpenSpec tooling only; no new application behavior or Windows verification. Check latest origin/main before implementation. Full unmodified historical records: [816+ line STATUS](evidence/baseline-f7ebf7c/docs/implementation/STATUS.md) and [issue snapshots](evidence/README.md).
 
 ## 2026-12-28 · Windows #69 and #70

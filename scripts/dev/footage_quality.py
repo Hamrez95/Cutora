@@ -230,7 +230,7 @@ def main():
             seconds=bounded(args.seconds,1,30,"sample seconds")
             result=assess(path,seconds) if args.action=="inspect" else suggest(path,seconds,args.assume_sdr)
         else:result=preview(args)
-        print(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False))
+        print(json.dumps(result,ensure_ascii=True,indent=2,allow_nan=False))
     except (ValueError,OSError,subprocess.SubprocessError) as error:
         # Never include arbitrary FFmpeg stderr (may contain private paths) in agent-facing output.
         parser.exit(1,f"Quality preview unavailable: {error if isinstance(error,ValueError) else type(error).__name__}\n")
