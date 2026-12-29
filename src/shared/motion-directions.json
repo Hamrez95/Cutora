@@ -1,0 +1,17 @@
+{
+  "guide": {
+    "actor": "presenter-point",
+    "ease": "smooth",
+    "tone": "warm"
+  },
+  "data": {
+    "actor": "robot-rig-wave",
+    "ease": "out",
+    "tone": "neutral"
+  },
+  "product": {
+    "actor": "presenter-present",
+    "ease": "smooth",
+    "tone": "warm"
+  }
+}

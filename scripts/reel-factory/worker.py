@@ -576,7 +576,7 @@ def motion_asset(op):
             or any(type(op.get(k)) not in (int, float) or not lo <= op[k] <= hi
                    for k, lo, hi in (("x",0,1), ("y",0,1), ("size",.1,.65), ("speed",.5,2),
                                      ("start",0,180), ("end",0,180), ("hue",-180,180)))
-            or op["end"] <= op["start"]
+            or op["end"] - op["start"] < .03999
             or ("concept" in op and op["concept"] is not True)):
         raise NeedsReview("plan-changed")
     motion_coordinate(op, "x")

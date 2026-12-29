@@ -58,3 +58,25 @@ PASS node node_modules/vitest/vitest.mjs run tests/shot-evidence.test.ts tests/r
 Base main #75 `0fce1ea`. User chose option 4 (all three alternatives), preference for 3 (motion/animation). Checklist now offers a recording list, metadata-grounded progress-so-far outline (advisory only) and featured original catalog motion suggestions. Explicit choice adds a disclosed layer to one draft, up to 3, not a new factual shot or automatic recut. Worker burns a fixed bilingual concept label at top-safe positioning independently of speech/shot captions; union of visible intervals is frame-aligned and clipped. Existing cuts, original audio and old non-concept overlays remain unchanged. AI-assisted motion generation and actual verified source-time matching remain pending.
 
 Linux Node 24.24.0, Python 3.12, FFmpeg 7.1.6/libass. PASS 14 focused Vitest, 2 optional installed-asset checks skipped, typecheck, renderer build. PASS `test_story_illustration.py`: synthetic alpha fixture and real worker rendering, 640/1280 preview/final, PCM identical, input hash unchanged, label appearance/disappearance confirmed by frame pixels; deliberately mocked only asset resolution for the disposable test (catalog validation remains intact and separately tested). First SRT alignment showed mid-frame text, replaced with explicit ASS positioning and reran successfully. No private media, model request, actual native Windows GUI or user-approved final export in this run. Next verify native checklist and catalog picker with actual pack v04, then grounded source-time evidence and validated local AI motion recipes.
+
+## 2026-12-29 · Windows D11 review after #76
+
+Base 835c2d0, local 5c8a95e. Refs #49, #6, #10. Isolated A:\workspace\cutora77, preserved both dirty checkouts. Windows 10.0.26300, Electron 45.1.0, Node 24, Python 3.12, FFmpeg 9.1. FAIL before fix: #76 changed worker without updating reviewed digest. PASS after reviewing and refreshing it and enforcing the same minimum layer length as TS. No account access. No change to prior rig files. PASS new opt-in design tool using one Qwen3.5:4b local Ollama request on three hardcoded synthetic briefs. Human-reviewed output in src/shared/motion-directions.json. This is development-time direction only. Runtime deterministic recipes add two or three editable disclosed layers, including a moving arrow. No runtime AI requests or new budget bypass. Immediate undo until next edit. Samples are individual thumbnails. Full animation requires story preview.
+
+Commands run with Python environment providing rf dependencies and the following settings (use fresh fixture/output paths for repeat runs).
+
+~~~powershell
+$env:CUTORA_REEL_ROOT='A:\workspace\story-smoke';$env:CUTORA_STORY_TEST_ROOT=$env:CUTORA_REEL_ROOT;$env:CUTORA_ASSETS='A:\workspace\assets70';$env:CAL_MOTION_TEST=$env:CUTORA_ASSETS;$env:CAL_TEST_DIR="$env:CUTORA_ASSETS\Cutora-CAL-01";$env:CUTORA_TEST_LAYERS='1';$env:CUTORA_SYNTHETIC_SPEECH='A:\workspace\speech-proof\voice1.mp4';
+python scripts/dev/direct_motion.py --allow-local-attempt
+node node_modules/vite/bin/vite.js build --config vite.test-worker.config.ts
+python scripts/reel-factory/test_story_illustration.py
+$env:CUTORA_RECIPE_FIXTURE='A:\workspace\recipes77.json'
+node node_modules/vitest/vitest.mjs run tests/motion-recipe.test.ts tests/reel-factory-history.test.ts tests/shot-evidence.test.ts
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts tests/creative.test.ts tests/reel-story.test.ts
+python scripts/dev/proof_motion.py ../recipes77.json ../motion77
+npm.cmd run typecheck
+node node_modules/vite/bin/vite.js build --config vite.renderer.config.ts --outDir A:/workspace/renderer77
+node_modules/electron/dist/electron.exe --user-data-dir=A:\workspace\electron77 --enable-logging=file --log-file=A:\workspace\electron77.log --version
+~~~
+
+PASS 15+14 Vitest, 2 Python tests with isolated asset lookup, typecheck, renderer and real pack proof separately. Eight fully decoded outputs under A:\workspace\motion77, matching PCM and source SHA, inspected 360px synthetic frames including bilingual disclosure with captions off. FAIL Electron -2147483645 before UI, no log, Get-WinEvent unauthorized. NOT RUN normal desktop, real GUI approvals, installation, Resolve or improved ASR. Next test actual picker with missing final room on isolated normal Windows, then validated per-project direction, collision checks and R11 product geometry. Product sample is a presenter and sparkle only.

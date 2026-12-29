@@ -1,3 +1,5 @@
+import {composeConcept,withConcept,type SceneKind} from '../../shared/motion-recipe';
+import {Thumbnail} from './CreativePicker';
 import {useState} from 'react';
 import {useLanguage} from '../i18n';
 import type {FolderMedia} from '../../shared/studio';
@@ -17,6 +19,8 @@ export function ShotChecklist({files,drafts,onChange}:{files:FolderMedia[];draft
   const {text:t}=useLanguage();
   const [brief,setBrief]=useState('');
   const [target,setTarget]=useState(0);
+  const [scene,setScene]=useState<SceneKind>('guide');
+  const [undo,setUndo]=useState<{before:Story[];after:Story[]}>();
   const [notice,setNotice]=useState('');
   const requests=brief.split('\n').map(s=>s.trim()).filter(Boolean);
   const coverage=coverageSuggestions(files,requests);
@@ -29,7 +33,9 @@ export function ShotChecklist({files,drafts,onChange}:{files:FolderMedia[];draft
     if(!draft)return;
     try{
       const next=appendGapIllustration(draft,id);
-      onChange(drafts.map((d,i)=>i===index?next:d));
+      const after=drafts.map((d,i)=>i===index?next:d);
+      setUndo({before:drafts,after});
+      onChange(after);
       setNotice(t('تصویرسازی اضافه شد؛ در انتخابگر المان زمان و موقعیت را تنظیم کن.','Illustration added; adjust timing and placement in the motion picker.'));
     }catch{
       setNotice(t('لایه اضافه نشد؛ ظرفیت یا انتخاب را بررسی کن.','Layer not added; check capacity or selection.'));
@@ -61,6 +67,27 @@ export function ShotChecklist({files,drafts,onChange}:{files:FolderMedia[];draft
         <label>{t('افزودن به روایت','Add to story')} <select value={index} onChange={e=>{setTarget(Number(e.target.value));setNotice('');}}>
           {drafts.map((d,i)=><option key={i} value={i}>{i+1} · {d.title}</option>)}
         </select></label>
+        <details>
+          <summary>{t('ترکیب متحرک چندلایه','Layered motion')}</summary>
+          <select aria-label={t('صحنه','Scene')} value={scene} onChange={e=>setScene(e.target.value as SceneKind)}>
+            <option value="guide">{t('مجری و کاشی','Presenter and tiles')}</option>
+            <option value="data">{t('انتقال داده','Data transfer')}</option>
+            <option value="product">{t('معرفی با درخشش','Spotlight')}</option>
+          </select>
+          <div className="s-gap-actions">{composeConcept(scene).map(a=><Thumbnail key={a.id} id={a.id}/>)}</div>
+          <small>{t('نمونهٔ لایه‌ها · زمان و مسیر را در المان متحرک ویرایش کن.','Layer samples · edit timing and path in Motion overlay.')}</small>
+          <button type="button" className="s-button" onClick={()=>{
+            try{
+              const next=withConcept(draft,scene);
+              const after=drafts.map((d,i)=>i===index?next:d);
+              setUndo({before:drafts,after});onChange(after);
+              setNotice(t('تصویرسازی اضافه شد. پیش‌نمایش را بررسی کن.','Illustration added. Review the preview.'));
+            }catch{setNotice(t('ظرفیت کافی نیست یا لایه تکراری است.','Insufficient space or duplicate layer.'))}
+          }}>{t('افزودن ترکیب · ۱٫۵۲ ثانیه','Add composition · 1.52 s')}</button>
+        </details>
+        {undo?.after===drafts && <button className="s-button" type="button" onClick={()=>{
+          onChange(undo.before);setNotice('');setUndo(undefined);
+        }}>{t('برگرداندن افزودن','Undo addition')}</button>}
         {missing.map(({request},i)=><div key={i} className="s-gap-row">
           <strong><bdi>{request}</bdi></strong>
           <div className="s-gap-actions">{gapMotionSuggestions(request).map(id=>{
