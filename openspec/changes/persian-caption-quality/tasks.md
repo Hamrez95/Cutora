@@ -14,3 +14,6 @@
 
 - [ ] RF10-A Benchmark small, medium and multilingual turbo on identical licensed fixtures including silence, mixed brands and 50 timed words. Record WER, CER, brand accuracy, drift, memory and correction time.
 - [ ] RF10-B Compare phrase, word color, fill and clean variants at 360 px with identical cuts, decoded audio and zero extra planning calls.
+
+## D12 · TinyASR candidate
+- [ ] RF10-C Compare pinned Telegram TinyASR fa and en-fa to Whisper on the exact same Windows fixtures; inspect mixed-language words, silence, 50 manually timed words, WER/CER, memory, full processing time and correction effort. Linux WASM feasibility and SRT smoke passed on two isolated single-word recordings and silence; not a benchmark. Review GPL obligations and select optional backend only if it meets criteria; no default or packaging changes.
