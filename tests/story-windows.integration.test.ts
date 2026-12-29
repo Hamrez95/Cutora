@@ -234,6 +234,15 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   const pcm = async (file: string) => (await run(ffmpeg, ['-v', 'error', '-xerror', '-i', file,
     '-map', '0:a:0', '-f', 's16le', '-'], { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024 })).stdout;
   // Check real libass placement, including the first mixed Persian/Latin corrected cue.
+  for (const ext of ['srt','vtt']) {
+    const file=path.join(path.dirname(output),'captions.'+ext);
+    const raw=await readFile(file,'utf8');
+    expect(raw.startsWith('WEBVTT')).toBe(ext==='vtt');
+    const stamp=(ms:number)=>new Date(ms).toISOString().slice(11,23).replace('.',ext==='srt'?',':'.');
+    for(const cue of review.cues)
+      expect(raw).toContain(stamp(cue.startMs)+' --> '+stamp(cue.endMs)+'\n'+cue.text+'\n');
+    await run(ffmpeg,['-v','error','-xerror','-i',file,'-f','srt','-']);
+  }
   const time = String((review.cues[0].startMs+review.cues[0].endMs)/2000);
   for (const file of [await factory.preview(revised.id,0), output]) {
     const {stdout}=await run(ffmpeg,['-v','error','-ss',time,'-i',file,'-frames:v','1',

@@ -535,6 +535,8 @@ export function MediaBrowser({
                 social:{caption:'',hashtags:'',description:'',...review.presentation?.social,coverFrame:+e.target.value}}})}/>
           </label>
         </div>
+        {review.style !== 'clean' && <small>{t('با تأیید خروجی، متن بازبینی‌شده کنار ویدیو با فرمت SRT و VTT ذخیره می‌شود.',
+          'Approving the export saves reviewed SRT and VTT files beside the video.')}</small>}
         <label>{t('ظاهر زیرنویس','Caption style')}
           <select disabled={reviewBusy} value={review.style??'standard'}
             onChange={event=>setReview({...review,style:event.target.value as SpeechReview['style']})}>

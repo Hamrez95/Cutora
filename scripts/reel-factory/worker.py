@@ -788,6 +788,29 @@ def speech_srt(cues):
                    for i, (a, b, text) in enumerate(cues))
 
 
+def export_reviewed_speech(package, plan):
+    # Concatenated shots advance by integer frames. Stacked rows share one clock.
+    import html
+    offset = 0
+    cues = []
+    for i, cut in enumerate(plan["cuts"]):
+        for start, end, text in plan["speech"].get(str(i), []):
+            cues.append((offset + start, offset + end, text))
+        if plan["spec"].get("audioSource") is None:
+            offset += cut["frames"] * 40
+    if not cues:
+        raise NeedsReview("plan-changed")
+    for ext, sep in (("srt", ","), ("vtt", ".")):
+        def stamp(ms):
+            return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02}{sep}{ms % 1000:03}"
+        with (package / f"captions.{ext}").open("x", encoding="utf-8", newline="\n") as out:
+            if ext == "vtt":
+                out.write("WEBVTT\n\n")
+            for n, (a, b, text) in enumerate(cues, 1):
+                line = html.escape(text, quote=False) if ext == "vtt" else text
+                out.write(f"{n}\n{stamp(a)} --> {stamp(b)}\n{line}\n\n")
+
+
 def concept_cues(layers, duration_ms):
     """Union visible illustration intervals; this disclosure is not a caption style."""
     intervals = sorted((max(0, math.ceil(op["start"] * 25 - 1e-8) * 40),
@@ -1157,6 +1180,8 @@ def finalize_story(batch, manifest, index, row):
         render_story(manifest["inputs"], stored["plan"], package / "reel.mp4", 1920)
         save_json(str(package / "story.json"), stored)
         spec = stored["plan"]["spec"]
+        if "revision" in manifest and spec.get("speech") and spec.get("style") != "clean":
+            export_reviewed_speech(package, stored["plan"])
         social = spec.get("social")
         if social:
             save_json(str(package / "social.json"), {"title": spec["title"], **social})
