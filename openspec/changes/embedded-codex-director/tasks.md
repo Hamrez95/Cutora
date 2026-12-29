@@ -10,6 +10,8 @@ Parent [#79](https://github.com/Hamrez95/Cutora/issues/79), owner decision D13. 
 
 ## 2. Safe execution and visible chat
 
+Partial CD06/08–12 [offline presentation evidence](../../evidence/local-director-84.md). Explicit local suggestion, grade, subtitle placement, social output and revision path. Native and account gates remain open.
+
 - [ ] 2.1 **CD04 — Main-process isolated director service (P0, CD02/03).** Controlled stdio child lifecycle, sanitized process env, pinned binary, typed messages, timeout/cancel and bounded buffers, project-owned scratch, no renderer secrets/broad IPC, no public listener. Verify sandbox/tool allowlist, path/reparse traversal, malicious tool arguments/metadata, unauthorized uploads, credential/log leakage and cross-project isolation; fail closed if restrictions cannot be enforced.
 - [ ] 2.2 **CD05 — Durable thread, job and grant state (P0, CD04, RF02/03/05).** Schema migration/rollback, local thread history, project/account binding, request/turn/approval correlation, deduplicated bounded logs, recovery after crash/restart, explicit cancellation/unknown state and no duplicate remote calls/exports. Preserve source, other workspaces and previous outputs; no originals deleted on thread removal.
 - [ ] 2.3 **CD06 — Native in-app chat (P0, CD04/05, #12 parallel).** UI entry from Content Studio/library, accessible Persian RTL/LTR shell, context side panel, message composer, model/capability/usage indicator, streamed reply and local tool progress, editable suggestions, approval cards, stop/retry/resume and understandable errors/empty/offline states. Actual native Windows click/keyboard/resize and thread switch; no separate Codex window except official account sign-in. Test stop at mid-turn and preserve previous job.

@@ -1,3 +1,4 @@
+import { checkedGrade, type Grade } from './story-look';
 import { validateOverlay, type Overlay } from './creative';
 import type { FolderMedia } from './studio';
 
@@ -7,6 +8,9 @@ export interface Story {
   pace: 'quick' | 'normal' | 'slow';
   color: 'natural' | 'warm' | 'mono';
   motion: 'cut' | 'fade';
+  social?: {caption:string; hashtags:string; description:string; coverFrame:number};
+  grade?: Grade;
+  captionPosition?: 'top' | 'middle' | 'bottom';
   captions: boolean;
   speech?: boolean;
   smart?: boolean;
@@ -75,7 +79,8 @@ export function validateStories(value: unknown, count: number): Story[] {
     const {audioSource}=story;
     if (audioSource!==undefined && (shots.length<2 || shots.length>3 || (story.aspect??'portrait')!=='portrait' ||
         !shots.some(s=>s.source===audioSource))) return fail();
-    return {title, pace, color, motion, captions, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
+    const {social, grade, captionPosition} = presentation(story);
+    return {title, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;
@@ -95,4 +100,20 @@ export function storyShotAt(starts: number[], seconds: number) {
   const frame = Math.floor(seconds * 25 + 1e-6);
   const next = starts.findIndex(start => start > frame);
   return Math.max(0, (next < 0 ? starts.length : next) - 1);
+}
+
+export type Presentation = Pick<Story,'grade'|'social'|'captionPosition'>;
+export function presentation(story:Presentation & Pick<Story,'color'>):Presentation {
+    const fail = ():never => { throw Error('تنظیمات نمایش معتبر نیست.'); };
+    const {social} = story;
+    if (social !== undefined && (!social || typeof social !== 'object' ||
+        Object.keys(social).some(k=>!['caption','hashtags','description','coverFrame'].includes(k)) ||
+        !Number.isInteger(social.coverFrame) || social.coverFrame<0 || social.coverFrame>=4500 ||
+        [social.caption,social.hashtags,social.description].some(s=>typeof s!=='string' || s.length>2000 || s.includes('\0'))))
+      return fail();
+    const grade = checkedGrade(story.grade);
+    const {captionPosition} = story;
+    if ((grade && story.color !== 'natural') || (captionPosition !== undefined &&
+        !['top','middle','bottom'].includes(captionPosition))) return fail();
+    return {social, grade, captionPosition};
 }

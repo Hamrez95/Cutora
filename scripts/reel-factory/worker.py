@@ -598,8 +598,68 @@ def motion_layers(spec):
     return layers
 
 
+# Worker is installed as a standalone file. Parity tested against the developer presets.
+LOOKS = {
+    "natural": (1.02, 1.02, 1.03),
+    "warm-home": (1.03, 1.07, 1.04),
+    "clean-product": (1.08, 1.04, 1.02),
+    "low-light-soft": (.96, .98, 1.12),
+    "cool-cinematic": (1.10, .92, .98),
+}
+
+
+def grade_filter(spec):
+    if spec.get("captionPosition", "bottom") not in ("top", "middle", "bottom"):
+        raise NeedsReview("story-footage")
+    if "grade" not in spec:
+        return ""
+    g = spec["grade"]
+    flags = ("denoise", "sharpen", "deflicker", "assumeSDR")
+    if (spec.get("color") != "natural" or not isinstance(g, dict)
+            or set(g) != {"look", "temperature", "exposure", *flags}
+            or not isinstance(g["look"], str) or g["look"] not in LOOKS
+            or any(type(g[k]) is not bool for k in flags)
+            or type(g["exposure"]) not in (int, float) or not -.7 <= g["exposure"] <= .7
+            or g["temperature"] is not None and
+            (type(g["temperature"]) is not int or not 4500 <= g["temperature"] <= 8500)):
+        raise NeedsReview("story-footage")
+    chain = []
+    if g["deflicker"]:
+        chain.append("deflicker=size=5:mode=am")
+    if g["exposure"]:
+        chain.append(f"exposure=exposure={g['exposure']}")
+    if g["temperature"] is not None:
+        chain.append(f"colortemperature=temperature={g['temperature']}")
+    c, s, y = LOOKS[g["look"]]
+    chain.append(f"eq=contrast={c}:saturation={s}:gamma={y}")
+    if g["denoise"]:
+        chain.append("hqdn3d=1.5:1.0:2.0:1.5")
+    if g["sharpen"]:
+        chain.append("unsharp=5:5:0.35:5:5:0")
+    return "," + ",".join(chain)
+
+
+def check_grade_source(v, assume):
+    # Explicit confirmation covers missing metadata only, never known HDR or rotation.
+    for key, allowed in {
+        "color_transfer": ("bt709", "smpte170m", "bt470bg", "iec61966-2-1"),
+        "color_space": ("bt709", "smpte170m", "bt470bg"),
+        "color_primaries": ("bt709", "smpte170m", "bt470bg"),
+        "color_range": ("tv", "mpeg"),
+    }.items():
+        value = v.get(key, "unknown")
+        if value not in allowed and not (assume and value in ("unknown", "unspecified")):
+            raise NeedsReview("story-sdr")
+    if (v.get("pix_fmt") != "yuv420p" or v.get("field_order", "unknown") not in ("unknown", "progressive")
+            or v.get("sample_aspect_ratio", "1:1") not in ("1:1", "0:1", "N/A")
+            or int(v.get("tags", {}).get("rotate", 0))
+            or any(s.get("rotation", 0) for s in v.get("side_data_list", []))):
+        raise NeedsReview("story-sdr")
+
+
 def story_plan(inputs, spec, locked=None):
     """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
+    grade_filter(spec)
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
             or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
             or not 1 <= len(spec["shots"]) <= 12):
@@ -620,7 +680,12 @@ def story_plan(inputs, spec, locked=None):
         used.add(i)
         source = verify_source(inputs[i])
         info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
-            "stream=codec_type,duration:format=duration", "-of", "json", str(source)], timeout=15))
+            "stream=codec_type,duration,pix_fmt,color_transfer,color_space,color_range,color_primaries,"
+            "field_order,sample_aspect_ratio:stream_tags=rotate:stream_side_data=rotation:format=duration",
+            "-of", "json", str(source)], timeout=15))
+        if "grade" in spec:
+            check_grade_source(next((s for s in info["streams"] if s["codec_type"] == "video"), {}),
+                               spec["grade"]["assumeSDR"])
         video = next((s for s in info["streams"] if s["codec_type"] == "video"), None)
         if not video:
             raise NeedsReview("story-footage")
@@ -678,6 +743,14 @@ def story_plan(inputs, spec, locked=None):
         motion_asset(layer)
         if layer["start"] >= (common if master is not None else sum(c["frames"] for c in cuts)) / 25:
             raise NeedsReview("story-footage")
+    if "social" in spec:
+        social = spec["social"]
+        total = cuts[0]["frames"] if spec.get("audioSource") is not None else sum(c["frames"] for c in cuts)
+        if (not isinstance(social, dict) or set(social) != {"coverFrame", "caption", "hashtags", "description"}
+                or type(social["coverFrame"]) is not int or not 0 <= social["coverFrame"] < total
+                or any(not isinstance(social[k], str) or len(social[k]) > 2000 or "\0" in social[k]
+                       for k in ("caption", "hashtags", "description"))):
+            raise NeedsReview("story-cover")
     return {"cuts": cuts, "spec": spec, "fps": 25}
 
 
@@ -851,6 +924,7 @@ def render_story(inputs, plan, target, height):
         filters, pairs = [], []
         master = spec.get("audioSource")
         count = len(plan["cuts"])
+        comparison = height == 640 and "grade" in spec
         speech_filter = ""
         for n, cut_info in enumerate(plan["cuts"]):
             source = verify_source(inputs[cut_info["source"]])
@@ -870,6 +944,13 @@ def render_story(inputs, plan, target, height):
             else:
                 video += (f",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
                           f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
+            if comparison and n == 0:
+                video += ",split[before][ungraded];[ungraded]null" + grade_filter(spec)
+                video += ",format=yuv420p,split[after][graded]"
+                video += ";[before][after]hstack=inputs=2,trim=start_frame=10:end_frame=11,"
+                video += "setpts=PTS-STARTPTS,scale=640:-2[comparison];[graded]null"
+            else:
+                video += grade_filter(spec) + (",format=yuv420p" if "grade" in spec else "")
             if spec["color"] == "mono":
                 video += ",hue=s=0"
             elif spec["color"] == "warm":
@@ -887,7 +968,9 @@ def render_story(inputs, plan, target, height):
                     # Anchor on the lower row seam rather than its subject's eyes.
                     seam = round(288/count) - 9
                     appearance = re.sub(r"MarginV=\d+", f"MarginV={seam}", appearance)
-                caption = f",subtitles=line{n}.srt:force_style='{appearance},Alignment=2'"
+                # libass force_style takes legacy SSA alignment values, unlike ASS inline overrides.
+                alignment = {"bottom": 2, "middle": 10, "top": 6}[spec.get("captionPosition", "bottom")]
+                caption = f",subtitles=line{n}.srt:force_style='{appearance},Alignment={alignment}'"
                 if master is not None and spec.get("speech"):
                     speech_filter = caption
                 else:
@@ -929,7 +1012,9 @@ def render_story(inputs, plan, target, height):
         output = Path(tmp) / "story.mp4"
         subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", video_out, "-map", "[a]",
             "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
-            "-movflags", "+faststart", str(output)], cwd=tmp, check=True, timeout=600)
+            "-movflags", "+faststart", str(output)] + (
+                ["-map", "[comparison]", "-frames:v", "1", "-threads", "1", "comparison.jpg"]
+                if comparison else []), cwd=tmp, check=True, timeout=600)
         decode_video(output)
         durations = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
             "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], timeout=20))["streams"]
@@ -941,6 +1026,9 @@ def render_story(inputs, plan, target, height):
         for cut_info in plan["cuts"]:
             verify_source(inputs[cut_info["source"]])
         os.replace(output, target)
+        if comparison:
+            import base64
+            return base64.b64encode(Path(tmp, "comparison.jpg").read_bytes()).decode("ascii")
 
 
 def checkpoint(batch, status_file, status):
@@ -1038,7 +1126,9 @@ def prepare_story(batch, manifest, status, status_file):
                                                manifest.get("project", {}).get("id"))
             update(status_file, status, i, "rendering")
             preview = batch / f"preview-{i+1:02}.mp4"
-            render_story(manifest["inputs"], plan, preview, 640)
+            comparison = render_story(manifest["inputs"], plan, preview, 640)
+            if comparison:
+                row["gradeComparison"] = comparison
             stored = batch / f"project-{i+1:02}.json"
             save_json(str(stored), {"kind": "story-v1", "plan": plan, "previewHash": digest_file(preview)})
             row["storyHash"] = digest_file(stored)
@@ -1066,8 +1156,15 @@ def finalize_story(batch, manifest, index, row):
         package.mkdir()
         render_story(manifest["inputs"], stored["plan"], package / "reel.mp4", 1920)
         save_json(str(package / "story.json"), stored)
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", "0.4", "-i", str(package / "reel.mp4"),
+        spec = stored["plan"]["spec"]
+        social = spec.get("social")
+        if social:
+            save_json(str(package / "social.json"), {"title": spec["title"], **social})
+        seek = social["coverFrame"] / 25 if social else .4
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(seek), "-i", str(package / "reel.mp4"),
                         "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, timeout=30)
+        if not (package / "cover.png").is_file():
+            raise NeedsReview("story-cover")
         os.rename(package, dest)
 
 
