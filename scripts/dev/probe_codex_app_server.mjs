@@ -53,9 +53,11 @@ try{
     throw Error('Could not prove isolated unauthenticated account');
   unauthenticated=true;
   const response=await rpc.request('thread/start',{cwd:work,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'});
-  if(!response?.thread?.id || response.approvalPolicy!=='never' || response.sandbox?.type!=='readOnly' && response.sandbox?.type!=='read-only')
+  if(typeof response?.thread?.id!=='string' || !response.thread.id || response.thread.ephemeral!==true || response.approvalPolicy!=='never' || response.sandbox?.type!=='readOnly' && response.sandbox?.type!=='read-only')
     throw Error('Unexpected thread security policy');
   const threadId=response.thread.id;
+  const read=await rpc.request('thread/read',{threadId,includeTurns:false});
+  if(read?.thread?.id!==threadId || read.thread.ephemeral!==true)throw Error('Thread identity not confirmed');
   const listed=await rpc.request('thread/loaded/list',{limit:100});
   if(!Array.isArray(listed?.data)||!listed.data.includes(threadId))throw Error('Thread was not loaded');
   const removed=await rpc.request('thread/unsubscribe',{threadId});
@@ -66,6 +68,7 @@ try{
   process.exitCode=1;
 }finally{
   rpc.close();child.kill();
-  await Promise.race([stopped,new Promise(resolve=>setTimeout(resolve,2000))]);
+  const exited=await Promise.race([stopped,new Promise(resolve=>setTimeout(()=>resolve(false),2000).unref())]);
+  if(!exited){console.error('Codex process exit unconfirmed');process.exitCode=1;}
 }
-if(!process.exitCode)console.log(JSON.stringify({version,initialized,unauthenticated,threadCreated,loadedAndUnsubscribed:true,observedPolicy,notifications,modelTurns:0},null,2));
+if(!process.exitCode)console.log(JSON.stringify({version,initialized,unauthenticated,threadCreated,identityRead:true,loadedAndUnsubscribed:true,processExited:true,observedPolicy,notifications,modelTurns:0},null,2));

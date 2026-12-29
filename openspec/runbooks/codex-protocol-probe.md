@@ -15,6 +15,10 @@ The probe requires the actual executable, not a .cmd shim. It rejects versions o
 
 The generic `src/main/codex-protocol.ts` is bounded local JSON-RPC framing only. It must remain main-process internal and be wrapped by a narrowly authorized service before any integration. `tests/codex-protocol.test.ts` covers split UTF-8 data, out-of-order results, event delivery, approval/tool denial, oversize/malformed/unmatched RPC, timeout, sanitized errors and child-exit rejection. It does not prove a live model, actual agent sandbox, or complete protocol parity.
 
+## Windows follow-up — 2026-12-30
+
+[Offline start/read/list/unsubscribe and exit passed](../evidence/rc85.md) with no account or turns. Resume and interruption remain fixture-only.
+
 ## Actual result — 2026-12-29
 
 Linux cloud; Node 24.24.0, installed host CLI 0.172.0-alpha.2 and isolated official npm @openai/codex 0.180.0. Generated both versions' JSON schema. Exact reviewed stable protocol fields supported initialize, account/read refreshToken=false and thread/start with cwd, ephemeral, read-only sandbox and never approval. PASS initialize and isolated unauthenticated account/read on both. FAIL real thread/start with -32603; independent isolated fresh home with mode 0700, sanitized environment and read-only sandbox also failed: cloud nested sandbox reports "app-server socket directory must be a user-owned directory with mode 0700". No changes made to host restrictions, no account/model use or requests. Test on a normal isolated Windows environment next; CD02 remains open. CD03 live auth, native GUI and unrestricted command controls remain unimplemented.
