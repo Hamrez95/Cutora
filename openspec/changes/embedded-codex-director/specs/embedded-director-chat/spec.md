@@ -46,3 +46,14 @@ The director SHALL expose editable plan, style and local rendered preview, suppo
 #### Scenario: Stale or unapproved export
 - **WHEN** the user or agent changes the recipe after preview or attempts final render without current approval
 - **THEN** refuse final render until exact new preview/plan is reviewed and approved, preserving previous completed outputs.
+
+### Requirement: Editable reference-inspired brand style
+The director SHALL transform an authorized reference or style brief into an original, reviewed brand-scoped preset with editable layout, pacing, caption, motion and cover parameters. Distinguish observed traits from inferred design. Scoped revisions SHALL preserve unaffected cuts, audio and settings.
+
+#### Scenario: Creator supplies a reference and changes placement
+- **WHEN** a user asks to match the reference's pacing and move a subtitle or animation to the left
+- **THEN** show the observed style and a local representative preview, apply only the requested editable settings, preserve other approved settings, invalidate approval of the modified preview, and let the creator confirm the new version and save it within the selected brand.
+
+#### Scenario: Reuse an approved style in another project of the same brand
+- **WHEN** the creator selects a previously reviewed style preset
+- **THEN** reuse validated parameters and catalog identities with no unnecessary reference reanalysis, resolve actual target aspect and footage availability, and disclose any unsupported or changed assets rather than inventing a substitute.
