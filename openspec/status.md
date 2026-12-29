@@ -20,7 +20,13 @@ Migration baseline: main `f7ebf7cde4b7474461fdcb75ad7676fdbfb28ed8` (PR #66). Th
 | Windows package | Windows #70 Squirrel installer build/unpack/checksum/SQLite SELECT 42. Restricted Electron/Chrome exited 0x80000003; actual native UI and clean installation NOT RUN. No public release. | [windows-release-acceptance](changes/windows-release-acceptance/tasks.md) |
 | Account / semantic search | Local paths tested; live ChatGPT sign-in, permissions and semantic/local preference goals open. | [model-connection-and-semantic-search](changes/model-connection-and-semantic-search/tasks.md) |
 
-## Next executable sequence on Windows (Astra)
+## Current highest priority — D13 (2026-12-29)
+
+[CD01–CD14 tasks](changes/embedded-codex-director/tasks.md) / [#79](https://github.com/Hamrez95/Cutora/issues/79) added at baseline #78 `38ed29f` as a planned change; no runtime behavior, account login or Windows verification performed. First build the in-app Codex-assisted content production workflow (chat, local source/story/motion/subtitle, cover, title/caption/hashtags/description, preview/approval/export). Official app-server protocol, authorization, security, provider budget and native Windows #12 are separate acceptance gates. The direct Codex skill from D12 remains usable as a manual bridge.
+
+**Next execution:** CD01/CD02 scoped source and official protocol capability proof without live account; solve Windows native launch in parallel. Then CD03–CD14 by dependencies. P1 local-engine evolution LE01–LE06 follows CD14 acceptance to reduce reliance and per-job inference via deterministic tools, compact context, selective local models and measured A/B. No new schedule or automatic quota-consuming task. Prior Windows checklist below remains historical/supporting dependency work, not the current feature priority.
+
+## Earlier Windows acceptance sequence (supporting gates)
 
 1. Verify checkout and origin, fetch latest main, preserve dirty work or use isolated worktree. Start with `windows-release-acceptance`. Existing `A:\workspace\cal-runtime\Try-Cutora-61.cmd` is old baseline only. Diagnose blank pinned Electron in normal isolated desktop and record actual evidence; no disabling safeguards. If blocked continue worker/Blender review.
 2. Verify the #70 rig Wave in the native picker and compare it with the verified service render. Keep the existing robot-nod identity stable.

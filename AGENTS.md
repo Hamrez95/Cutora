@@ -5,6 +5,8 @@ Before implementation, group up to three ready tasks and tell Hamidreza in Persi
 
 ## OpenSpec workflow
 
+- **Current delivery order (D13 / #79):** prioritize `openspec/changes/embedded-codex-director/tasks.md` CD01–CD14, with native Windows acceptance/launch #12 in parallel. Implement only RF/CAL dependency slices necessary for the first working in-app director. Continue LE01–LE06 as secondary development after CD14, measuring quality and actual usage; do not start recurring background work or claim token savings from attempts.
+
 - Read [OpenSpec README](openspec/README.md). Use project-scoped generated skills and the pinned official CLI 2.4.2. Specs are current contracts; open changes are proposed deltas, tasks and concrete acceptance. Preserve GitHub issue IDs (RF/CAL/T/S). Never archive until task acceptance is proven; update status/evidence on every slice.
 - Historical documents in `openspec/evidence/baseline-f7ebf7c/` are verbatim provenance, not active instructions. Do not restore a parallel SDD tree.
 
