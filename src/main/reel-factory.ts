@@ -1,6 +1,6 @@
 import { storyStyles } from '../shared/studio';
 import { reelUsage } from '../shared/reel-usage';
-import { validateStories } from '../shared/reel-story';
+import { presentation, validateStories } from '../shared/reel-story';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -213,14 +213,14 @@ export class ReelFactory {
       if (plan.spec.audioSource === undefined) offset += cut.frames * 40;
     }
     if (!cues.length || cues.length > 1024) return fail();
-    return { review: { hash, cues, style:plan.spec.style??"standard" }, plan, dir: item.dir };
+    return { review: { hash, cues, presentation:presentation(plan.spec), style:plan.spec.style??"standard" }, plan, dir: item.dir };
   }
 
   async readStorySpeech(id: unknown, index: unknown): Promise<SpeechReview> {
     return (await this.speechSource(id, index)).review;
   }
 
-  async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown, style?: unknown): Promise<ReelBatch> {
+  async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown, style?: unknown, edits?: unknown): Promise<ReelBatch> {
     const { review, plan, dir } = await this.speechSource(id, index);
     if (style!==undefined) {
       if (!storyStyles.some(value=>value===style)) throw Error('سبک زیرنویس معتبر نیست.');
@@ -239,6 +239,13 @@ export class ReelFactory {
     let n = 0;
     for (let i = 0; i < plan.cuts.length; i++) {
       for (const cue of plan.speech[i] ?? []) cue[2] = texts[n++].trim();
+    }
+    if (edits !== undefined) {
+      if (!edits || typeof edits !== 'object' || Array.isArray(edits) ||
+          Object.keys(edits).some(k=>!['grade','captionPosition','social'].includes(k)))
+        throw Error('فقط تغییر ظاهر مجاز است.');
+      const updated = {...plan.spec,...edits};
+      Object.assign(plan.spec,presentation(updated));
     }
     const runtime = await this.runtime();
     const next = randomUUID();
@@ -284,7 +291,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '8ce36413482310b4e0a85ad2a2d0b6128b29a1ecaf3a041a7d09cb9bb4dfd05b') {
+          '518d55af1a0eb28382aa4d8258d0e33a8d516d225e4e4a1b08692daac88a59b4') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

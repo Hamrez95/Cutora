@@ -57,6 +57,7 @@ export interface ReelSource { folderId: string; assetId: string }
 export const storyStyles = ['standard','box','lime','outline','cinema','clean'] as const;
 export type StoryStyle = typeof storyStyles[number];
 export interface SpeechReview {
+  presentation?: import('./reel-story').Presentation;
   style?: StoryStyle;
   hash: string;
   cues: { startMs: number; endMs: number; text: string }[];
@@ -70,10 +71,11 @@ export interface ReelBatch {
     modelRequests?: number;
     captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
     engine?: 'local-visual' | 'local-story';
+    gradeComparison?: string;
     hasSpeech?: boolean;
     cuts?: { simultaneous?: boolean; source: number; name?: string; pick?: 'manual' | 'whole' | 'similar' | 'visual' | 'sparse' | 'unavailable'; start: number; length: number }[];
     state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
-    reason?: 'master-silent' | 'asset-missing' | 'story-asr' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
+    reason?: 'master-silent' | 'asset-missing' | 'story-asr' | 'story-sdr' | 'story-cover' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
 export interface ReelUsage {
@@ -96,7 +98,7 @@ export interface StudioApi {
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle): Promise<ReelBatch>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: SpeechReview['presentation']): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;

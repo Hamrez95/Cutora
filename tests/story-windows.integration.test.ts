@@ -10,6 +10,7 @@ import { CatalogWorkerClient } from '../src/main/catalog-worker-client';
 import { FolderStudio } from '../src/main/folder-studio';
 import { prepareLibrary } from '../src/main/library';
 import { ReelFactory } from '../src/main/reel-factory';
+import { preset } from '../src/shared/story-look';
 import { proposeStories } from '../src/shared/reel-story';
 
 const root = process.env.CUTORA_STORY_TEST_ROOT;
@@ -56,6 +57,10 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const drafts = proposeStories(files, true, true, tags);
     drafts[0].captions = true;
     drafts[0].smart = true;
+    drafts[0].grade = {...preset('warm-home'), assumeSDR:true};
+    drafts[0].social = {caption:'خرید کاشی Atlas 60',hashtags:'#کاشی',description:'تست',coverFrame:25};
+    drafts[1].grade = {...preset('clean-product'),assumeSDR:true,deflicker:true};
+    drafts[2].grade = {...preset('low-light-soft'),assumeSDR:true};
     if (process.env.CUTORA_TEST_OVERLAY) drafts[0].overlay = chooseAsset('Miso-wave');
     Object.assign(drafts[0].shots[0], { text: 'کاشی Atlas 60 — نصب', seconds: 12, offset: 0 });
     if (synthetic) Object.assign(drafts[0].shots[1], { seconds: 6.4, offset: 0 });
@@ -82,6 +87,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
         const { items } = await factory.status(id);
         if (items.some(row => ['failed', 'needs-review'].includes(row.state))) throw Error(JSON.stringify(items));
         if (items.every((row, j) => row.state === states[j])) {
+          for (const row of items) expect(row.gradeComparison).toMatch(/^\/9j\//);
           expect(items.map(row => row.modelRequests)).toEqual([0, 0, 0]);
           return;
         }
@@ -108,6 +114,8 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     expect((await readdir(batch)).filter(n => n.startsWith('deliverable-'))).toEqual([]);
     await factory.approve(id, 0);
     await wait(['delivered', 'preview-ready', 'preview-ready']);
+    expect(JSON.parse(await readFile(path.join(batch, 'deliverable-01', 'social.json'),'utf8')))
+      .toEqual({title:drafts[0].title,...drafts[0].social});
     expect((await readdir(batch)).filter(n => n.startsWith('deliverable-'))).toEqual(['deliverable-01']);
     await run(ffmpeg, ['-v', 'error', '-xerror', '-i', path.join(batch, 'deliverable-01', 'reel.mp4'), '-f', 'null', '-']);
     const pcm = async (file: string) => (await run(ffmpeg, ['-v','error','-xerror','-i',file,
@@ -200,11 +208,15 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   await expect(factory.reviseStorySpeech(batch.id, 0, source, [])).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id, 0, source, texts.map(() => '{override}'))).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id,0,source,texts,'bad')).rejects.toThrow();
-  const revised = await factory.reviseStorySpeech(batch.id, 0, source, texts,'box');
+  await expect(factory.reviseStorySpeech(batch.id,0,source,texts,'box',{shots:[]})).rejects.toThrow();
+  const edits = {grade:{...preset('cool-cinematic'),assumeSDR:true},captionPosition:'top',
+    social:{caption:'تست',description:'',hashtags:'',coverFrame:20}};
+  const revised = await factory.reviseStorySpeech(batch.id, 0, source, texts,'box',edits);
   const next = await wait(revised.id, 'preview-ready');
   expect(next.cuts).toEqual(first.cuts);
   const review = await factory.readStorySpeech(revised.id,0);
   expect(review.style).toBe('box');
+  expect(review.presentation).toEqual(edits);
   const clean = await factory.reviseStorySpeech(revised.id,0,review.hash,texts,'clean');
   const cleanRow = await wait(clean.id,'preview-ready');
   expect(cleanRow.cuts).toEqual(next.cuts);
@@ -221,6 +233,17 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   await run(ffmpeg, ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-']);
   const pcm = async (file: string) => (await run(ffmpeg, ['-v', 'error', '-xerror', '-i', file,
     '-map', '0:a:0', '-f', 's16le', '-'], { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024 })).stdout;
+  // Check real libass placement, including the first mixed Persian/Latin corrected cue.
+  const time = String((review.cues[0].startMs+review.cues[0].endMs)/2000);
+  for (const file of [await factory.preview(revised.id,0), output]) {
+    const {stdout}=await run(ffmpeg,['-v','error','-ss',time,'-i',file,'-frames:v','1',
+      '-vf','scale=360:640','-pix_fmt','gray','-f','rawvideo','-'],{encoding:'buffer'});
+    const bright = Array.from(stdout.keys()).filter(i=>stdout[i]>210);
+    expect(bright.length).toBeGreaterThan(50);
+    expect(bright.every(i=>i<220*360)).toBe(true);
+    const xs=bright.map(i=>i%360);
+    expect(Math.abs((Math.min(...xs)+Math.max(...xs))/2-180)).toBeLessThan(12);
+  }
   const before = await pcm(original);
   expect(before.length).toBeGreaterThan(0);
   expect(before.equals(await pcm(await factory.preview(revised.id, 0)))).toBe(true);
