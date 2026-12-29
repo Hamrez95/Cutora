@@ -36,3 +36,5 @@
 
 ## 2026-12-29 · Concept motion (D11)
 - [ ] CAL-011/015/016-C Strengthen local AI-assisted selection and generation of editable concept motion (original 2D/3D, diagrams and explanatory animations), with typed bounded recipes, provenance, source evidence separation, user-review and rendered disclosure. Initial local rule-based catalog suggestions are not an AI generation feature. Test Persian briefs and negative/unknown examples, safe placement, animation quality and native workflow before expanding.
+
+- [ ] CAL-011/015/016-C follow-up (#49): compare reviewed design-time Qwen recipes with opt-in runtime proposals under project reservations. Verify real product mesh, typography, readable timing and safe placement against existing layers on native Windows. Keep unknown footage unresolved.

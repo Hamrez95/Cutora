@@ -4,7 +4,7 @@ import {referencePaths} from '../../shared/referenceMotion';
 import icons from './creative-icons.json';
 import { useLanguage } from '../i18n';
 
-function Thumbnail({id}:{id:string}){
+export function Thumbnail({id}:{id:string}){
   const host=useRef<HTMLSpanElement>(null);
   const [url,setUrl]=useState('');
   useEffect(()=>{
