@@ -68,4 +68,36 @@ describe('Codex stdio framing and bounded RPC',()=>{
     expect(await Promise.all(pending)).toEqual(Array(16).fill('Child exited'));
     expect(messages).toHaveLength(16);
   });
+  it('handles fragmented frames at the byte limit and rejects an overrun across chunks',async()=>{
+    const result={delta:'کاشی'.repeat(1000)};
+    const line=encode({id:1,result});
+    const {rpc}=transport({maxBytes:line.length-1});
+    const reply=rpc.request('thread/read',{threadId:'fixture'});
+    for(const byte of line)rpc.receive(Uint8Array.of(byte));
+    await expect(reply).resolves.toEqual(result);
+    rpc.receive(line.subarray(0,-1));
+    expect(rpc.closed).toBe(false);
+    rpc.receive(Buffer.from(' '));
+    expect(rpc.closed).toBe(true);
+  });
+
+  it('correlates an interrupt and a fresh resume fixture without replaying a turn',async()=>{
+    const {rpc,messages,events}=transport();
+    const ids={threadId:'fixture',turnId:'one'};
+    const interrupted=rpc.request('turn/interrupt',ids);
+    rpc.receive(encode({id:1,result:{}}));
+    await expect(interrupted).resolves.toEqual({});
+    rpc.receive(encode({method:'turn/completed',params:{threadId:ids.threadId,turn:{id:ids.turnId,status:'interrupted'}}}));
+    expect(events).toHaveLength(1);
+    rpc.close();
+    const fresh=transport();
+    const params={threadId:ids.threadId,approvalPolicy:'never',sandbox:'read-only'};
+    const resumed=fresh.rpc.request('thread/resume',params);
+    fresh.rpc.receive(encode({id:1,result:{thread:{id:ids.threadId},sandbox:{type:'readOnly'}}}));
+    await expect(resumed).resolves.toMatchObject({thread:{id:ids.threadId}});
+    expect([...messages,...fresh.messages]).toEqual([
+      {id:1,method:'turn/interrupt',params:ids},{id:1,method:'thread/resume',params},
+    ]);
+    fresh.rpc.close();
+  });
 });

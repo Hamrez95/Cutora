@@ -16,7 +16,8 @@ function rpcId(value:unknown): value is string|number {
 export class CodexProtocol {
   private nextId=1;
   private pending=new Map<number,Pending>();
-  private buffer=Buffer.alloc(0);
+  private buffer:Buffer;
+  private buffered=0;
   private failure: Error|undefined;
   private sendLine:(line:string)=>void;
   private onEvent:(method:string,params:unknown)=>void;
@@ -38,6 +39,7 @@ export class CodexProtocol {
     this.timeoutMs=options.timeoutMs??15_000;
     if(!Number.isSafeInteger(this.maxBytes)||this.maxBytes<64||this.maxBytes>8*1024*1024 ||
        !Number.isSafeInteger(this.timeoutMs)||this.timeoutMs<1||this.timeoutMs>120_000) throw Error('Invalid RPC bounds');
+    this.buffer=Buffer.alloc(this.maxBytes);
   }
   get closed(){return !!this.failure;}
   private transmit(value:RecordValue){
@@ -73,10 +75,12 @@ export class CodexProtocol {
       const newline=bytes.indexOf(10,offset);
       const end=newline===-1?bytes.length:newline;
       const segment=bytes.subarray(offset,end);
-      if(this.buffer.length+segment.length>this.maxBytes){this.close('Incoming RPC exceeds limit');return;}
-      this.buffer=Buffer.concat([this.buffer,segment]);
+      if(this.buffered+segment.length>this.maxBytes){this.close('Incoming RPC exceeds limit');return;}
+      // Each incoming byte is copied once, even for one-byte fragments.
+      segment.copy(this.buffer,this.buffered);
+      this.buffered+=segment.length;
       if(newline===-1)return;
-      const line=this.buffer;this.buffer=Buffer.alloc(0);
+      const line=this.buffer.subarray(0,this.buffered);this.buffered=0;
       offset=end+1;
       if(!line.length)continue;
       try{
@@ -115,7 +119,7 @@ export class CodexProtocol {
   close(reason='RPC transport closed'){
     if(this.failure)return;
     this.failure=Error(reason);
-    this.buffer=Buffer.alloc(0);
+    this.buffer.fill(0);this.buffered=0;this.buffer=Buffer.alloc(0);
     for(const pending of this.pending.values()){
       clearTimeout(pending.timer);pending.reject(this.failure);
     }

@@ -1,5 +1,7 @@
 # Cutora: current implementation and handoff
 
+2026-12-30 [#85 installer and Codex offline evidence](evidence/rc85.md). Extracted worker and 3 synthetic previews passed. Low integrity stock and packaged Electron still fail before UI. Do not mark CD14 or release gates complete.
+
 2026-12-30 [#84](https://github.com/Hamrez95/Cutora/pull/84) merged at 51a7cfb068a5a35ccc4d12386c84b17d71997ad7. Follow-up [project checks](evidence/project-85.md).
 
 2026-12-30 [Local director and grading](evidence/local-director-84.md) after #83. Worker delivery verified, native UI pending.

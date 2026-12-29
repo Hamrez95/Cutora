@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+Partial [#85 extracted installer checks and disposable trial](../../evidence/rc85.md). Native acceptance remains blocked.
+
 - [ ] 1.1 RF12/S00/T09: fetch latest main; verify repo, local dirty state, runtime, native ABI, GPU and clean profile; test unmodified Electron and diagnose 0x80000003. Previous Try-Cutora-61 is not latest.
 - [ ] 1.2 RF12: in actual UI tag four fixture clips (mixed fps, silent and Persian speech), create three drafts, seek, revise and approve just one; inspect decode, preview/final and original SHA.
 - [ ] 1.3 CAL-016/017: install verified offline pack, inspect picker/search/thumbnail, add/remove/reorder/retime layers and observe preview/final; do not claim new Blender assets available before integration.
