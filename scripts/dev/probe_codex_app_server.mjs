@@ -55,6 +55,11 @@ try{
   const response=await rpc.request('thread/start',{cwd:work,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'});
   if(!response?.thread?.id || response.approvalPolicy!=='never' || response.sandbox?.type!=='readOnly' && response.sandbox?.type!=='read-only')
     throw Error('Unexpected thread security policy');
+  const threadId=response.thread.id;
+  const listed=await rpc.request('thread/loaded/list',{limit:100});
+  if(!Array.isArray(listed?.data)||!listed.data.includes(threadId))throw Error('Thread was not loaded');
+  const removed=await rpc.request('thread/unsubscribe',{threadId});
+  if(removed?.status!=='unsubscribed')throw Error('Thread unsubscribe not confirmed');
   threadCreated=true;observedPolicy={approvalPolicy:response.approvalPolicy,sandbox:response.sandbox.type};
 }catch(error){
   console.log(JSON.stringify({version,initialized,unauthenticated,threadCreated,notifications,error:error.message,modelTurns:0},null,2));
@@ -63,4 +68,4 @@ try{
   rpc.close();child.kill();
   await Promise.race([stopped,new Promise(resolve=>setTimeout(resolve,2000))]);
 }
-if(!process.exitCode)console.log(JSON.stringify({version,initialized,unauthenticated,threadCreated,observedPolicy,notifications,modelTurns:0},null,2));
+if(!process.exitCode)console.log(JSON.stringify({version,initialized,unauthenticated,threadCreated,loadedAndUnsubscribed:true,observedPolicy,notifications,modelTurns:0},null,2));

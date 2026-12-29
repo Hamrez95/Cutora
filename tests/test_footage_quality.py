@@ -1,5 +1,6 @@
 """Real, local FFmpeg tests with artificial video and test tones only."""
 import hashlib
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -23,6 +24,24 @@ def command(*args):
     return subprocess.run([sys.executable,str(SCRIPT),*map(str,args)],capture_output=True,text=True,timeout=90)
 
 class QualityTests(unittest.TestCase):
+    def test_persian_catalog_on_legacy_console(self):
+        result = subprocess.run([sys.executable, str(SCRIPT), "presets"], capture_output=True,
+                                env={**os.environ, "PYTHONIOENCODING":"ascii"}, check=True)
+        self.assertEqual(json.loads(result.stdout)["natural"]["fa"], quality.PRESETS["natural"]["fa"])
+
+    def test_reject_actual_10bit_hdr_and_rotated_media(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, hdr, rotated = (root/name for name in ("source.mp4","hdr.mp4","rotated.mp4"))
+            fixture(source, "color=gray:s=320x240:r=25:d=1", 1)
+            for path, opts, error in [
+                (hdr, ["-pix_fmt","yuv420p10le","-c:v","libx264","-color_trc","smpte2084"], "8-bit"),
+                (rotated, ["-c","copy"], "Rotated"),
+            ]:
+                subprocess.run(["ffmpeg","-v","error","-nostdin",*(["-display_rotation","90"] if path == rotated else []),"-i",str(source),*opts,str(path)],check=True)
+                with self.assertRaisesRegex(ValueError,error):
+                    quality.check_sdr(quality.probe(path)[0], True)
+
     def test_deflicker_fixture_preserves_frames_and_pcm(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);source=root/"flicker.mp4";out=root/"preview.mp4"
