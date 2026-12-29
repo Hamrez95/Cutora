@@ -49,3 +49,7 @@ Visual mockups and assets: [docs/design](../docs/design) (historical concept exa
 ## 2026-12-29 · Missing footage decision
 
 D11 (user confirmed option 4, with preference for option 3): when required footage has no reliable evidence, present all three choices, not a mandatory default: (1) missing-shot checklist, (2) alternative narrative using only verified footage, (3) concept motion graphics/animation to illustrate the missing idea. Feature option 3 prominently because the creator expects to use it most often; improve local AI-assisted motion quality in CAL. Never silently fill a missing real event or treat generated illustration as documentary evidence. The user explicitly chooses and previews. Where a graphic explains an unrecorded beat, render a clear concept disclosure even in caption-off exports. Metadata matches are leads, not proof.
+
+## 2026-12-29 · Direct production bridge and ASR decision
+
+D12: Until the autonomous engine is sufficiently capable, the creator may produce content directly using Codex and local editing tools, independently of Electron and app development. Use the project-scoped cutora-direct-edit skill and direct production runbook; preserve editable evidence and brand/style continuity, user approval, originals and local privacy. Do not fork the application or make the bridge another mandatory runtime. Evaluate Telegram TinyASR as a small offline Persian backend candidate, including the en-fa pack, using identical speech fixtures and license review before changing the default or including it in a distributed app.

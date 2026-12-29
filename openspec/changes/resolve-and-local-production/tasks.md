@@ -12,3 +12,6 @@
 
 - [ ] T07/T08-A Test one long story and three shorts with separate openings, captions, covers and export manifests. No account or publishing actions.
 - [ ] T07/T08-B Round-trip five synthetic clips when supported. Compare time, alpha and audio, list lost effects and provide an explicit fallback.
+
+## D12 · Direct production bridge
+- [ ] T07/T08-C Use the separate project skill to produce a real reviewed local job without Electron (synthetic first, specific authorized creator material only afterward). Compare actual time-to-usable-output, editable manifest, no original changes, preview/approval, subtitles, cover and delivery. Feed nonprivate improvements into existing tasks. Skill/runbook authored; actual Windows editing job remains open.
