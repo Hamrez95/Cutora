@@ -1,0 +1,51 @@
+{
+  "natural": {
+    "fa": "طبیعی و ملایم",
+    "en": "Natural and gentle",
+    "use": "Baseline for documentary footage, renovation and material color; review against ungraded source.",
+    "exposure": 0.08,
+    "contrast": 1.02,
+    "saturation": 1.02,
+    "gamma": 1.03
+  },
+  "warm-home": {
+    "fa": "خانه گرم و دلنشین",
+    "en": "Warm home",
+    "use": "Cozy indoor vlog and lifestyle; do not distort actual tile, fabric or product colors.",
+    "exposure": 0.15,
+    "temperature": 5700,
+    "contrast": 1.03,
+    "saturation": 1.07,
+    "gamma": 1.04
+  },
+  "clean-product": {
+    "fa": "محصول شفاف و تمیز",
+    "en": "Clean product",
+    "use": "Product/food close-ups with clear contrast and restrained saturation; verify against physical color reference.",
+    "exposure": 0.12,
+    "contrast": 1.08,
+    "saturation": 1.04,
+    "gamma": 1.02,
+    "sharpen": true
+  },
+  "low-light-soft": {
+    "fa": "نور کم، روشن و نرم",
+    "en": "Soft low light",
+    "use": "Candidate for underexposed SDR clips; check highlights, noise, skin and detail before accepting.",
+    "exposure": 0.32,
+    "contrast": 0.96,
+    "saturation": 0.98,
+    "gamma": 1.12,
+    "denoise": true
+  },
+  "cool-cinematic": {
+    "fa": "سینمایی خنک و کنترل‌شده",
+    "en": "Cool cinematic",
+    "use": "Optional aesthetic look; avoid if accurate colors or warm natural lighting are important.",
+    "exposure": 0.02,
+    "temperature": 7300,
+    "contrast": 1.10,
+    "saturation": 0.92,
+    "gamma": 0.98
+  }
+}

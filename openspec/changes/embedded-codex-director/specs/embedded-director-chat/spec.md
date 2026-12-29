@@ -57,3 +57,14 @@ The director SHALL transform an authorized reference or style brief into an orig
 #### Scenario: Reuse an approved style in another project of the same brand
 - **WHEN** the creator selects a previously reviewed style preset
 - **THEN** reuse validated parameters and catalog identities with no unnecessary reference reanalysis, resolve actual target aspect and footage availability, and disclose any unsupported or changed assets rather than inventing a substitute.
+
+### Requirement: Footage quality review and selectable looks
+The director SHALL diagnose source quality locally and suggest optional repairs and editable color/lighting looks, showing an original comparison. The creator SHALL select the correction and preview before approval; flicker repair and creative grade are separate. Do not silently convert HDR or claim detail recovery.
+
+#### Scenario: Creator supplies dim flickering renovation footage
+- **WHEN** a selected clip has uncertain lighting or suspected flicker
+- **THEN** inspect actual motion/color metadata, suggest bounded local corrections and comparable looks without automatic grading, preserve source/timing/audio, show supported versus unavailable repairs, and let the creator select the exact preview before rendering.
+
+#### Scenario: Source is HDR or a look changes
+- **WHEN** the clip is HLG/PQ/10-bit or user adjusts only the grade parameters
+- **THEN** preserve native color unless a reviewed explicit conversion is approved, reuse source analysis/transcript and local cut without additional model inference, invalidate only changed preview approval.
