@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+Partial [project read isolation](../../evidence/project-85.md) for RF02/RF05. Full workspace migration and queue acceptance remain open.
+
 - [ ] 1.1 RF02: history UI and durable context on restart, legacy unknown counts and bounded queries.
 - [ ] 1.2 RF03/S01: cancel, pause, reopen mid-stage with verified checkpoints and idempotent outputs.
 - [ ] 1.3 RF05: review project ownership and atomic reservation; test two jobs for last slot, expiry/error, old unknown and per-video caps.

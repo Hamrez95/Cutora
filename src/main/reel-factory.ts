@@ -35,7 +35,10 @@ export function reelCaptionStyle(value: unknown): ReelCaptionStyle {
   throw new Error('سبک زیرنویس معتبر نیست.');
 }
 
+class ForeignProject extends Error {}
+
 export class ReelFactory {
+  private readonly owner = process.env.CUTORA_PROJECT_ID ?? 'personal';
   constructor(private readonly root: string, private readonly ffmpegPath: string,
     private readonly bundledWorker?: string) {}
 
@@ -63,9 +66,11 @@ export class ReelFactory {
   }
 
   async status(id: unknown): Promise<ReelBatch> {
-    const file = path.join(this.batch(id), 'status.json');
+    const file = path.join(await this.directory(id), 'status.json');
     await assertNoReparsePath(file);
-    return JSON.parse(await readFile(file, 'utf8')) as ReelBatch;
+    const status = JSON.parse(await readFile(file, 'utf8')) as ReelBatch;
+    if (status.id !== id) throw Error('شناسهٔ دسته مطابقت ندارد.');
+    return status;
   }
 
   async control(id: unknown, command: unknown) {
@@ -92,18 +97,18 @@ export class ReelFactory {
     })();
     const candidates = entries.filter(entry => entry.isDirectory() && uuid.test(entry.name));
     const dated = [];
+    let unreadable = 0;
     for (const entry of candidates) {
       try {
         const dir = await this.directory(entry.name);
         dated.push({ id: entry.name, createdAt: (await lstat(dir)).birthtimeMs });
-      } catch {
-        // A removed or inaccessible entry must not hide other batches.
+      } catch (error) {
+        if (!(error instanceof ForeignProject)) unreadable++;
       }
     }
     dated.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
     const batches: ReelHistory['batches'] = [];
     const usage = { chatgpt: reelUsage([]), local: reelUsage([]) };
-    let unreadable = candidates.length - dated.length;
     for (const entry of dated.slice(0, 50)) {
       try {
         const batch = await this.status(entry.id);
@@ -132,6 +137,18 @@ export class ReelFactory {
     const dir = this.batch(id);
     await assertNoReparsePath(dir);
     if (!(await lstat(dir)).isDirectory()) throw new Error('پوشهٔ دسته پیدا نشد.');
+    // Check ownership before returning paths, display metadata, or launching a job.
+    const input = path.join(dir,'input.json');
+    await assertNoReparsePath(input);
+    const stat = await lstat(input);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 4*1024*1024)
+      throw Error('پروندهٔ دسته معتبر نیست.');
+    const manifest = JSON.parse(await readFile(input,'utf8'));
+    if (manifest?.schema !== 1 || manifest.id !== id) throw Error('شناسهٔ دسته مطابقت ندارد.');
+    // Pre-ownership manifests belong only to the original personal workspace.
+    const owner = Object.hasOwn(manifest,'project') ? manifest.project?.id : 'personal';
+    if (!/^[a-z0-9_-]{1,64}$/.test(this.owner) || owner !== this.owner)
+      throw new ForeignProject('دسته متعلق به این پروژه نیست.');
     return dir;
   }
 
@@ -234,7 +251,7 @@ export class ReelFactory {
     await assertNoReparsePath(file);
     const original = JSON.parse(await readFile(file, 'utf8'));
     if (original.id !== id || original.chatgptModel || !Array.isArray(original.inputs) ||
-        original.project?.id !== (process.env.CUTORA_PROJECT_ID ?? 'personal'))
+        original.project?.id !== this.owner)
       throw Error('پروژهٔ مبدأ قابل تأیید نیست.');
     let n = 0;
     for (let i = 0; i < plan.cuts.length; i++) {
@@ -295,7 +312,7 @@ export class ReelFactory {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
-    const owner = process.env.CUTORA_PROJECT_ID ?? 'personal';
+    const owner = this.owner;
     const limit = process.env.CUTORA_PROJECT_ATTEMPTS;
     if (!/^[a-z0-9_-]{1,64}$/.test(owner) ||
         (limit !== undefined && !/^(?:0|[1-9]\d{0,5}|1000000)$/.test(limit))) {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reelCaptionStyle, ReelFactory } from '../src/main/reel-factory';
 import { streamMedia } from '../src/main/media-stream';
 
@@ -11,16 +11,20 @@ const invalid = '00000000-0000-0000-0000-000000000000';
 const emptyUsage = { chatgpt: { reserved: 0, unknownItems: 0 }, local: { reserved: 0, unknownItems: 0 } };
 let root: string;
 
+async function legacy(dir:string) {
+  await mkdir(dir,{recursive:true});
+  await writeFile(path.join(dir,'input.json'),JSON.stringify({schema:1,id:path.basename(dir),file:'/private/media.mp4'}));
+}
+
 beforeEach(async () => { root = await mkdtemp(path.join(await realpath(tmpdir()), 'cutora-reel-history-')); });
-afterEach(async () => { await rm(root, { recursive: true, force: true }); });
+afterEach(async () => { vi.unstubAllEnvs(); await rm(root, { recursive: true, force: true }); });
 
 describe('Reel Factory history', () => {
   it('recovers persisted batches after a fresh service instance, without launching a worker', async () => {
     const dir = path.join(root, 'batches', id);
-    await mkdir(dir, { recursive: true });
+    await legacy(dir);
     const batch = { id, chatgptModel: 'test-model', items: [{ name: 'synthetic.mp4', state: 'preview-ready' }] };
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch));
-    await writeFile(path.join(dir, 'input.json'), '{"file":"/private/media.mp4"}');
     const history = await new ReelFactory(root, 'ffmpeg').history();
     expect(history.batches).toEqual([{ id, createdAt: expect.any(Number), chatgptModel: 'test-model', items: 1,
       usage: { reserved: 0, unknownItems: 1 } }]);
@@ -36,7 +40,7 @@ describe('Reel Factory history', () => {
   it('counts malformed status as unreadable and ignores external directories', async () => {
     const parent = path.join(root, 'batches');
     const dir = path.join(parent, invalid);
-    await mkdir(dir, { recursive: true });
+    await legacy(dir);
     await writeFile(path.join(dir, 'status.json'), '{');
     if (process.platform !== 'win32') {
       await symlink(dir, path.join(parent, id), 'dir');
@@ -47,7 +51,7 @@ describe('Reel Factory history', () => {
 
   it('serves an approved-state preview by index and rejects queued and malformed selections', async () => {
     const dir = path.join(root, 'batches', id);
-    await mkdir(dir, { recursive: true });
+    await legacy(dir);
     const status = path.join(dir, 'status.json');
     await writeFile(path.join(dir, 'preview-01.mp4'), '0123456789');
     const factory = new ReelFactory(root, 'ffmpeg');
@@ -77,7 +81,7 @@ describe('Reel Factory history', () => {
 
 it('identifies local stories without exposing source names or cuts', async () => {
   const dir = path.join(root, 'batches', id);
-  await mkdir(dir, {recursive:true});
+  await legacy(dir);
   await writeFile(path.join(dir, 'status.json'), JSON.stringify({id,items:[{
     name:'private', state:'preview-ready', engine:'local-story', cuts:[{name:'private.mp4'}],
   }]}));
@@ -92,7 +96,7 @@ it('sums known reservations by provider without counting invalid, missing, or co
     [invalid, undefined, [2, 1, 0, undefined, -1, 1.5, '2', 4]],
   ] as const) {
     const dir = path.join(root, 'batches', batchId);
-    await mkdir(dir, { recursive: true });
+    await legacy(dir);
     const items = counts.map(modelRequests => ({ name: 'private.mp4', state: 'delivered', modelRequests,
       captionComparisons: { clean: { state: 'ready' }, fill: { state: 'ready' } } }));
     await writeFile(path.join(dir, 'status.json'), JSON.stringify({ id: batchId, chatgptModel, items }));
@@ -112,7 +116,7 @@ it('only totals the entries actually read when history is truncated', async () =
   for (let index = 0; index < 51; index++) {
     const batchId = `abcdef01-0000-0000-0000-${String(index).padStart(12, '0')}`;
     const dir = path.join(root, 'batches', batchId);
-    await mkdir(dir, { recursive: true });
+    await legacy(dir);
     await writeFile(path.join(dir, 'status.json'), JSON.stringify({
       id: batchId, items: [{ name: 'synthetic.mp4', state: 'failed', modelRequests: 1 }],
     }));
@@ -121,4 +125,26 @@ it('only totals the entries actually read when history is truncated', async () =
   expect(history.truncated).toBe(true);
   expect(history.batches).toHaveLength(50);
   expect(history.usage.local).toEqual({ reserved: 50, unknownItems: 0 });
+});
+
+it('filters foreign projects before listing or opening any batch, including after restart', async()=>{
+  const dir=path.join(root,'batches',id);
+  await legacy(dir);
+  const manifest=path.join(dir,'input.json');
+  await writeFile(path.join(dir,'status.json'),JSON.stringify({id,items:[{state:'preview-ready',name:'private'}]}));
+  await writeFile(path.join(dir,'preview-01.mp4'),'private');
+  vi.stubEnv('CUTORA_PROJECT_ID','studio-a');
+  const a=new ReelFactory(root,'ffmpeg');
+  await expect(a.status(id)).rejects.toThrow();
+  await writeFile(manifest,JSON.stringify({schema:1,id,project:{id:'studio-a'}}));
+  expect((await a.history()).batches).toHaveLength(1);
+  vi.stubEnv('CUTORA_PROJECT_ID','studio-b');
+  const b=new ReelFactory(root,'ffmpeg');
+  expect(await b.history()).toEqual({batches:[],usage:emptyUsage,unreadable:0,truncated:false});
+  for(const action of [()=>b.status(id),()=>b.directory(id),()=>b.preview(id,0),()=>b.approve(id,0),
+      ()=>b.control(id,'cancel'),()=>b.readStorySpeech(id,0)])
+    await expect(action()).rejects.toThrow('دسته متعلق');
+  expect(await a.preview(id,0)).toBe(path.join(dir,'preview-01.mp4'));
+  await writeFile(manifest,JSON.stringify({schema:1,id:invalid,project:{id:'studio-a'}}));
+  await expect(a.status(id)).rejects.toThrow();
 });
