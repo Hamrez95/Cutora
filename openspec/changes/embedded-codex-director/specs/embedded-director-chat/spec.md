@@ -1,0 +1,48 @@
+## ADDED Requirements
+
+### Requirement: In-app project director conversation
+Cutora SHALL provide an in-app persistent, Persian-friendly conversation for a selected content project, brand, tags or clips, with explicit context and streamed work/status. The creator SHALL NOT need to open a separate Codex UI for supported production steps.
+
+#### Scenario: Creator starts a project conversation
+- **WHEN** a user selects two tags and requests three renovation reels in Persian
+- **THEN** the app opens a project-bound thread, displays the selected context, produces reviewable proposals, and exposes progress and explicit choices in the app rather than delegating the conversation to another UI.
+
+#### Scenario: Resume after restart
+- **WHEN** the creator reopens an interrupted thread in the same project and account
+- **THEN** restore verified history, draft, pending job and last successful state without silently issuing duplicate inference or render requests.
+
+### Requirement: Official bounded Codex connection
+The application SHALL use a supported official Codex app-server interface with a verified selected account/model and scoped consent, a controlled child process and typed local operations. The renderer MUST NOT receive credentials or arbitrary execution access. Live unsupported access SHALL fail clearly without hidden paid/provider fallback.
+
+#### Scenario: Provider is unavailable or limited
+- **WHEN** account authorization, token refresh, eligible model, quota or app-server capability is unavailable
+- **THEN** report the actual state, preserve project work and provide explicit local/manual options or wait for reauthorization; do not switch to a paid API or repeat an uncertain model call.
+
+#### Scenario: Account switch
+- **WHEN** the creator changes account or workspace
+- **THEN** separate credentials, grants, conversation and usage; never resume a private thread under the new account silently.
+
+### Requirement: Scoped local editing operations
+The director SHALL use bounded, versioned and validated operations for media catalog, analysis, transcript, story, motion, cover and rendering. Original files SHALL remain read-only by default and private data SHALL NOT be transferred without explicit scoped permission. No unrestricted shell, arbitrary model commands or uncontrolled tool escalation.
+
+#### Scenario: Malformed or unauthorized tool request
+- **WHEN** a proposed tool call references an ungranted file, stale hash, another project, unsafe path, executable string or unauthorized transfer
+- **THEN** reject it before execution, preserve existing data and show the relevant approval or error.
+
+### Requirement: Evidence grounded creative alternatives
+The director SHALL derive shot suggestions from available source evidence, identify uncertainty and show D11's three missing-footage options, with disclosed conceptual motion highlighted and no invented event.
+
+#### Scenario: Missing final reveal
+- **WHEN** required final room footage cannot be verified
+- **THEN** allow the user to record it later, propose an alternate available story or explicitly select labelled conceptual graphics, without claiming the missing event occurred.
+
+### Requirement: Preview revision and explicit final delivery
+The director SHALL expose editable plan, style and local rendered preview, support scoped revisions and undo, and only produce final deliverables after explicit approval of the exact selected version and destination.
+
+#### Scenario: Creator requests different motion or subtitles
+- **WHEN** the user revises a presentation-only option
+- **THEN** retain locked source ranges and audio, reuse existing transcription and plan, show the revised preview and require fresh approval of changed output.
+
+#### Scenario: Stale or unapproved export
+- **WHEN** the user or agent changes the recipe after preview or attempts final render without current approval
+- **THEN** refuse final render until exact new preview/plan is reviewed and approved, preserving previous completed outputs.

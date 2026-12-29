@@ -37,17 +37,21 @@ New change: `openspec new change <kebab-case-name>`, fill proposal/design/spec d
 | runbooks/ | Operational reproducibility |
 | ../docs/design, ../docs/USER_GUIDE.fa.md | Visual resources and human-facing guide |
 
-## Active changes
+## Active changes and execution order
 
-| Priority | Change | IDs |
+**D13 supersedes the earlier feature implementation order.** The next user-visible milestone is the in-app Codex Director, not completion of the full autonomous engine or asset library. [#79](https://github.com/Hamrez95/Cutora/issues/79) tracks CD01–CD14. First prove the official bridge, security and narrow local tools; solve native Windows launch (#12) in parallel. Reuse dependent slices from existing changes. Once CD14 is accepted, progressively improve the local engine in the secondary development track (LE01–LE06) to reduce prompt size and dependency on Codex, with measured quality and usage. No recurring autonomous job is initiated by this priority change.
+
+| Priority now | Change | IDs |
 |---|---|---|
-| P0 | [windows-release-acceptance](changes/windows-release-acceptance/) | RF12, S00, T09–11 |
-| P0 | [creative-asset-library](changes/creative-asset-library/) | CAL-001–020, S07–09 |
-| P0 | [media-hardening](changes/media-hardening/) | T01–06, T09–11 |
-| P0 | [workspace-and-job-reliability](changes/workspace-and-job-reliability/) | RF02/03/05, S01 |
-| P0/P1 | [reel-story-and-review](changes/reel-story-and-review/) | RF04/06/07/08/09, S03–06 |
-| P0/P1 | [persian-caption-quality](changes/persian-caption-quality/) | RF10, S02/S05 |
-| P0/P2 | [model-connection-and-semantic-search](changes/model-connection-and-semantic-search/) | RF01/RF11 |
-| P1 | [resolve-and-local-production](changes/resolve-and-local-production/) | T07/T08 |
+| **P0 FIRST** | [embedded-codex-director](changes/embedded-codex-director/) | CD01–CD14, #79 |
+| **P0 PARALLEL RELEASE GATE** | [windows-release-acceptance](changes/windows-release-acceptance/) | RF12, S00, T09–11, #12 |
+| P0 DIRECTOR DEPENDENCIES | [model-connection-and-semantic-search](changes/model-connection-and-semantic-search/) | RF01/RF11; narrow account/grounded context first |
+| P0 DIRECTOR DEPENDENCIES | [workspace-and-job-reliability](changes/workspace-and-job-reliability/) | RF02/03/05, S01 |
+| P0 DIRECTOR DEPENDENCIES | [reel-story-and-review](changes/reel-story-and-review/) | RF04/06/07/08/09, S03–06 |
+| P0 DIRECTOR DEPENDENCIES | [persian-caption-quality](changes/persian-caption-quality/) | RF10, S02/S05 |
+| P0 NECESSARY SAFETY ONLY; broader after | [media-hardening](changes/media-hardening/) | T01–06, T09–11 |
+| P0 NARROW MOTION SLICE; broader after | [creative-asset-library](changes/creative-asset-library/) | CAL-001–020, S07–09 |
+| P0 NARROW DELIVERY SLICE; broader after | [resolve-and-local-production](changes/resolve-and-local-production/) | T07/T08 |
+| **P1 AFTER CD14** | [Local engine evolution](changes/embedded-codex-director/tasks.md) | LE01–LE06, mapped to above RF/CAL/S/T |
 
-GitHub issues remain external tracker identities, not duplicate requirements. Closed from checklists only after evidence; all 13 tracked issues were open at migration.
+GitHub issues remain external tracker identities, not duplicate requirements. Do not close incomplete issue scope or mark unverified work done.

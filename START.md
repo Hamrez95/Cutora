@@ -8,6 +8,6 @@
 ۴. هر گروه حداکثر سه تسک: سبک‌ترین مدل مناسب و دلیل ارتقا را فارسی بگو؛ مدل خودسرانه عوض نشود. با تست‌های متمرکز و fixture مصنوعی جلو برو، تغییرات نامرتبط را حفظ کن.
 ۵. پیشرفت را با commit/PR، دستور، OS/نسخه، PASS/FAIL/NOT RUN و شواهد در [status](openspec/status.md) ثبت کن. تست بومی Windows برای UI و installer لازم است. پس از پذیرش کامل تغییر، deltas را با CLI archive کن؛ موارد نیمه‌کاره باز بمانند.
 ۶. اگر مانع واقعی رخ داد، حداقل اقدام لازم را بنویس و کارهای مستقل را ادامه بده. هیچ رسانهٔ شخصی را دستکاری یا آپلود نکن، نصب فعال را جایگزین نکن و force push نزن.
-۷. ابتدا تغییر [windows-release-acceptance](openspec/changes/windows-release-acceptance/tasks.md) و [creative-asset-library](openspec/changes/creative-asset-library/tasks.md) را روی Windows بررسی کن؛ دستورهای دقیق در status.
+۷. **اولویت D13:** ابتدا [دستیار تدوین و تولید محتوا داخل اپ](openspec/changes/embedded-codex-director/tasks.md) (CD01–CD14 و [Issue #79](https://github.com/Hamrez95/Cutora/issues/79)) را اجرا کن؛ رفع اجرای بومی [Windows](openspec/changes/windows-release-acceptance/tasks.md) (#12) هم‌زمان شرط پذیرش است. بخش‌های موردنیاز RF/CAL را فقط به اندازهٔ مسیر کامل اول جلو ببر. پس از پذیرش CD14، تکمیل تدریجی موتور داخلی در مسیر توسعهٔ ثانویه LE01–LE06 برای کاهش درخواست و وابستگی به Codex انجام می‌شود. هیچ پردازش خودکار زمان‌بندی‌شده یا مصرف مدل خارج از مجوز کاربر ایجاد نکن.
 
 تاریخچهٔ تصمیم‌ها، تمام گزارش‌های قبلی، طرح‌های اولیه، Notion و معیارهای مسئله‌ها در [evidence](openspec/evidence/README.md) حفظ شده‌اند، نه به عنوان دستور فعلی.
