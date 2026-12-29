@@ -1,0 +1,30 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Cutora • Local Studio" Width="1060" Height="790" MinWidth="830" MinHeight="640" WindowStartupLocation="CenterScreen" Background="#11161C" Foreground="#F3F6F9" FontFamily="Segoe UI" FontSize="15">
+<Window.Resources>
+<Style TargetType="Button"><Setter Property="Background" Value="#2C3745"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="14,9"/><Setter Property="Margin" Value="4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".77"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".36"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="TextBox"><Setter Property="Background" Value="#131921"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#404B5D"/><Setter Property="Padding" Value="9"/></Style>
+<Style TargetType="ComboBox"><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="3,5,3,12"/></Style>
+</Window.Resources>
+<DockPanel Margin="24" FlowDirection="RightToLeft">
+<Grid DockPanel.Dock="Top" Margin="0,0,0,18"><TextBlock FontSize="24" HorizontalAlignment="Right" FontWeight="SemiBold">تدوین محلی</TextBlock><TextBlock Foreground="#61DFC2" FontWeight="Bold" FontSize="21" HorizontalAlignment="Left">CUTORA</TextBlock></Grid>
+<TextBlock DockPanel.Dock="Bottom" Name="Status" TextWrapping="Wrap" Foreground="#9CDED3" Margin="5,16,5,0">برای شروع، ویدیو انتخاب کن یا نمونه را ببین.</TextBlock>
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Border Background="#1B232E" CornerRadius="14" Padding="16">
+<DockPanel Name="Editor">
+<UniformGrid DockPanel.Dock="Bottom" Rows="1"><Button Name="Render" Background="#146C61">ساخت پیش‌نمایش</Button><Button Name="Export" IsEnabled="False" Background="#20559B">تأیید و خروجی نهایی</Button></UniformGrid>
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,8">
+<UniformGrid Rows="1"><Button Name="Pick">افزودن ویدیو</Button><Button Name="Demo">نمونهٔ چهار کلیپی</Button></UniformGrid>
+<ListBox Name="Files" Height="115" Margin="4,9" Background="#10161D" Foreground="#DDE7EE" BorderThickness="0" Padding="6" FlowDirection="LeftToRight"/>
+<UniformGrid Rows="1"><Button Name="Up">بالاتر</Button><Button Name="Down">پایین‌تر</Button><Button Name="Remove">حذف از فهرست</Button></UniformGrid>
+<TextBlock Margin="4,10,4,5">برش نمای انتخابی · ثانیه</TextBlock>
+<UniformGrid Rows="1"><StackPanel Margin="4"><TextBlock>شروع</TextBlock><TextBox Name="Offset" FlowDirection="LeftToRight"/></StackPanel><StackPanel Margin="4"><TextBlock>مدت · خالی برای خودکار</TextBlock><TextBox Name="Length" FlowDirection="LeftToRight"/></StackPanel></UniformGrid>
+<TextBlock Margin="4,6">متن همین نما</TextBlock><TextBox Name="Label" MaxLength="80" Margin="4"/>
+<UniformGrid Rows="1"><StackPanel><TextBlock>زیرنویس</TextBlock><ComboBox Name="Caption" SelectedIndex="0"><ComboBoxItem>متن دستی</ComboBoxItem><ComboBoxItem>گفتار فارسی محلی</ComboBoxItem><ComboBoxItem>خاموش</ComboBoxItem></ComboBox></StackPanel><StackPanel><TextBlock>جای متن</TextBlock><ComboBox Name="Position" SelectedIndex="0"><ComboBoxItem>پایین</ComboBoxItem><ComboBoxItem>وسط</ComboBoxItem><ComboBoxItem>بالا</ComboBoxItem></ComboBox></StackPanel></UniformGrid>
+<TextBlock>ظاهر ویدیو</TextBlock><ComboBox Name="Look" SelectedIndex="0"/>
+<CheckBox Name="SDR" Foreground="White" Margin="4">تأیید می‌کنم ویدیوهای بی‌اطلاعات رنگ، SDR هستند</CheckBox>
+<CheckBox Name="Fade" Foreground="White" Margin="4">گذار محو بین نماها</CheckBox>
+</StackPanel></ScrollViewer></DockPanel></Border>
+<DockPanel Grid.Column="1" Margin="20,0,0,0">
+<UniformGrid DockPanel.Dock="Bottom" Rows="1"><Button Name="Play">پخش / مکث</Button><Button Name="External">پخش با ویندوز</Button><Button Name="Folder">پوشهٔ خروجی</Button></UniformGrid>
+<Slider DockPanel.Dock="Bottom" Name="Seek" FlowDirection="LeftToRight" Margin="5,16" Maximum="1" IsMoveToPointEnabled="True"/>
+<Border Background="#080B0F" CornerRadius="13"><Grid FlowDirection="LeftToRight"><TextBlock Foreground="#8293A4" VerticalAlignment="Center" HorizontalAlignment="Center" Name="Hint">پیش‌نمایش عمودی</TextBlock><MediaElement Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" ScrubbingEnabled="True"/></Grid></Border>
+</DockPanel></Grid></DockPanel></Window>
