@@ -21,18 +21,26 @@ async function request(url: string, init?: RequestInit) {
 }
 
 export function identity(jwt: string, keys: (JsonWebKey & { kid: string })[], client: string, nonce: string) {
+  if (typeof jwt !== 'string' || jwt.length > 32768 || !Array.isArray(keys)) throw Error('identity');
   const parts = jwt.split('.');
+  if (parts.length !== 3 || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p))) throw Error('signature');
   const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
   const header = decode(parts[0]);
-  const key = keys.find(k => k.kid === header.kid && k.kty === 'RSA');
-  if (parts.length !== 3 || !key || header.alg !== 'RS256' ||
+  if (!header || typeof header.kid !== 'string' || header.alg !== 'RS256') throw Error('signature');
+  const matching = keys.filter(k => k.kid === header.kid && k.kty === 'RSA' &&
+    (!k.use || k.use === 'sig') && (!k.alg || k.alg === 'RS256') &&
+    (!k.key_ops || (Array.isArray(k.key_ops) && k.key_ops.includes('verify'))));
+  if (matching.length !== 1 ||
       !verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]),
-        createPublicKey({ key, format: 'jwk' }), Buffer.from(parts[2], 'base64url'))) throw Error('signature');
+        createPublicKey({ key: matching[0], format: 'jwk' }), Buffer.from(parts[2], 'base64url'))) throw Error('signature');
   const claims = decode(parts[1]);
-  if (claims.iss !== issuer || claims.nonce !== nonce || typeof claims.sub !== 'string' || !claims.sub ||
+  const audience = claims && (claims.aud === client ||
+    (Array.isArray(claims.aud) && claims.aud.length > 0 && claims.aud.every((a: unknown) => typeof a === 'string') &&
+      claims.aud.includes(client) && (claims.aud.length === 1 || claims.azp === client)));
+  if (!claims || claims.iss !== issuer || claims.nonce !== nonce || typeof claims.sub !== 'string' || !claims.sub ||
       !Number.isFinite(claims.exp) || claims.exp * 1000 <= Date.now() ||
-      !(claims.aud === client || (Array.isArray(claims.aud) && claims.aud.includes(client) &&
-        (claims.aud.length === 1 || claims.azp === client)))) throw Error('identity');
+      (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf * 1000 > Date.now())) ||
+      !audience || (claims.azp !== undefined && claims.azp !== client)) throw Error('identity');
   return claims.sub as string;
 }
 

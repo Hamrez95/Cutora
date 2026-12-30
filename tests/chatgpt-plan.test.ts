@@ -22,6 +22,16 @@ it('rejects invalid signatures, nonce, audience and expiry', () => {
   expect(() => identity(jwt('n'), keys, 'wrong', 'n')).toThrow();
 });
 
+it('rejects ambiguous key selection and conflicting authorized party claims', () => {
+  const token=jwt('n');
+  expect(()=>identity(token,[...keys,...keys],'test','n')).toThrow();
+  expect(()=>identity(token,[{...keys[0],use:'enc'}],'test','n')).toThrow();
+  const body=encode({kid:'test',alg:'RS256'})+'.'+encode({iss:'https://auth.openai.com',
+    aud:'test',azp:'other',sub:'synthetic',nonce:'n',exp:Date.now()/1000+300});
+  const signed=body+'.'+sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url');
+  expect(()=>identity(signed,keys,'test','n')).toThrow();
+});
+
 it('ignores incorrect state and handles consent denial on loopback', async () => {
   await expect(authorize(new URLSearchParams({ state: 'valid' }), async url => {
     const callback = new URL(url).searchParams.get('redirect_uri');

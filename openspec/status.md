@@ -136,3 +136,6 @@ Base #91 `52134d1`. Four original silent six-second WebM samples of the same ill
 Source review of #92 found that explicit shot seconds override worker pace, so natural and dynamic can render identically for a single clip. Style selection now preserves independent color and manual ranges. Optional, clearly labeled local actions apply a suggested grade or cap long shot lengths at the selected pace, keeping offsets; shortening can remove speech. This is not automatic multi-cut editing. No model or preview is started by these controls.
 
 PASS Linux typecheck, 2 focused style tests, renderer build and real FFmpeg synthetic 8s test: explicit normal/quick both decode 200 frames, explicitly shortened quick decodes 60; source SHA unchanged. Native Windows UI and real footage NOT RUN. Fixed samples remain illustrative, not exact predictions.
+
+## 2026-12-30 · CD03/CD04 security boundary (partial)
+[Evidence](evidence/director-security-boundary.md): main-only scoped grants, immutable source checks, revocation on library switch/quit, account observations distinct from entitlement, stronger legacy JWT checks and isolated probe environment. No live provider adapter or dispatch. Linux typecheck and 25 focused tests PASS. Windows and live account/entitlement NOT RUN; CD03/CD04/CD14 remain open.
