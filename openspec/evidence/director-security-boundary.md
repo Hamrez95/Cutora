@@ -15,3 +15,6 @@ Base: df5698328f6932d452cc0ca48ad122ad30896b79 (PR #94). Linux, Node 24.24.0, np
 
 ## Next
 Implement the verified official provider adapter and lifecycle with explicit scoped consent, then exercise the typed boundary from a controlled server-request handler only after sandbox and capability enforcement are proven. Test synthetic Windows fixtures and separately request consent for any live turn.
+
+## Probe lifecycle follow-up
+The isolated probe now uses a dedicated app-owned directory and cleans only its own freshly created probe after confirmed child exit. Cleanup refuses symlinks, relocated paths, hard-linked files and oversized trees; suspicious or unconfirmed processes leave the probe for review. Linux synthetic executable tests exercise a real child restart and a linked-file refusal. This is not a Windows ACL or sandbox proof.

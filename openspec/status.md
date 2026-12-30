@@ -139,3 +139,5 @@ PASS Linux typecheck, 2 focused style tests, renderer build and real FFmpeg synt
 
 ## 2026-12-30 · CD03/CD04 security boundary (partial)
 [Evidence](evidence/director-security-boundary.md): main-only scoped grants, immutable source checks, revocation on library switch/quit, account observations distinct from entitlement, stronger legacy JWT checks and isolated probe environment. No live provider adapter or dispatch. Linux typecheck and 25 focused tests PASS. Windows and live account/entitlement NOT RUN; CD03/CD04/CD14 remain open.
+
+Probe lifecycle follow-up: bounded inspection before cleanup of the newly created app-owned probe, with refusal on links or unconfirmed child exit. Linux synthetic process restart and link-refusal tests pass; Windows cleanup and actual sandbox enforcement NOT RUN.
