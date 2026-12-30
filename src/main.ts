@@ -2,6 +2,8 @@ import { resolveCreative, motionThumbnail } from './main/creative';
 import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
 import { connectPlan, disconnectPlan, planner } from './main/chatgpt-plan';
+import { checkDirector } from './main/codex-session';
+import { ReelApproval } from './main/reel-approval';
 import { ReelFactory } from './main/reel-factory';
 import { MediaAnalysisService } from './main/media-analysis';
 import { localVisionStatus } from './main/local-vision';
@@ -39,7 +41,7 @@ declare const MAIN_WINDOW_VITE_NAME: string;
 const hasLock = app.requestSingleInstanceLock();
 protocol.registerSchemesAsPrivileged([{ scheme: 'cutora-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }]);
 const thumbnailQueue=new BoundedTaskQueue();
-const playbackTokens = new Map<string, { libraryRoot: string; root: string; relativePath: string; mime: string; expires: number }>();
+const playbackTokens = new Map<string, { approval?: ReelApproval; libraryRoot: string; root: string; relativePath: string; mime: string; expires: number }>();
 const proxyJobs = new Map<string, AbortController>();
 if (!hasLock) app.quit();
 
@@ -333,6 +335,7 @@ function installIpcHandlers(): void {
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
     }
+    if (action === 'director-check' && payload === undefined) return checkDirector(app.getPath('userData'));
     if (action === 'connect') return connectPlan(app.getPath('userData'), url => shell.openExternal(url));
     if (action === 'disconnect') return disconnectPlan();
     if (action === 'usage') return shell.openExternal('https://chatgpt.com/settings/usage');
@@ -355,6 +358,12 @@ function installIpcHandlers(): void {
     }
     if (action === 'control' && payload && typeof payload === 'object' && 'id' in payload && 'command' in payload)
       return factory.control(payload.id, payload.command);
+    if (action === 'reopen-story' && studio) {
+      const active = studio;
+      const draft = await factory.reopenStory(payload, (folder, asset) => active.location(folder, asset));
+      if (active !== studio || closing) throw Error('کتابخانه تغییر کرده است.');
+      return draft;
+    }
     if (action === 'history') return factory.history();
     if (action === 'status') return factory.status(payload);
     if (action === 'open') {
@@ -370,17 +379,18 @@ function installIpcHandlers(): void {
     }
     if (action === 'compare-captions' || action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');
-      const { id, index, locale, style, hash } = payload as Record<string, unknown>;
+      const { id, index, locale, style, hash, token: playbackToken } = payload as Record<string, unknown>;
       if (action === 'compare-captions') return factory.compareCaptions(id, index, style);
       if (action === 'prepare-preview') {
         const libraryRoot = settings.libraryRoot;
         if (!libraryRoot) throw new Error('کتابخانه برای پیش‌نمایش آماده نیست.');
-        const file = await factory.preview(id, index, style);
+        const { file, version, destination, previewHash } = await factory.reviewVersion(id, index, style);
         if (libraryRoot !== settings.libraryRoot) throw new Error('کتابخانه تغییر کرد.');
         for (const [key, value] of playbackTokens) if (value.expires < Date.now()) playbackTokens.delete(key);
         if (playbackTokens.size >= 16) throw new Error('چند پیش‌نمایش باز است؛ یکی را ببند.');
         const token = randomUUID();
         playbackTokens.set(token, {
+          approval: new ReelApproval(id, index, style, version, destination, previewHash),
           libraryRoot, root: path.dirname(file), relativePath: path.basename(file),
           mime: 'video/mp4', expires: Date.now() + 30 * 60_000,
         });
@@ -391,18 +401,24 @@ function installIpcHandlers(): void {
         if (failure) throw new Error('پیش‌نمایش باز نشد.');
         return;
       }
-      await factory.preview(id, index, style);
+      const entry = typeof playbackToken === 'string' ? playbackTokens.get(playbackToken) : undefined;
+      const valid = () => !!entry && entry.expires > Date.now() && entry.libraryRoot === settings.libraryRoot &&
+        playbackTokens.get(playbackToken as string) === entry && !closing;
+      if (!entry?.approval || !valid()) throw Error('پیش‌نمایش را دوباره باز کن.');
+      const approval = entry.approval;
+      approval.take(id, index, style, hash);
       const fa = locale !== 'en';
       const choice = await dialog.showMessageBox(mainWindow!, {
         type: 'question',
-        detail: style === undefined ? (fa ? 'نسخهٔ اولیه' : 'Original preview') :
-          (fa ? ({ clean: 'بدون زیرنویس با صدای اصلی', plain: 'عبارتی', color: 'تغییر رنگ کلمه', fill: 'پرشدن کلمه' } as Record<string, string>)[String(style)] : String(style)),
+        detail: [approval.destination, approval.version.slice(0, 12), style === undefined ? (fa ? 'پیش‌نمایش انتخاب‌شده' : 'Selected preview') :
+          (fa ? ({ clean: 'بدون زیرنویس با صدای اصلی', plain: 'عبارتی', color: 'تغییر رنگ کلمه', fill: 'پرشدن کلمه' } as Record<string, string>)[String(style)] : String(style))].join('\n'),
         message: fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
         buttons: fa ? ['بازگشت', 'تأیید و رندر'] : ['Back', 'Approve and render'],
         defaultId: 0, cancelId: 0, noLink: true,
       });
-      if (choice.response !== 1) return false;
-      await factory.approve(id, index, style, hash);
+      if (choice.response !== 1) { approval.cancel(); return false; }
+      if (!valid()) throw Error('پیش‌نمایش دیگر فعال نیست.');
+      await factory.approve(id, index, style, hash, approval.version, valid);
       return true;
     }
     const activeStudio = studio;
@@ -410,7 +426,8 @@ function installIpcHandlers(): void {
     const request = payload && typeof payload === 'object' && 'sources' in payload ? payload : null;
     return factory.enqueue(request ? request.sources : payload, (folderId, assetId) => activeStudio.location(folderId, assetId),
       undefined, request && 'captionStyle' in request ? request.captionStyle : undefined,
-      request && 'stories' in request ? request.stories : undefined);
+      request && 'stories' in request ? request.stories : undefined,
+      request && 'messages' in request ? request.messages : undefined);
   });
   ipcMain.handle('cutora:studio', async (event, action: unknown, payload: unknown = {}) => {
     assertTrustedSender(event);

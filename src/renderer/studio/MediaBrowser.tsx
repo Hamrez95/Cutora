@@ -22,6 +22,8 @@ import type { ReelUsage, SpeechReview } from '../../shared/studio';
 import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionStyle, ReelComparisonStyle, ReelHistory } from '../../shared/studio';
 import { useLanguage } from '../i18n';
 import { looks, preset, type Look } from '../../shared/story-look';
+import { CoverChoices } from './CoverChoices';
+import type { DirectorMessage } from '../../shared/director-local';
 import { LocalDirector } from './LocalDirector';
 import { StyleSamples } from './StyleSamples';
 import { ShotChecklist } from './ShotChecklist';
@@ -36,6 +38,7 @@ interface Props {
   tags: string[];
   search: string;
   revision: number;
+  onCreateLibrary?: () => void;
   onError: (s: string) => void;
   onTag: (a: FolderMedia) => void;
   onRename: (a: FolderMedia) => void;
@@ -83,6 +86,7 @@ export function MediaBrowser({
   tags,
   search,
   revision,
+  onCreateLibrary,
   onError,
   onTag,
   onRename,
@@ -181,7 +185,8 @@ export function MediaBrowser({
   const [failedPlayback, setFailedPlayback] = useState<string>();
   const [comparisonStyle, setComparisonStyle] = useState<ReelComparisonStyle>();
   // Do not expose approval for the new selection while the old token is still mounted.
-  const playbackKey = [reelBatchId, reelPreviewIndex, comparisonStyle].join(':');
+  const playbackKey = [reelBatchId, reelPreviewIndex, comparisonStyle,
+    reelPreviewIndex === null ? undefined : reelBatch?.items[reelPreviewIndex]?.storyHash].join(':');
   const reelPreview = reelPlayback?.key === playbackKey ? reelPlayback : null;
   const reelPreviewError = failedPlayback === playbackKey;
   const [comparisonChoice, setComparisonChoice] = useState<ReelComparisonStyle>('plain');
@@ -415,7 +420,7 @@ export function MediaBrowser({
     if (!review || reviewBusy) return;
     setReviewBusy(true);
     try {
-      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? review.presentation : undefined);
+      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title } : undefined);
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       setReelBatch(batch);
       setComparisonStyle(undefined);
@@ -427,7 +432,13 @@ export function MediaBrowser({
       onError(errorText(error));
     } finally { setReviewBusy(false); }
   };
-  const [lastDraft, setLastDraft] = useState<{ key: string; batchId: string; sources: FolderMedia[]; stories: Story[] } | null>(null);
+  const updateCover = (coverFrame: number) => {
+    if (!review) return;
+    const social = { caption: '', hashtags: '', description: '', ...review.presentation?.social, coverFrame };
+    setReview({ ...review, edited: true, presentation: { ...review.presentation, social } });
+  };
+  const [messages,setMessages] = useState<DirectorMessage[]>([]);
+  const [lastDraft, setLastDraft] = useState<{ key: string; batchId: string; sources: FolderMedia[]; stories: Story[]; messages: DirectorMessage[] } | null>(null);
   const [drafts, setDrafts] = useState<Story[] | null>(null);
   const [draftSources, setDraftSources] = useState<FolderMedia[]>([]);
   const draftKey = pickedVideos.map(v => `${v.folderId}:${v.assetId}`).join(',');
@@ -438,10 +449,10 @@ export function MediaBrowser({
     setSendingReels(true);
     try {
       const batch = await window.cutora.sendToReelFactory(
-        sources.map(({ folderId, assetId }) => ({ folderId, assetId })), stories ? undefined : model || undefined, stories ? 'default' : captionStyle, stories,
+        sources.map(({ folderId, assetId }) => ({ folderId, assetId })), stories ? undefined : model || undefined, stories ? 'default' : captionStyle, stories, stories ? messages : undefined,
       );
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
-      if (stories) setLastDraft({key: sources.map(v => `${v.folderId}:${v.assetId}`).join(','), batchId:batch.id, sources, stories});
+      if (stories) setLastDraft({key: sources.map(v => `${v.folderId}:${v.assetId}`).join(','), batchId:batch.id, sources, stories, messages});
       setDrafts(null);
       setReelBatch(batch);
       setReelPreviewIndex(null);
@@ -452,10 +463,25 @@ export function MediaBrowser({
       onError(errorText(error));
     } finally { enqueueLock.current = false; setSendingReels(false); }
   };
+  const reopen = async (id: string) => {
+    if (enqueueLock.current) return;
+    enqueueLock.current = true;
+    setSendingReels(true);
+    try {
+      const saved = reelBatch?.id === id && !reelBatch.canReopen && lastDraft?.batchId === id
+        ? { files: lastDraft.sources, stories: lastDraft.stories, messages: lastDraft.messages }
+        : await window.cutora.reopenStory(id);
+      setMessages(saved.messages);
+      setDraftSources(saved.files);
+      setDrafts(saved.stories);
+    } catch (error) { onError(errorText(error)); }
+    finally { enqueueLock.current = false; setSendingReels(false); }
+  };
   const startStory = (series: boolean, sources = pickedVideos) => {
     try {
       if (sources.some(a => a.availability === 'offline')) throw Error(t('فایل آفلاین است؛ کتابخانه را دوباره وصل کن.', 'A file is offline; reconnect its library.'));
       const next = proposeStories(sources, series, locale === 'fa', tags);
+      setMessages([]);
       setDraftSources(sources);
       setDrafts(next);
     }
@@ -489,7 +515,7 @@ export function MediaBrowser({
       {sendingReels ? t('در حال ارسال…', 'Sending…') : t('هر فایل یک ریل', 'One reel per clip')}
     </button>
     {lastDraft?.key === draftKey && pickedVideos.length > 0 && <button className="s-button" disabled={sendingReels}
-      onClick={() => { setDraftSources(pickedVideos); setDrafts(lastDraft.stories); }}>{t('ویرایش و مقایسهٔ مجدد', 'Revise and compare')}</button>}
+      onClick={() => void reopen(lastDraft.batchId)}>{t('ویرایش و مقایسهٔ مجدد', 'Revise and compare')}</button>}
     {tagMode && <button className="s-button" disabled={sendingReels || pickedVideos.length < 2 || tags.length !== 2} onClick={() => startStory(true)}>{t('سه روایت از دو تگ · محلی', 'Three stories from two tags · local')}</button>}
     </div>
     </details>
@@ -508,11 +534,11 @@ export function MediaBrowser({
   const end = Math.min(rows, start + Math.ceil(height / rowHeight) + 3);
   return (
     <div className="s-browser">
-      {review && <Modal wide title={t('بازبینی زیرنویس فارسی', 'Review Persian captions')}
+      {review && <Modal wide title={t('بازبینی پیش‌نمایش و کاور', 'Review preview and cover')}
         onClose={() => { if (!reviewBusy) setReview(null); }}>
         <p>{t('نام‌ها و عددها را بررسی کن. برش و صدا ثابت می‌مانند و نسخهٔ قبلی در تاریخچه می‌ماند.',
           'Check names and numbers. Cuts and audio stay unchanged. The previous preview stays in history.')}</p>
-        {reviewUrl &&
+        {review.cues.length > 0 && reviewUrl &&
           <audio ref={attachSpeechAudio} src={reviewUrl} preload="metadata"
             onError={() => setAudioUnavailable(true)}
             onEnded={() => setListening(undefined)}
@@ -525,14 +551,14 @@ export function MediaBrowser({
             }} />}
         {audioUnavailable && <small role="status">{t('پخش صدا ممکن نشد. هنوز می‌توانی متن را اصلاح کنی.', 'Audio unavailable. You can still edit the text.')}</small>}
         <div className="cd-row">
-          <label>{t('جای زیرنویس','Placement')}
+          {review.cues.length > 0 && <label>{t('جای زیرنویس','Placement')}
             <select disabled={reviewBusy} value={review.presentation?.captionPosition??'bottom'}
               onChange={e=>setReview({...review,edited:true,presentation:{...review.presentation,
                 captionPosition:e.target.value as Story['captionPosition']}})}>
               <option value="top">{t('بالا','Top')}</option><option value="middle">{t('وسط','Middle')}</option>
               <option value="bottom">{t('پایین','Bottom')}</option>
             </select>
-          </label>
+          </label>}
           <label>{t('رنگ','Look')}
             <select disabled={reviewBusy} value={review.presentation?.grade?.look??''}
               onChange={e=>setReview({...review,edited:true,presentation:{...review.presentation,
@@ -546,14 +572,28 @@ export function MediaBrowser({
               presentation:{...review.presentation,grade:{...review.presentation!.grade!,assumeSDR:e.target.checked}}})}/>
             {t('تأیید SDR برای فایل بدون اطلاعات رنگ','Confirm SDR for untagged sources')}</label>}
           <label>{t('فریم کاور','Cover frame')}
-            <input disabled={reviewBusy} type="number" min={0} max={4499} value={review.presentation?.social?.coverFrame??10}
-              onChange={e=>setReview({...review,edited:true,presentation:{...review.presentation,
-                social:{caption:'',hashtags:'',description:'',...review.presentation?.social,coverFrame:+e.target.value}}})}/>
+            <input disabled={reviewBusy} type="number" min={0} max={review.frames - 1} value={review.presentation?.social?.coverFrame??10}
+              onChange={e=>updateCover(+e.target.value)}/>
           </label>
         </div>
-        {review.style !== 'clean' && <small>{t('با تأیید خروجی، متن بازبینی‌شده کنار ویدیو با فرمت SRT و VTT ذخیره می‌شود.',
+        {reviewUrl && <CoverChoices url={reviewUrl} frames={review.frames} selected={review.presentation?.social?.coverFrame??10}
+          disabled={reviewBusy} onSelect={updateCover}/>}
+        <label>{t('عنوان خروجی','Output title')}
+          <input dir="auto" maxLength={90} value={review.title} disabled={reviewBusy}
+            onChange={e=>setReview({...review,edited:true,title:e.target.value})}/>
+        </label>
+        <details>
+          <summary>{t('متن انتشار و هشتگ‌ها','Publication copy and hashtags')}</summary>
+          {(['caption','hashtags','description'] as const).map((key,i)=><label key={key}>
+            {[t('کپشن','Caption'),t('هشتگ‌ها','Hashtags'),t('توضیحات','Description')][i]}
+            <textarea dir="auto" rows={2} maxLength={2000} disabled={reviewBusy} value={review.presentation?.social?.[key]??''}
+              onChange={e=>setReview({...review,edited:true,presentation:{...review.presentation,
+                social:{caption:'',hashtags:'',description:'',coverFrame:10,...review.presentation?.social,[key]:e.target.value}}})}/>
+          </label>)}
+        </details>
+        {review.cues.length > 0 && review.style !== 'clean' && <small>{t('با تأیید خروجی، متن بازبینی‌شده کنار ویدیو با فرمت SRT و VTT ذخیره می‌شود.',
           'Approving the export saves reviewed SRT and VTT files beside the video.')}</small>}
-        <label>{t('ظاهر زیرنویس','Caption style')}
+        {review.cues.length > 0 && <label>{t('ظاهر زیرنویس','Caption style')}
           <select disabled={reviewBusy} value={review.style??'standard'}
             onChange={event=>setReview({...review,style:event.target.value as SpeechReview['style']})}>
             <option value="standard">{t('سفید ساده','Classic')}</option>
@@ -563,7 +603,7 @@ export function MediaBrowser({
             <option value="cinema">{t('سینمایی','Cinema')}</option>
             <option value="clean">{t('بدون نوشته، با صدا','Clean with sound')}</option>
           </select>
-        </label>
+        </label>}
         <div className="s-speech-review">
           {review.cues.map((cue, i) => <div key={i}>
             {reviewUrl &&
@@ -585,7 +625,7 @@ export function MediaBrowser({
               onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
           </div>)}
         </div>
-        <button className="s-button" disabled={reviewBusy || review.texts.some(v => !v.trim() || v.length > 80) ||
+        <button className="s-button" disabled={reviewBusy || !review.title.trim() || (review.presentation?.social?.coverFrame??10) >= review.frames || review.texts.some(v => !v.trim() || v.length > 80) ||
           !review.edited && review.style === review.initialStyle && review.texts.every((v, i) => v.trim() === review.cues[i].text)} onClick={() => void submitSpeech()}>
           {reviewBusy ? t('در حال ثبت…', 'Saving…') : t('ساخت پیش‌نمایش اصلاح‌شده', 'Create revised preview')}
         </button>
@@ -701,7 +741,7 @@ export function MediaBrowser({
         </div>
         <details className="s-story-advanced">
           <summary>{t('دستیار تدوین، تمپلیت رنگ، کاور و نماهای اضافی', 'Editing assistant, color looks, cover and extra shots')}</summary>
-          <LocalDirector drafts={drafts} files={draftSources} context={tags.join(' + ') || folder?.name || ''} onChange={setDrafts}/>
+          <LocalDirector messages={messages} setMessages={setMessages} drafts={drafts} files={draftSources} context={draftSources.map(file=>file.fileName).join(' · ')} onChange={setDrafts}/>
           <ShotChecklist files={draftSources} drafts={drafts} onChange={setDrafts}/>
         </details>
         <div className="s-story-actions">
@@ -833,12 +873,10 @@ export function MediaBrowser({
             <div className="s-empty">
               <Folder size={44} />
               <h3>{t('اینجا هنوز ویدئویی نیست', 'No videos here yet')}</h3>
-              <p>
-                {t(
-                  'فیلترها رو پاک کن یا از بالای صفحه پوشه رو دوباره بخون.',
-                  'Clear the filters or refresh the folder.',
-                )}
-              </p>
+              {onCreateLibrary ? <>
+                <p>{t('برای انتخاب ویدئو، پوشهٔ فیلم‌ها را به کاتورا اضافه کن.', 'Add a video folder to Cutora to select clips.')}</p>
+                <button className="s-button s-primary" onClick={onCreateLibrary}>{t('ساخت کتابخانه', 'Create a library')}</button>
+              </> : <p>{t('فیلترها رو پاک کن یا از بالای صفحه پوشه رو دوباره بخون.', 'Clear the filters or refresh the folder.')}</p>}
             </div>
           ) : (
             <div className="s-virtual-grid" style={{ height: rows * rowHeight }}>
@@ -1171,7 +1209,7 @@ export function MediaBrowser({
               }}>{command === 'pause' ? t('توقف پس از این مورد', 'Pause after item')
                 : command === 'resume' ? t('ادامهٔ صف', 'Resume queue') : t('لغو موارد باقی‌مانده', 'Cancel pending')}</button>;
             })}
-          {lastDraft?.batchId === reelBatch.id && !activeReelBatch && <button className="s-button" disabled={sendingReels} onClick={() => {setDraftSources(lastDraft.sources); setDrafts(lastDraft.stories);}}>{t('ویرایش و ساخت پیش‌نمایش تازه', 'Edit and build a new preview')}</button>}
+          {!activeReelBatch && (reelBatch.canReopen || lastDraft?.batchId === reelBatch.id) && <button className="s-button" disabled={sendingReels} onClick={() => void reopen(reelBatch.id)}>{t('ویرایش و ساخت پیش‌نمایش تازه', 'Edit and build a new preview')}</button>}
           <button className="s-button" onClick={() => void window.cutora.openReelFactoryBatch(reelBatch.id).catch((error) => onError(errorText(error)))}>
             {t('باز کردن پوشهٔ دسته', 'Open batch folder')}
           </button>
@@ -1244,9 +1282,9 @@ export function MediaBrowser({
               <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
                 {t('بستن پیش‌نمایش', 'Close preview')}
               </button>
-              {selectedReel?.hasSpeech && selectedReel.engine === 'local-story' &&
+              {reelPreview && selectedReel?.engine === 'local-story' &&
                 <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
-                  {t('متن و ظاهر زیرنویس', 'Caption text and style')}
+                  {selectedReel.hasSpeech ? t('زیرنویس، کاور و متن انتشار', 'Captions, cover and copy') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
                 </button>}
               {selectedReel && !selectedReel.engine && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
                 <div className="s-reel-caption-compare">
@@ -1294,12 +1332,12 @@ export function MediaBrowser({
               {activeVariant?.exportState === 'delivered' && <p role="status">{t('نسخهٔ انتخابی در پوشهٔ دسته ذخیره شد.', 'Selected version saved in batch folder.')}</p>}
               {activeVariant?.exportState === 'failed' && <p role="alert">{t('خروجی ساخته نشد. نسخه و فایل‌های مبدا را بررسی کن.', 'Export failed. Check source and version.')}</p>}
               {activeVariant?.exportState === 'finalizing' && <p role="status">{t('در حال ساخت نسخهٔ منتخب…', 'Exporting selection…')}</p>}
-              {(reelPreview || reelPreviewError) && (comparisonStyle
+              {reelPreview && !review && !drafts && (comparisonStyle
                 ? activeVariant?.state === 'ready' && activeVariant.snapshotHash && activeVariant.renderHash &&
                   activeVariant.exportState !== 'delivered' && activeVariant.exportState !== 'finalizing'
                 : selectedReel?.state === 'preview-ready') && (
                 <button className="s-button" onClick={() => void window.cutora.approveReelFactoryPreview(
-                  reelBatch.id, reelPreviewIndex, locale, comparisonStyle, activeVariant?.renderHash
+                  reelBatch.id, reelPreviewIndex, locale, comparisonStyle, activeVariant?.renderHash, reelPreview.token
                 ).catch(error => onError(errorText(error)))}>
                   {t('تأیید و خروجی همین نسخه', 'Approve and export this version')}
                 </button>

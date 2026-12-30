@@ -33,3 +33,15 @@ it('rejects invalid numbers, raw filters and tool-like strings',()=>{
     expect(()=>validateStories([{...draft,...patch}],2)).toThrow();
   expect(suggestEdit('run shell').patch).toEqual({});
 });
+
+it('keeps a manual grade and trims when only motion or flicker is requested',()=>{
+  const grade = {...preset('warm-home'), exposure: .23, temperature: 5800};
+  const source = {...draft, grade};
+  const motion = applySuggestion(source, suggestEdit('موشن محصول'));
+  expect(motion.grade).toEqual(grade);
+  expect(motion.shots).toEqual(draft.shots);
+  const repair = applySuggestion(motion, suggestEdit('کاهش نوسان نور'));
+  expect(repair.grade).toEqual({...grade,deflicker:true});
+  expect(repair.layers).toBe(motion.layers);
+  expect(repair.shots).toBe(draft.shots);
+});

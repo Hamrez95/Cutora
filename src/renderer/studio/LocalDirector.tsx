@@ -3,7 +3,7 @@ import {useLanguage} from '../i18n';
 import type {FolderMedia} from '../../shared/studio';
 import type {Story} from '../../shared/reel-story';
 import {looks,preset,type Look,type Grade} from '../../shared/story-look';
-import {applySuggestion,suggestEdit} from '../../shared/director-local';
+import {applySuggestion,suggestEdit,type DirectorMessage} from '../../shared/director-local';
 import {MediaThumb} from './Primitives';
 import './director.css';
 
@@ -13,21 +13,26 @@ const sample:Record<Look,string> = {
   'cool-cinematic':'contrast(1.1) saturate(.92) hue-rotate(7deg)',
 };
 
-export function LocalDirector({drafts,files,context,onChange}:{
+export function LocalDirector({drafts,files,context,onChange,messages,setMessages}:{
+  messages:DirectorMessage[];setMessages:(messages:DirectorMessage[])=>void;
   drafts:Story[];files:FolderMedia[];context:string;onChange:(drafts:Story[])=>void;
 }) {
   const {text:t,locale}=useLanguage();
   const [index,select]=useState(0);
+  const [connection,setConnection]=useState<'idle'|'checking'|'offline'|'unconfigured'|'unavailable'>('idle');
   const [brief,write]=useState('');
   const [reply,respond]=useState<ReturnType<typeof suggestEdit>>();
-  const [undo,remember]=useState<{before:Story[];after:Story[]}>();
+  const [undo,remember]=useState<{before:Story[];after:Story[];messages:DirectorMessage[]}>();
   const [notice,notify]=useState('');
   const draft=drafts[index], grade=draft.grade;
+  const ask=()=>{
+    if (brief.trim()) respond(suggestEdit(brief));
+  };
   const social=draft.social??{coverFrame:10,caption:'',hashtags:'',description:''};
   const source=files[draft.shots[0]?.source];
   const change=(patch:Partial<Story>)=>{
     const after=drafts.map((d,i)=>i===index?{...d,...patch}:d);
-    remember({before:drafts,after});
+    remember({before:drafts,after,messages});
     onChange(after);
     notify(t('ویرایش شد. پیش‌نمایش تازه بساز.','Edited. Render a new preview.'));
   };
@@ -37,6 +42,7 @@ export function LocalDirector({drafts,files,context,onChange}:{
   const suggestion=reply?.patch;
   const summary=suggestion && [
     suggestion.grade && name(suggestion.grade.look),
+    reply?.deflicker !== undefined && (reply.deflicker ? t('کاهش نوسان نور','Deflicker on') : t('حذف کاهش نوسان نور','Deflicker off')),
     suggestion.pace && (suggestion.pace==='quick'?t('سریع','Quick'):t('آرام','Slow')),
     suggestion.motion && t('گذار محو','Fade'),
     suggestion.speech===false && t('بدون زیرنویس','No subtitles'),
@@ -44,28 +50,54 @@ export function LocalDirector({drafts,files,context,onChange}:{
     reply?.scene && t('موشن با برچسب مفهومی','Disclosed illustration')+' · '+reply.scene,
   ].filter(Boolean).join(' / ');
   return <details className="cd-local" open>
-    <summary>{t('دستیار تدوین و ظاهر روایت','Editing assistant and story look')}</summary>
+    <summary>{t('دستیار تدوین کاتورا','Cutora editing assistant')}</summary>
     <div className="cd-row">
       <bdi>{context}</bdi>
       <select aria-label={t('روایت هدف','Target story')} value={index} onChange={e=>{
         select(+e.target.value);respond(undefined);notify('');remember(undefined);
       }}>{drafts.map((d,i)=><option key={i} value={i}>{i+1} · {d.title}</option>)}</select>
-      <small>{t('آزمایشی و قاعده‌محور · Codex قطع است · بدون ارسال','Rule-based demo · Codex offline · No uploads')}</small>
+      <small>{t('پیشنهاد محلی · بدون ارسال اطلاعات','Local suggestions · No data sent')}</small>
+      <button type="button" className="s-button" disabled={connection==='checking'} onClick={async()=>{
+        setConnection('checking');
+        try { setConnection(await window.cutora.checkDirector()); }
+        catch { setConnection('unavailable'); }
+      }}>{t('بررسی اتصال Codex','Check Codex')}</button>
+      <small role="status">{{
+        idle:t('Codex غیرفعال است','Codex inactive'),
+        checking:t('در حال بررسی محلی…','Checking locally…'),
+        offline:t('سرویس محلی آماده است. حسابی متصل نیست.','Local service ready. No account connected.'),
+        unconfigured:t('مسیر برنامهٔ Codex تنظیم نشده است.','Codex binary is not configured.'),
+        unavailable:t('سرویس یا نسخهٔ تأییدشده در دسترس نیست.','Verified service unavailable.'),
+      }[connection]}</small>
       {undo?.after===drafts && <button type="button" className="s-button" onClick={()=>{
-        onChange(undo.before);remember(undefined);notify('');
+        onChange(undo.before);setMessages(undo.messages);remember(undefined);notify('');
       }}>{t('برگردان','Undo')}</button>}
+    </div>
+    <div role="log" aria-label={t('گفت‌وگوی محلی','Local conversation')}>
+      {messages.filter(m=>m.story===index).map((m,i)=><div key={i} className="cd-row">
+        <bdi>{m.brief}</bdi><small>{m.summary}</small>
+      </div>)}
     </div>
     <div className="cd-row">
       <input dir="auto" maxLength={600} value={brief} aria-label={t('درخواست تدوین','Editing brief')}
         placeholder={t('مثلاً رنگ گرم، محو، زیرنویس بالا، موشن محصول','Warm, fade, top subtitles, product motion')}
-        onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();if(brief.trim())respond(suggestEdit(brief));}}}
-        onChange={e=>{write(e.target.value);respond(undefined);notify('');}}/>
-      <button className="s-button" type="button" disabled={!brief.trim()} onClick={()=>respond(suggestEdit(brief))}>{t('پیشنهاد محلی','Suggest')}</button>
+        onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();ask();}}}
+        onChange={e=>{write(e.target.value.replace(/[\x00-\x1f]/g,' '));respond(undefined);notify('');}}/>
+      <button className="s-button" type="button" disabled={!brief.trim()} onClick={ask}>{t('پیشنهاد محلی','Suggest')}</button>
     </div>
     {reply && <div className="cd-row" role="status">{summary||t('رنگ، ریتم، موشن یا جای زیرنویس را مشخص کن.','Try a look, pace, motion or subtitle position.')}
       {summary && <button className="s-button" type="button" onClick={()=>{
-        try { change(applySuggestion(draft,reply));respond(undefined); }
-        catch { notify(t('لایه‌ها تکراری‌اند یا از سه لایه بیشتر می‌شوند.','Duplicate or too many layers.')); }
+        try {
+          change(applySuggestion(draft,reply));
+          setMessages([...messages,{brief:brief.trim(),summary,story:index}].slice(-12));
+          respond(undefined);
+          write('');
+        }
+        catch {
+          notify(reply.deflicker !== undefined && !grade && !reply.patch.grade
+            ? t('برای کنترل نوسان نور، ابتدا یک تنظیم رنگ انتخاب کن.','Choose a grade before adjusting flicker.')
+            : t('لایه‌ها تکراری‌اند یا از سه لایه بیشتر می‌شوند.','Duplicate or too many layers.'));
+        }
       }}>{t('اعمال روی این روایت','Apply to this story')}</button>}
     </div>}
     <small role="status">{notice}</small>

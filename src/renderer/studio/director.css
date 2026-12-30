@@ -11,3 +11,7 @@
 .cd-looks button[aria-pressed=true] {border-color:#19ac90;background:#19ac901a}
 .cd-looks .s-media-image {position:relative;inset:auto;height:90px;overflow:hidden;border-radius:6px}
 .cd-looks img {width:100%;height:100%;object-fit:cover}
+.s-button.cd-cover {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;flex:1 1 135px;min-width:0;padding:8px;font-size:.85em;white-space:normal}
+.cd-cover video {display:block;width:100%;min-width:0;height:115px;object-fit:contain;pointer-events:none}
+.cd-cover[aria-pressed=true] {outline:2px solid #19ac90}
+.cd-local [role=log] {max-height:14rem;overflow:auto;overflow-wrap:anywhere}

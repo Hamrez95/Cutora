@@ -1,3 +1,4 @@
+import type { DirectorMessage } from './director-local';
 import type { LibraryAsset, LibraryAssetPage, LibraryThumbnail } from './contracts';
 
 export type FolderColor = 'lavender' | 'mint' | 'peach';
@@ -57,12 +58,15 @@ export interface ReelSource { folderId: string; assetId: string }
 export const storyStyles = ['standard','box','lime','outline','cinema','clean'] as const;
 export type StoryStyle = typeof storyStyles[number];
 export interface SpeechReview {
+  frames: number;
+  title: string;
   presentation?: import('./reel-story').Presentation;
   style?: StoryStyle;
   hash: string;
   cues: { startMs: number; endMs: number; text: string }[];
 }
 export interface ReelBatch {
+  canReopen?: boolean;
   chatgptModel?: string;
   captionStyle?: ReelCaptionStyle;
   id: string;
@@ -72,6 +76,7 @@ export interface ReelBatch {
     captionComparisons?: Partial<Record<ReelComparisonStyle, { state: 'rendering' | 'ready' | 'failed'; renderHash?: string; snapshotHash?: string; exportState?: 'finalizing' | 'delivered' | 'failed'; reason?: string }>>;
     engine?: 'local-visual' | 'local-story';
     gradeComparison?: string;
+    storyHash?: string;
     hasSpeech?: boolean;
     cuts?: { simultaneous?: boolean; source: number; name?: string; pick?: 'manual' | 'whole' | 'similar' | 'visual' | 'sparse' | 'unavailable'; start: number; length: number }[];
     state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
@@ -89,22 +94,24 @@ export interface ReelHistory {
   truncated: boolean;
 }
 export interface StudioApi {
+  checkDirector(): Promise<'unconfigured' | 'offline' | 'unavailable'>;
   connectChatGPT(): Promise<{ slug: string; name: string }[]>;
   disconnectChatGPT(): Promise<void>;
   chatGPTUsage(): Promise<void>;
-  sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle, stories?: import('./reel-story').Story[]): Promise<ReelBatch>;
+  sendToReelFactory(sources: ReelSource[], model?: string, captionStyle?: ReelCaptionStyle, stories?: import('./reel-story').Story[], messages?: DirectorMessage[]): Promise<ReelBatch>;
   controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
   motionThumbnail(id:string):Promise<Uint8Array>;
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
+  reopenStory(id: string): Promise<{ files: FolderMedia[]; stories: import('./reel-story').Story[]; messages: DirectorMessage[] }>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: SpeechReview['presentation']): Promise<ReelBatch>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string }): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;
   compareReelFactoryCaptions(id: string, index: number, style: ReelComparisonStyle): Promise<void>;
   openReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<void>;
-  approveReelFactoryPreview(id: string, index: number, locale: 'fa' | 'en', style?: ReelComparisonStyle, hash?: string): Promise<boolean>;
+  approveReelFactoryPreview(id: string, index: number, locale: 'fa' | 'en', style: ReelComparisonStyle | undefined, hash: string | undefined, token: string): Promise<boolean>;
   folderDays(folderId: string | null): Promise<Array<{ date: string; count: number }>>;
   updateFolder(id: string, name: string, color: FolderColor, root?: string): Promise<void>;
   chooseFolderRoot(id: string): Promise<string | null>;

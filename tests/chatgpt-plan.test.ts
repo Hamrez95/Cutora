@@ -61,6 +61,28 @@ it('exchanges PKCE through a real local callback, exposes listed models only and
   } finally { await rm(path.join(dir, 'chatgpt-registration.json'), { force: true }); await rmdir(dir); }
 });
 
+it('does not install a late login after disconnection', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'cutora-plan-'));
+  const localFetch = globalThis.fetch;
+  let nonce = '';
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/oauth/token')) return Response.json({ id_token: jwt(nonce), access_token: 'fake-secret',
+      scope: 'chatgpt.tokens.use.direct', expires_in: 300 });
+    if (url.endsWith('/jwks.json')) return Response.json({ keys });
+    disconnectPlan();
+    return Response.json({ models: [{ slug: 'm', visibility: 'list', display_name: 'Model' }] });
+  });
+  try {
+    await expect(connectPlan(dir, async url => {
+      const params = new URL(url).searchParams;
+      nonce = params.get('nonce')!;
+      await localFetch(params.get('redirect_uri') + '?state=' + params.get('state') + '&client_id=test&code=ok');
+    })).rejects.toThrow();
+    expect(() => planner('m')).toThrow();
+    expect(await readFile(path.join(dir, 'chatgpt-registration.json'), 'utf8')).not.toContain('subject');
+  } finally { await rm(path.join(dir, 'chatgpt-registration.json'), { force: true }); await rmdir(dir); }
+});
+
 it('pins the worker receiving session credentials', async () => {
   const code = (await readFile('scripts/reel-factory/worker.py', 'utf8')).replace(/\r\n/g, '\n');
   expect(await readFile('src/main/reel-factory.ts', 'utf8')).toContain(createHash('sha256').update(code).digest('hex'));

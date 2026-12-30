@@ -736,6 +736,7 @@ export function StudioApp() {
                 search={debouncedSearch}
                 revision={revision}
                 onError={setError}
+                onCreateLibrary={folders.length === 0 ? () => openCreate() : undefined}
                 onTag={setTagAsset}
                 onRename={(a) => {
                   setRenameAsset(a);

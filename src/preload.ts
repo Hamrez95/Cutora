@@ -23,13 +23,15 @@ const api: CutoraApi = {
   revealProduction: (id) => ipcRenderer.invoke('cutora:production', 'reveal', { id }),
   openProductionResolve: () => ipcRenderer.invoke('cutora:production', 'open-resolve'),
   copyProductionDirectorRequest: (id,version) => ipcRenderer.invoke('cutora:production','copy-director-request',{id,version}),
+  checkDirector: () => ipcRenderer.invoke('cutora:reel-factory', 'director-check'),
   connectChatGPT: () => ipcRenderer.invoke('cutora:reel-factory', 'connect'),
   disconnectChatGPT: () => ipcRenderer.invoke('cutora:reel-factory', 'disconnect'),
   chatGPTUsage: () => ipcRenderer.invoke('cutora:reel-factory', 'usage'),
-  sendToReelFactory: (sources, model, captionStyle, stories) => model
+  sendToReelFactory: (sources, model, captionStyle, stories, messages) => model
     ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model, captionStyle })
-    : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories }),
+    : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories, messages }),
   controlReelQueue: (id, command) => ipcRenderer.invoke('cutora:reel-factory', 'control', { id, command }),
+  reopenStory: id => ipcRenderer.invoke('cutora:reel-factory', 'reopen-story', id),
   reelFactoryHistory: () => ipcRenderer.invoke('cutora:reel-factory', 'history'),
   motionThumbnail: id => ipcRenderer.invoke('cutora:reel-factory','motion-thumb',id),
   creativeAsset: (id, reveal) => ipcRenderer.invoke('cutora:reel-factory','creative-asset',{id,reveal}),
@@ -40,7 +42,7 @@ const api: CutoraApi = {
   prepareReelFactoryPreview: (id, index, style) => ipcRenderer.invoke('cutora:reel-factory', 'prepare-preview', { id, index, style }),
   compareReelFactoryCaptions: (id, index, style) => ipcRenderer.invoke('cutora:reel-factory', 'compare-captions', { id, index, style }),
   openReelFactoryPreview: (id, index, style) => ipcRenderer.invoke('cutora:reel-factory', 'preview', { id, index, style }),
-  approveReelFactoryPreview: (id, index, locale, style, hash) => ipcRenderer.invoke('cutora:reel-factory', 'approve', { id, index, locale, style, hash }),
+  approveReelFactoryPreview: (id, index, locale, style, hash, token) => ipcRenderer.invoke('cutora:reel-factory', 'approve', { id, index, locale, style, hash, token }),
   folderDays: (folderId) => ipcRenderer.invoke('cutora:studio', 'days', { folderId }),
   updateFolder: (id, name, color, root) => ipcRenderer.invoke('cutora:studio', 'update-folder', { id, name, color, root }),
   chooseFolderRoot: (id) => ipcRenderer.invoke('cutora:studio', 'choose-folder-root', { id }),
