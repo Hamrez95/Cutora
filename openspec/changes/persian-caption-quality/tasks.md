@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Windows Electron follow-up](../../evidence/tinyasr-edit-flow.md). PASS Persian TinyASR, manual text correction through the real application controls, full decode, PCM and SHA. Native confirmation response simulated. Manual creator review and benchmark remain open.
+
 - [ ] 1.1 RF10/S02: real local ASR Persian synthetic Atlas 60 and pause, evaluate errors and 50 word timing sample; do not use known text as ASR proof.
 - [ ] 1.2 RF10: shared story word-level mapping under reorder/trim/fade, silent sections and mixed scripts.
 - [ ] 1.3 RF10: comparison plain/color/fill and five phrase styles (where available), 360px readability, correcting terms and clean audio PCM, no extra attempts.

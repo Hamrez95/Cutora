@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Windows native follow-up](../../evidence/tinyasr-edit-flow.md). Original Electron/React UI with isolated four-clip catalog, single synthetic video, cinematic preview, TinyASR, corrected captions, cancel and approval through real IPC with simulated native response. Manual native dialog and full release acceptance remain open.
+
 Partial [#85 extracted installer checks and disposable trial](../../evidence/rc85.md). Native acceptance remains blocked.
 
 - [ ] 1.1 RF12/S00/T09: fetch latest main; verify repo, local dirty state, runtime, native ABI, GPU and clean profile; test unmodified Electron and diagnose 0x80000003. Previous Try-Cutora-61 is not latest.

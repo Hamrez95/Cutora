@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows Electron · TinyASR native follow-up after #98
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS Persian Electron application controls, cinematic sample, TinyASR, caption correction, actual worker output, PCM and SHA. Fixed overlapping style buttons, small preview and offscreen approval and delivery controls. PASS 35 focused tests and typecheck. Native confirmation response simulated for the isolated test, with cancellation and version checks. Manual dialog, full RF10-C, installer and CD14 NOT RUN. Next repeat the native dialog manually and compare ASR accuracy with timed fixtures.
+
 ## Windows · TinyASR and simplified story editing after #97
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 43 focused tests, typecheck, renderer build and Windows synthetic service test with real Telegram TinyASR, corrected Persian/Latin captions, verified approval and publication package, SHA and PCM. Raw brand recognition failed. The optional pinned model is external. Single previews open on readiness, advanced fields are collapsed, suggested looks preserve manual grades and ranges. Native GUI, full RF10-C, installer and CD14 NOT RUN. Next verify the actual isolated UI from selection to delivered folder. The offline Codex branch 887cebf remains separate due to intermittent cleanup EBUSY.

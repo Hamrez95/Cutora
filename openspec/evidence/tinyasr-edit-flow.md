@@ -35,3 +35,33 @@ $env:OPENSPEC_TELEMETRY='0'
 & A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
 git diff --check
 ```
+
+## Windows Electron follow-up · d0d9ef0 · verify/tinyasr-native
+
+Windows desktop, Electron 45.1.0, Node 24.22.3, FFmpeg 9.0.2, Vite 8.3.5. Built the original main, preload, catalog worker and renderer from the #98 merge. A local test driver attached to the test build's BrowserWindow and used the real Persian React controls, preload, IPC, catalog, media protocol and worker. A new isolated profile under %TEMP%/cutora-tinyasr-ui-h4oFa3 contained SHA-verified copies of the four existing synthetic clips. The profile holds the local test driver, native-check.log and 01-style.png through 05-delivered.png. Rebuilt without the test driver after verification.
+
+PASS selected only 1.mp4 using the library checkbox, played the cinematic sample, chose cinematic and Telegram TinyASR, and explicitly built the preview. Preserved the full 14-second cut and fade. The raw first phrase was «کاشف شصت رو انتخاب کردیم». Corrected it to «کاشی Atlas 60 رو انتخاب کردیم» in the actual review form. The second phrase remained «بعد نوبت نصب رسید.». Played and sought the original preview and inspected the revised caption at 1.5 s.
+
+The sticky footer covered style controls and the small player obscured subtitles. A separate scroll area now keeps the footer clear. The focused preview uses a taller player and shows the delivery folder next to the preview controls. A second run had an offscreen approval action. The final run verified the center of every style button, approval and delivery button by hit testing in the original 1406 × 861 renderer. Video height was 362 px.
+
+PASS original approval IPC with a test-only simulated native dialog response. Verified destination, version prefix 03531962b704, default cancel and Persian confirm button. Cancel created no final. Confirm delivered one revised output, with zero remote model requests. Manual native dialog interaction NOT RUN. The original batch stayed preview-only. The final, both previews and SRT/VTT decoded successfully. Identical decoded PCM, full preview hash and all four source hashes checked. The first PCM check exceeded Node's stdout buffer, then passed with an 8 MiB limit.
+
+Root A:/workspace/rc85/demo-local/Cutora-ReelFactory/batches. Original 5ebcfa2d-ac54-4288-9a32-dcbcf0684e3b, reviewed ed88cba2-e939-414a-9506-c7c693bf3c99/deliverable-01. Final SHA-256 249d6d6fee63663329fc3923710ea6948aa4964b132f0af362ecda94e3265097. PASS 35 focused tests and typecheck. The new folder regression initially timed out waiting for the 2500 ms status poll. The test now waits up to five seconds. Full RF10-C, installer, broad regression and CD14 NOT RUN.
+
+```powershell
+npm.cmd run typecheck
+node node_modules/vitest/vitest.mjs run tests/quick-production-ui.test.tsx tests/reel-factory-history.test.ts tests/director-session.test.ts tests/edit-style.test.ts tests/reel-story.test.ts
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+git diff --check
+```
+
+For a manual repeat, use the same isolated profile and synthetic runtime. Do not reuse the test fixture's dialog interception for manual acceptance.
+
+```powershell
+$env:LOCALAPPDATA='A:/workspace/rc85/demo-local'
+$env:APPDATA=Join-Path $env:TEMP 'cutora-tinyasr-ui-h4oFa3'
+$env:CUTORA_PROJECT_ID='tinyasr-native-verify'
+$env:CUTORA_PROJECT_ATTEMPTS='0'
+& 'A:/Projects/Cutora-director/node_modules/electron/dist/electron.exe' . "--user-data-dir=$env:APPDATA"
+```

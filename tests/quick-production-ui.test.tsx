@@ -63,6 +63,9 @@ it('starts from the real content desk, chooses one video, previews and exports o
   expect(dialog.textContent).toContain('first.mp4');
   expect(dialog.textContent).not.toContain('second.mp4');
   expect(dialog.querySelector<HTMLDetailsElement>('.s-story-advanced')?.open).toBe(false);
+  expect(dialog.querySelector('.s-story-content .s-style-cards')).toBeTruthy();
+  expect(dialog.querySelector('.s-story-content .s-story-actions')).toBeNull();
+  expect(dialog.querySelector('.s-story-actions .s-primary')).toBe(button('Build preview',dialog));
   expect(send).not.toHaveBeenCalled();
   await click(button('Build preview',dialog));
   await wait(()=>button('Review preview & approve'));
@@ -216,3 +219,23 @@ it('does not start a render while selecting an unavailable speech engine',async(
   expect(send).not.toHaveBeenCalled();
   expect(approve).not.toHaveBeenCalled();
 });
+
+it('shows the exact delivery folder only when the selected preview has been delivered',async()=>{
+  const openStoryDelivery=vi.fn(async()=>{});
+  Object.assign(window.cutora,{openStoryDelivery});
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Edit first.mp4"]'));
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Edit first.mp4"]'));
+  await click(button('Build preview'));
+  await wait(()=>button('Approve and export this version'));
+  expect(button('Open export folder')).toBeUndefined();
+  expect(approve).not.toHaveBeenCalled();
+  Object.assign(window.cutora,{reelFactoryStatus:async()=>({...ready,items:[{...ready.items[0],state:'delivered'}]})});
+  await click(button('Approve and export this version'));
+  await vi.waitFor(()=>expect(button('Open export folder')).toBeTruthy(), {timeout:5000,interval:50});
+  expect(button('Approve and export this version')).toBeUndefined();
+  await click(button('Open export folder'));
+  expect(openStoryDelivery).toHaveBeenCalledWith('batch',0);
+  expect(approve).toHaveBeenCalledTimes(1);
+},10000);
