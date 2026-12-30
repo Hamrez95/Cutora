@@ -3,6 +3,7 @@ import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
 import { connectPlan, disconnectPlan, planner } from './main/chatgpt-plan';
 import { directorService } from './main/director-service';
+import { trustedRenderer } from './main/director-security';
 import { ReelApproval } from './main/reel-approval';
 import { ReelFactory } from './main/reel-factory';
 import { MediaAnalysisService } from './main/media-analysis';
@@ -221,13 +222,8 @@ async function makeSnapshot(): Promise<AppSnapshot> {
 }
 
 function assertTrustedSender(event: Electron.IpcMainInvokeEvent): void {
-  if (!mainWindow || event.sender !== mainWindow.webContents || !event.senderFrame || event.senderFrame.parent) {
-    throw new Error('درخواست از پنجرهٔ مجاز Cutora دریافت نشد.');
-  }
-  const url = event.senderFrame.url;
-  if (!trustedRendererUrl || (url !== trustedRendererUrl && !url.startsWith(`${trustedRendererUrl}#`))) {
+  if (!trustedRenderer(mainWindow?.webContents, trustedRendererUrl, event))
     throw new Error('مبدأ درخواست معتبر نیست.');
-  }
 }
 
 function isValidLabelName(value: unknown): value is string {
@@ -336,7 +332,27 @@ function installIpcHandlers(): void {
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
     }
-    if (action === 'director-check' && payload === undefined) return directorService.checkOffline(app.getPath('userData'));
+    if (action === 'draft-save' || action === 'draft-load' || action === 'draft-list') {
+      const active = studio;
+      const library = libraryId;
+      if (!active || !library || (action === 'draft-list' && payload !== undefined))
+        throw Error('درخواست پیش‌نویس معتبر نیست.');
+      const profile = app.getPath('userData');
+      const locate = active.location.bind(active);
+      const result = action === 'draft-list' ? await factory.listDrafts(profile, library)
+        : action === 'draft-load' ? await factory.loadDraft(profile, library, payload, locate)
+        : await factory.saveDraft(profile, library, payload, locate);
+      if (active !== studio || library !== libraryId || closing) throw Error('کتابخانه تغییر کرده است.');
+      assertTrustedSender(event);
+      return result;
+    }
+    if (action === 'director-check') {
+      if (payload !== undefined) throw Error('درخواست بررسی Codex معتبر نیست.');
+      const state = await directorService.checkOffline(app.getPath('userData'));
+      assertTrustedSender(event);
+      return state;
+    }
+    if (action === 'connect' || action === 'disconnect') directorService.revoke();
     if (action === 'connect') return connectPlan(app.getPath('userData'), url => shell.openExternal(url));
     if (action === 'disconnect') return disconnectPlan();
     if (action === 'usage') return shell.openExternal('https://chatgpt.com/settings/usage');
@@ -1233,6 +1249,10 @@ async function createWindow(): Promise<void> {
   });
   mainWindow.setMenuBarVisibility(false);
   mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.webContents.on('render-process-gone', () => directorService.revoke());
+  mainWindow.webContents.on('did-start-navigation', event => {
+    if (event.isMainFrame && !event.isSameDocument) directorService.revoke();
+  });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
 
@@ -1276,8 +1296,13 @@ if (hasLock) {
   });
 
   app.on('before-quit', (event) => {
-    directorService.revoke();
+    const pendingProbe = directorService.revoke();
     if (closing) return;
+    if (pendingProbe) {
+      event.preventDefault();
+      void pendingProbe.finally(() => app.quit());
+      return;
+    }
     if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || productionWork > 0 || studio?.busy) {
       event.preventDefault();
       closing = true;

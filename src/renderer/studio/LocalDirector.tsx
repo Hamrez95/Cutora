@@ -19,7 +19,7 @@ export function LocalDirector({drafts,files,context,onChange,messages,setMessage
 }) {
   const {text:t,locale}=useLanguage();
   const [index,select]=useState(0);
-  const [connection,setConnection]=useState<'idle'|'checking'|'offline'|'unconfigured'|'unavailable'>('idle');
+  const [connection,setConnection]=useState<'idle'|'checking'|'offline'|'unconfigured'|'unavailable'|'cleanup-pending'>('idle');
   const [brief,write]=useState('');
   const [reply,respond]=useState<ReturnType<typeof suggestEdit>>();
   const [undo,remember]=useState<{before:Story[];after:Story[];messages:DirectorMessage[]}>();
@@ -49,12 +49,12 @@ export function LocalDirector({drafts,files,context,onChange,messages,setMessage
     suggestion.captionPosition && t('گفتار جایگزین برچسب دستی، ','Speech replaces labels, ')+labels[suggestion.captionPosition],
     reply?.scene && t('موشن با برچسب مفهومی','Disclosed illustration')+' · '+reply.scene,
   ].filter(Boolean).join(' / ');
-  return <details className="cd-local" open>
+  return <details className="cd-local" dir={locale === "fa" ? "rtl" : "ltr"} open>
     <summary>{t('دستیار تدوین کاتورا','Cutora editing assistant')}</summary>
     <div className="cd-row">
       <bdi>{context}</bdi>
       <select aria-label={t('روایت هدف','Target story')} value={index} onChange={e=>{
-        select(+e.target.value);respond(undefined);notify('');remember(undefined);
+        select(+e.target.value);write('');respond(undefined);notify('');remember(undefined);
       }}>{drafts.map((d,i)=><option key={i} value={i}>{i+1} · {d.title}</option>)}</select>
       <small>{t('پیشنهاد محلی · بدون ارسال اطلاعات','Local suggestions · No data sent')}</small>
       <button type="button" className="s-button" disabled={connection==='checking'} onClick={async()=>{
@@ -65,17 +65,18 @@ export function LocalDirector({drafts,files,context,onChange,messages,setMessage
       <small role="status">{{
         idle:t('Codex غیرفعال است','Codex inactive'),
         checking:t('در حال بررسی محلی…','Checking locally…'),
-        offline:t('سرویس محلی آماده است. حسابی متصل نیست.','Local service ready. No account connected.'),
+        offline:t('بررسی محلی موفق بود. در نشست جدا حسابی متصل نیست.','Local check passed. The isolated session is signed out.'),
         unconfigured:t('مسیر برنامهٔ Codex تنظیم نشده است.','Codex binary is not configured.'),
+        'cleanup-pending':t('پاک‌سازی نشست موقت Codex کامل نشد. تدوین محلی در دسترس است.','Temporary Codex session cleanup is incomplete. Local editing is available.'),
         unavailable:t('سرویس یا نسخهٔ تأییدشده در دسترس نیست.','Verified service unavailable.'),
       }[connection]}</small>
       {undo?.after===drafts && <button type="button" className="s-button" onClick={()=>{
         onChange(undo.before);setMessages(undo.messages);remember(undefined);notify('');
       }}>{t('برگردان','Undo')}</button>}
     </div>
-    <div role="log" aria-label={t('گفت‌وگوی محلی','Local conversation')}>
+    <div role="log" aria-live="polite" aria-label={t('گفت‌وگوی محلی','Local conversation')}>
       {messages.filter(m=>m.story===index).map((m,i)=><div key={i} className="cd-row">
-        <bdi>{m.brief}</bdi><small>{m.summary}</small>
+        <bdi>{m.brief}</bdi><small>{t('اعمال شد', 'Applied')} · <bdi>{m.summary}</bdi></small>
       </div>)}
     </div>
     <div className="cd-row">

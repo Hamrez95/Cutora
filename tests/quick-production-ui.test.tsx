@@ -149,3 +149,38 @@ it('plays a bundled style sample and selects a style without generating a previe
   await click(button('Build preview'));
   expect(send.mock.calls[1][3][0]).toMatchObject({grade:{look:'cool-cinematic'},shots:[{offset:0,seconds:3}]});
 });
+
+it('saves and restores a local conversation without queuing a preview or export',async()=>{
+  const save = vi.fn(async (_sources:unknown, stories:Story[], messages:unknown[])=>{
+    snapshot={files:[one], stories, messages};
+    return 'snapshot';
+  });
+  let snapshot: unknown;
+  Object.assign(window.cutora,{
+    saveDirectorDraft:save,
+    listDirectorDrafts:async()=>({drafts:[{id:'snapshot',title:'Saved story',count:1,createdAt:0}],unreadable:0}),
+    loadDirectorDraft:async()=>snapshot,
+  });
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Edit first.mp4"]'));
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Edit first.mp4"]'));
+  const input = document.querySelector<HTMLInputElement>('[aria-label="Editing brief"]')!;
+  await act(async()=>{
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'گذار محو');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await click(button('Suggest'));
+  await click(button('Apply to this story'));
+  await click(button('Save draft and conversation'));
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save.mock.calls[0][1][0].motion).toBe('fade');
+  expect(save.mock.calls[0][2]).toMatchObject([{brief:'گذار محو',story:0}]);
+  await act(async()=>document.querySelector('dialog')!.dispatchEvent(new Event('cancel')));
+  await click(button('Saved drafts'));
+  await click([...document.querySelectorAll('button')].find(b=>b.textContent?.includes('Saved story')));
+  expect(document.querySelector('[role=log]')?.textContent).toContain('گذار محو');
+  expect(send).not.toHaveBeenCalled();
+  expect(approve).not.toHaveBeenCalled();
+  expect(signIn).not.toHaveBeenCalled();
+});

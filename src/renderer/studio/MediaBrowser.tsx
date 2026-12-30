@@ -443,6 +443,37 @@ export function MediaBrowser({
   const [draftSources, setDraftSources] = useState<FolderMedia[]>([]);
   const draftKey = pickedVideos.map(v => `${v.folderId}:${v.assetId}`).join(',');
   const enqueueLock = useRef(false);
+  const [savedDrafts, setSavedDrafts] = useState<Awaited<ReturnType<typeof window.cutora.listDirectorDrafts>>>();
+  const [saved, setSaved] = useState<{stories: Story[]; messages: DirectorMessage[]}>();
+  const saveDraft = async () => {
+    if (!drafts || enqueueLock.current) return;
+    enqueueLock.current = true;
+    setSendingReels(true);
+    try {
+      await window.cutora.saveDirectorDraft(draftSources.map(({folderId, assetId}) => ({folderId, assetId})), drafts, messages);
+      setSaved({stories: drafts, messages});
+      setSavedDrafts(undefined);
+    } catch (error) { onError(errorText(error)); }
+    finally { enqueueLock.current = false; setSendingReels(false); }
+  };
+  const restoreDraft = async (id?: string) => {
+    if (enqueueLock.current) return;
+    enqueueLock.current = true;
+    setSendingReels(true);
+    try {
+      if (!id) {
+        setSavedDrafts(await window.cutora.listDirectorDrafts());
+        return;
+      }
+      const snapshot = await window.cutora.loadDirectorDraft(id);
+      setMessages(snapshot.messages);
+      setDraftSources(snapshot.files);
+      setDrafts(snapshot.stories);
+      setSaved({stories: snapshot.stories, messages: snapshot.messages});
+      setSavedDrafts(undefined);
+    } catch (error) { onError(errorText(error)); }
+    finally { enqueueLock.current = false; setSendingReels(false); }
+  };
   const sendReels = async (stories?: Story[], sources = pickedVideos) => {
     if (enqueueLock.current || !sources.length) return;
     enqueueLock.current = true;
@@ -741,6 +772,13 @@ export function MediaBrowser({
         </div>
         <details className="s-story-advanced">
           <summary>{t('دستیار تدوین، تمپلیت رنگ، کاور و نماهای اضافی', 'Editing assistant, color looks, cover and extra shots')}</summary>
+          <div className="cd-row">
+            <button type="button" className="s-button" disabled={sendingReels || (saved?.stories === drafts && saved.messages === messages)}
+              onClick={() => void saveDraft()}>{t('ذخیرهٔ پیش‌نویس و گفت‌وگو', 'Save draft and conversation')}</button>
+            <small role="status">{saved?.stories === drafts && saved.messages === messages
+              ? t('در این پروژه ذخیره شد.', 'Saved in this project.')
+              : t('برای ادامه بعد از بستن پنجره، پیش‌نویس را ذخیره کن.', 'Save to continue after closing this window.')}</small>
+          </div>
           <LocalDirector messages={messages} setMessages={setMessages} drafts={drafts} files={draftSources} context={draftSources.map(file=>file.fileName).join(' · ')} onChange={setDrafts}/>
           <ShotChecklist files={draftSources} drafts={drafts} onChange={setDrafts}/>
         </details>
@@ -1144,13 +1182,20 @@ export function MediaBrowser({
           </button>
         </div>
       )}
-      <section className={`s-reel-batch ${batchExpanded || historyOpen ? 'is-expanded' : ''}`}>
+      <section className={`s-reel-batch ${batchExpanded || historyOpen || savedDrafts ? 'is-expanded' : ''}`}>
         <div className="s-selection">
-          <button className="s-button" aria-expanded={batchExpanded} onClick={() => { setBatchExpanded(!batchExpanded); setHistoryOpen(false); }}>
+          <button className="s-button" aria-expanded={batchExpanded} onClick={() => { setSavedDrafts(undefined); setBatchExpanded(!batchExpanded); setHistoryOpen(false); }}>
             {t('پیش‌نمایش‌ها و خروجی‌ها', 'Previews & exports')}{reelBatch ? ` · ${number(reelBatch.items.filter(r => r.state === 'preview-ready').length)} ${t('آماده', 'ready')}` : ''}
           </button>
           <CreativeShelf />
+          <button type="button" className="s-button" disabled={sendingReels} aria-expanded={!!savedDrafts} onClick={() => {
+            if (savedDrafts) return setSavedDrafts(undefined);
+            setHistoryOpen(false);
+            setBatchExpanded(false);
+            void restoreDraft();
+          }}>{t('پیش‌نویس‌های ذخیره‌شده', 'Saved drafts')}</button>
           <button type="button" className="s-button" aria-expanded={historyOpen} aria-controls="reel-history-list" onClick={() => {
+            setSavedDrafts(undefined);
             setHistoryOpen(!historyOpen);
             setBatchExpanded(false);
             if (!historyOpen && !historyLoading) void refreshHistory();
@@ -1159,6 +1204,14 @@ export function MediaBrowser({
             {t('به‌روزرسانی', 'Refresh')}
           </button>}
         </div>
+        {savedDrafts && <div className="s-advanced-controls">
+          {savedDrafts.unreadable > 0 && <small role="alert">{number(savedDrafts.unreadable)} {t('پیش‌نویس خوانده نشد.', 'drafts could not be read.')}</small>}
+          {savedDrafts.drafts.length === 0 && !savedDrafts.unreadable && <small role="status">{t('در این پروژه پیش‌نویسی ذخیره نشده است.', 'No saved drafts in this project.')}</small>}
+          {savedDrafts.drafts.map(entry => <button type="button" className="s-button" key={entry.id} disabled={sendingReels}
+            onClick={() => void restoreDraft(entry.id)}>
+            <bdi>{entry.title}</bdi> · {number(entry.count)} {t('روایت', 'stories')} · {new Date(entry.createdAt).toLocaleString(locale)}
+          </button>)}
+        </div>}
         {historyOpen && <div id="reel-history-list" aria-busy={historyLoading || switchingBatch}>
           {historyLoading && <p role="status">{t('در حال خواندن تاریخچه…', 'Loading history…')}</p>}
           {historyError && <p role="alert">{t('تاریخچه یا دسته در دسترس نبود. دوباره به‌روزرسانی کن.', 'History or batch unavailable. Try refreshing.')}</p>}

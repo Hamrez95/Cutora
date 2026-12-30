@@ -8,6 +8,6 @@ if (!binary || extra || (mode && mode !== '--resume'))
 try {
   console.log(await offlineDirector(binary, await realpath(tmpdir()), mode === '--resume'));
 } catch (error) {
-  console.error(/^[a-z/_]+: (?:RPC rejected \(-?\d+\)|Codex session could not be verified)$/.test(error.message) ? error.message : 'Offline capability check failed');
+  console.error(/^[a-z/_]+: (?:RPC rejected \(-?\d+\)|Codex session could not be verified|Codex process exit unconfirmed|EBUSY|EPERM)$/.test(error.message) ? error.message : 'Offline capability check failed');
   process.exitCode = 1;
 }

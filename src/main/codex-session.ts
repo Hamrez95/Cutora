@@ -12,17 +12,28 @@ const win64 = '1ced3037c27ab68bd7e53e7ef5801293fea743ec7474b6318d2788c8d0bbf9a2'
 const policy = { sandbox: 'read-only', approvalPolicy: 'never' };
 const unknown = 'Codex session could not be verified';
 
-let checking: { key: string; result: Promise<'offline' | 'unavailable'> } | undefined;
+type CheckResult = 'offline' | 'unavailable' | 'cleanup-pending';
+let checking: { key: string; controller: AbortController; result: Promise<CheckResult> } | undefined;
+
+export function cancelDirectorCheck() {
+  checking?.controller.abort();
+  return checking?.result;
+}
 
 export async function checkDirector(parent: string) {
   const binary = process.env.CUTORA_CODEX_BINARY;
   if (!binary) return 'unconfigured' as const;
   const key = JSON.stringify([binary, parent]);
   if (checking) return checking.key === key ? checking.result : 'unavailable' as const;
-  const result = offlineDirector(binary, parent)
-    .then(() => 'offline' as const, () => 'unavailable' as const)
+  const controller = new AbortController();
+  const result = offlineDirector(binary, parent, false, controller.signal)
+    .then<CheckResult, CheckResult>(
+      () => controller.signal.aborted ? 'unavailable' : 'offline',
+      error => error instanceof Error && /^cleanup: (EBUSY|EPERM)$/.test(error.message)
+        ? 'cleanup-pending' : 'unavailable',
+    )
     .finally(() => { if (checking?.key === key) checking = undefined; });
-  checking = { key, result };
+  checking = { key, controller, result };
   return result;
 }
 
@@ -64,22 +75,46 @@ async function probeArea(parent: string) {
           (!info.isDirectory() && (!info.isFile() || info.nlink !== 1))) throw Error(unknown);
       if (info.isDirectory()) for (const name of await readdir(file)) await inspect(path.join(file, name));
     }
-    await inspect(root);
-    // Never use a caller-supplied path here; root is the mkdtemp result above.
-    await rm(root, { recursive: true, force: false });
+    // Windows may release SQLite handles shortly after the child exits.
+    // Reinspect the remaining tree before every bounded retry.
+    for (let attempt = 0; ; attempt++) {
+      count = 0;
+      await inspect(root);
+      try {
+        await rm(root, { recursive: true, force: false });
+        return;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (attempt >= 4 || !['EBUSY', 'EPERM', 'ENOTEMPTY'].includes(code ?? '')) throw error;
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+      }
+    }
   }
   return { root, cleanup };
 }
 
-// This service has no login, tool, turn or arbitrary RPC entry point.
-export async function offlineDirector(binary: string, parent: string, recovery = false) {
+// The isolated provider can attest only to signed-out availability. It cannot
+// mint an entitlement, receive credentials or authorize a catalog operation.
+export async function observeOfflineProvider(rpc: CodexProtocol) {
+  const init = await rpc.request('initialize', { clientInfo: { name: 'cutora', title: 'Cutora', version: '0.2.14' } });
+  if (!init || typeof init !== 'object' || Array.isArray(init) ||
+      typeof (init as { userAgent?: unknown }).userAgent !== 'string') throw Error(unknown);
+  rpc.notify('initialized');
+  const account = await rpc.request('account/read', { refreshToken: false });
+  if (observeCodexAccount(account) !== 'signed-out' ||
+      typeof (account as { requiresOpenaiAuth?: unknown }).requiresOpenaiAuth !== 'boolean' || rpc.closed)
+    throw Error(unknown);
+  return { account: 'signed-out', entitlement: 'unknown', consent: 'none' } as const;
+}
+export async function offlineDirector(binary: string, parent: string, recovery = false, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   if (!path.isAbsolute(binary) || !path.isAbsolute(parent)) throw Error(unknown);
   if (process.platform === 'win32') {
     if (process.arch !== 'x64' || !/^[a-z]:[\\/]/i.test(binary) || path.basename(binary).toLowerCase() !== 'codex.exe'
         || !(await lstat(binary)).isFile() || path.resolve(binary).toLowerCase() !== (await realpath(binary)).toLowerCase())
       throw Error(unknown);
     const hash = createHash('sha256');
-    for await (const chunk of createReadStream(binary)) hash.update(chunk);
+    for await (const chunk of createReadStream(binary, { signal })) hash.update(chunk);
     if (hash.digest('hex') !== win64) throw Error(unknown);
   } else if (!recovery) throw Error(unknown);
   if (!samePath(parent, await realpath(parent))) throw Error(unknown);
@@ -92,7 +127,10 @@ export async function offlineDirector(binary: string, parent: string, recovery =
     await Promise.all([home, cwd, temp, runtime].map(dir => mkdir(dir, { mode: 0o700 })));
     const env = codexEnvironment(root, process.env.SystemRoot);
     const options = { cwd, env, shell: false, windowsHide: true };
-    const check = await promisify(execFile)(binary, ['--version'], { ...options, timeout: 15_000, maxBuffer: 1024 });
+    signal?.throwIfAborted();
+    childExited = false;
+    const check = await promisify(execFile)(binary, ['--version'], { ...options, signal, timeout: 15_000, maxBuffer: 1024 });
+    childExited = true;
     if (check.stdout.trim() !== version) throw Error(unknown);
 
     const fixture = 'آزمون بازیابی کاتورا';
@@ -119,33 +157,47 @@ export async function offlineDirector(binary: string, parent: string, recovery =
       if (found.length !== 1) throw Error(unknown);
     }
     async function session(resume?: string) {
-      let stage = 'initialize';
+      signal?.throwIfAborted();
+      let stage = 'account/read';
       const child = spawn(binary, ['app-server', '--listen', 'stdio://', '-c', 'analytics.enabled=false'],
         { ...options, stdio: ['pipe', 'pipe', 'ignore'] });
       childExited = false;
+      let completed = false;
       const stopped = new Promise<boolean>(resolve => {
         child.once('error', () => resolve(false));
-        child.once('exit', () => resolve(true));
+        child.once('close', () => resolve(child.exitCode !== null || child.signalCode !== null));
       });
       const rpc = new CodexProtocol({
         sendLine: line => {
           if (!child.stdin.writable || !child.stdin.write(line)) throw Error(unknown);
         },
-        onClosed: () => { child.kill(); },
+        onClosed: () => { if (!completed) child.kill(); },
+        onEvent: method => {
+          if (method.startsWith('account/')) rpc.close('Account state changed');
+        },
         timeoutMs: 20_000,
       });
-      child.stdout.on('data', data => rpc.receive(data));
+      const cancel = () => rpc.close('Check cancelled');
+      signal?.addEventListener('abort', cancel, { once: true });
+      const deadline = setTimeout(cancel, 60_000);
+      let received = 0;
+      child.stdout.on('data', data => {
+        received += data.length;
+        if (received > 8 * 1024 * 1024) rpc.close('Probe output limit');
+        else rpc.receive(data);
+      });
       child.stdout.on('error', () => rpc.close());
       child.stdin.on('error', () => rpc.close());
       child.on('error', () => rpc.close());
-      child.once('exit', () => rpc.close());
+      child.once('exit', () => {
+        rpc.close();
+        // A helper can inherit the pipe. Stop waiting for its EOF after the
+        // direct child has exited and no further responses are expected.
+        child.stdout.destroy();
+        child.stdin.destroy();
+      });
       try {
-        const init = await rpc.request('initialize', { clientInfo: { name: 'cutora', title: 'Cutora', version: '0.2.14' } });
-        if (!init || typeof init !== 'object' || Array.isArray(init)) throw Error(unknown);
-        rpc.notify('initialized');
-        stage = 'account/read';
-        const account = await rpc.request('account/read', { refreshToken: false });
-        if (observeCodexAccount(account) !== 'signed-out') throw Error('Unexpected account in isolated session');
+        await observeOfflineProvider(rpc);
         stage = resume ? 'thread/resume' : 'thread/start';
         const result = await rpc.request(stage, {
           ...policy, cwd, ...(resume ? { threadId: resume, excludeTurns: true } : { ephemeral: !recovery }),
@@ -174,22 +226,39 @@ export async function offlineDirector(binary: string, parent: string, recovery =
         stage = 'thread/unsubscribe';
         const removed = await rpc.request('thread/unsubscribe', { threadId }) as { status: string };
         if (removed?.status !== 'unsubscribed') throw Error(unknown);
+        if (rpc.closed || signal?.aborted) throw Error(unknown);
+        completed = true;
         return threadId;
       } catch (error) {
         const code = error instanceof Error && /^RPC rejected \(-?\d+\)$/.test(error.message) ? error.message : unknown;
         throw Error(stage + ': ' + code);
       } finally {
+        clearTimeout(deadline);
+        signal?.removeEventListener('abort', cancel);
         child.stdin.end();
         rpc.close();
-        childExited = await Promise.race([stopped, new Promise<boolean>(resolve => setTimeout(() => resolve(false), 2000).unref())]);
-        if (!childExited) throw Error('Codex process exit unconfirmed');
+        const waitForExit = (ms: number) => Promise.race([stopped, new Promise<boolean>(resolve =>
+          setTimeout(() => resolve(false), ms).unref())]);
+        childExited = await waitForExit(2000);
+        if (!childExited && completed) {
+          child.kill();
+          childExited = await waitForExit(2000);
+        }
+        if (!childExited) throw Error(stage + ': Codex process exit unconfirmed');
       }
     }
     const id = await session();
     if (recovery) await session(id);
+    signal?.throwIfAborted();
     return { version, isolated: true, resumed: recovery, modelTurns: 0 };
   } finally {
     // Leave evidence untouched if a child may still hold files or a link was found.
-    if (childExited) await area.cleanup();
+    if (childExited) {
+      try { await area.cleanup(); }
+      catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        throw Error('cleanup: ' + (code === 'EBUSY' || code === 'EPERM' ? code : unknown));
+      }
+    }
   }
 }

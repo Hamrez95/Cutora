@@ -49,22 +49,25 @@ export class DirectorBoundary {
   // implementation that can supply this proof yet.
   bindVerifiedProviderProof(proof: Proof) {
     this.revoke();
-    if (!validContext(proof) || !Number.isSafeInteger(proof.expiresAt) ||
+    if (!record(proof) || !exact(proof, ['workspace','account','model','expiresAt','decision']) ||
+        !validContext(proof) || !Number.isSafeInteger(proof.expiresAt) ||
         proof.expiresAt <= this.now() || !['eligible','limited','denied'].includes(proof.decision)) throw denied();
     this.proof = {workspace:proof.workspace, account:proof.account, model:proof.model,
       expiresAt:proof.expiresAt, decision:proof.decision};
   }
   revoke() { this.proof = undefined; this.grants.clear(); }
   private allowed(context: Context) {
-    return validContext(context) && this.proof?.decision === 'eligible' &&
+    return record(context) && exact(context, ['workspace','account','model']) &&
+      validContext(context) && this.proof?.decision === 'eligible' &&
       this.proof.expiresAt > this.now() && same(this.proof, context);
   }
   // Called only after main-process confirmation of the exact selected catalog
   // entries. Scope never contains paths, commands, upload or export permission.
   grant(context: Context, scope: Scope) {
-    if (!this.allowed(context) || !Array.isArray(scope.sources) || scope.sources.length < 1 ||
+    if (!this.allowed(context) || !record(scope) || !exact(scope, ['sources','operations']) ||
+        !Array.isArray(scope.operations) || !Array.isArray(scope.sources) || scope.sources.length < 1 ||
         scope.sources.length > 12 || scope.operations.length !== 1 || scope.operations[0] !== 'catalog.describe' ||
-        !scope.sources.every(source) || new Set(scope.sources.map(s=>s.id)).size !== scope.sources.length ||
+        !Array.from(scope.sources).every(source) || new Set(scope.sources.map(s=>s.id)).size !== scope.sources.length ||
         this.grants.size >= 16) throw denied();
     const token = randomBytes(32).toString('hex');
     this.grants.set(token, {context:{...context}, expiresAt:Math.min(this.proof!.expiresAt, this.now()+300000),
@@ -91,4 +94,14 @@ export class DirectorBoundary {
         actual.duration !== expected.duration || current.sha256 !== expected.sha256) throw denied();
     return {...current};
   }
+}
+
+/** Frame identity and URL are checked together, including after asynchronous reads. */
+export function trustedRenderer(
+  expected: object | undefined, url: string,
+  event: { sender: object; senderFrame: { parent: unknown; url: string } | null },
+) {
+  const frame = event.senderFrame;
+  return !!expected && event.sender === expected && !!frame && frame.parent === null &&
+    !!url && (frame.url === url || frame.url.startsWith(url + '#'));
 }

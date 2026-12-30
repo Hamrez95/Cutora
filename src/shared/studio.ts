@@ -94,7 +94,7 @@ export interface ReelHistory {
   truncated: boolean;
 }
 export interface StudioApi {
-  checkDirector(): Promise<'unconfigured' | 'offline' | 'unavailable'>;
+  checkDirector(): Promise<'unconfigured' | 'offline' | 'unavailable' | 'cleanup-pending'>;
   connectChatGPT(): Promise<{ slug: string; name: string }[]>;
   disconnectChatGPT(): Promise<void>;
   chatGPTUsage(): Promise<void>;
@@ -102,6 +102,9 @@ export interface StudioApi {
   controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
   motionThumbnail(id:string):Promise<Uint8Array>;
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
+  saveDirectorDraft(sources: ReelSource[], stories: import('./reel-story').Story[], messages: DirectorMessage[]): Promise<string>;
+  listDirectorDrafts(): Promise<{drafts: {id: string; title: string; count: number; createdAt: number}[]; unreadable: number}>;
+  loadDirectorDraft(id: string): ReturnType<StudioApi['reopenStory']>;
   reopenStory(id: string): Promise<{ files: FolderMedia[]; stories: import('./reel-story').Story[]; messages: DirectorMessage[] }>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;

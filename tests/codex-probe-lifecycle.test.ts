@@ -15,10 +15,10 @@ readline.createInterface({input:process.stdin}).on('line',line=>{
   if(!('id' in q)) return;
   let result;
   switch(q.method){
-    case 'initialize': result={}; break;
+    case 'initialize': result={userAgent:'fixture'}; break;
     case 'account/read':
       if(bad){ fs.symlinkSync(process.argv[1],path.join(home,'escape')); result={account:{type:'chatgpt'}}; }
-      else result={account:null};
+      else result={account:null,requiresOpenaiAuth:true};
       break;
     case 'thread/start': cwd=q.params.cwd; result={thread:{id,ephemeral:false},cwd,approvalPolicy:'never',sandbox:{type:'readOnly'}}; break;
     case 'thread/inject_items': {

@@ -1,5 +1,6 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DirectorBoundary, observeCodexAccount } from '../src/main/director-security';
+import { DirectorBoundary, observeCodexAccount, trustedRenderer } from '../src/main/director-security';
 
 const account = 'a'.repeat(64), hash = 'b'.repeat(64);
 const context = {workspace:'workspace1', account, model:'model1'};
@@ -76,7 +77,7 @@ describe('Director main-process security boundary',()=>{
 it('constructs an isolated Codex environment without inherited secrets or user homes',async()=>{
   const {codexEnvironment}=await import('../src/main/codex-session');
   const env=codexEnvironment('/fixture/probe','/system');
-  expect(env.CODEX_HOME).toBe('/fixture/probe/home');
+  expect(env.CODEX_HOME).toBe(path.join('/fixture/probe','home'));
   expect(env.HOME).toBe(env.CODEX_HOME);
   expect(Object.keys(env).sort()).toEqual(['CODEX_HOME','HOME','PATH','SystemRoot','TEMP','TMP','TMPDIR',
     'USERPROFILE','WINDIR','XDG_CACHE_HOME','XDG_CONFIG_HOME','XDG_DATA_HOME','XDG_RUNTIME_DIR'].sort());
@@ -87,11 +88,39 @@ it('routes main-service metadata through the same revocable boundary',async()=>{
   const {DirectorService}=await import('../src/main/director-service');
   const {boundary,proof}=setup();
   const service=new DirectorService(boundary);
-  expect(()=>service.grantSelected(context,scope)).toThrow();
+  await expect(service.grantSelected(context,scope,async()=>true)).rejects.toThrow();
   service.bindVerifiedProviderProof(proof);
-  const grant=service.grantSelected(context,scope);
+  await expect(service.grantSelected(context,scope,async()=>false)).rejects.toThrow();
+  await expect(service.grantSelected(context,scope,async()=>{
+    service.bindVerifiedProviderProof(proof);
+    return true;
+  })).rejects.toThrow();
+  const grant=await service.grantSelected(context,scope,async()=>true);
   await expect(service.describeSelected(grant,context,{operation:'catalog.describe',id:item.id},async()=>item))
     .resolves.toEqual(item);
   service.revoke();
   await expect(service.describeSelected(grant,context,{operation:'catalog.describe',id:item.id},async()=>item)).rejects.toThrow();
+});
+
+it('rejects extra scope fields and malformed operations before issuing a grant',()=>{
+  const {boundary,proof}=setup();
+  boundary.bindVerifiedProviderProof(proof);
+  const extra = {...scope, path:'private'};
+  expect(()=>boundary.grant(context,extra)).toThrow();
+  expect(()=>boundary.grant(context,{...scope,operations:'catalog.describe' as never})).toThrow();
+  expect(()=>boundary.grant({...context, command:'unsafe'} as typeof context,scope)).toThrow();
+});
+
+it('accepts only the current Cutora top frame at the exact renderer URL',()=>{
+  const sender = {};
+  const url = 'file:///fixture/index.html';
+  const senderFrame = {url, parent:null};
+  const event = {sender, senderFrame};
+  expect(trustedRenderer(sender,url,event)).toBe(true);
+  expect(trustedRenderer(sender,url,{sender,senderFrame:{...senderFrame,url:url+'#history'}})).toBe(true);
+  expect(trustedRenderer({},url,event)).toBe(false);
+  expect(trustedRenderer(sender,'',event)).toBe(false);
+  expect(trustedRenderer(sender,url,{sender,senderFrame:null})).toBe(false);
+  expect(trustedRenderer(sender,url,{sender,senderFrame:{...senderFrame,parent:{}}})).toBe(false);
+  expect(trustedRenderer(sender,url,{sender,senderFrame:{...senderFrame,url:url+'.other'}})).toBe(false);
 });
