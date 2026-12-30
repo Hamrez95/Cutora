@@ -689,12 +689,11 @@ export function MediaBrowser({
         </button>
       </Modal>}
       {drafts && <Modal wide title={t('آماده‌سازی محتوا', 'Prepare content')} onClose={() => { if (!sendingReels) setDrafts(null); }}>
-        <p className="s-quick-steps">{t('سبک را انتخاب کن، پیش‌نمایش را ببین و خروجی را تأیید کن.', 'Choose a style, preview, then approve the export.')}</p>
+        <div className="s-story-content">
         <p>{drafts.length === 3
           ? t('دو روایت اول از نیمهٔ اول ویدیوها ساخته می‌شوند. جمع‌بندی از نیمهٔ دوم استفاده می‌کند.',
               'The first two stories use the first halves. The recap uses the second halves.')
           : t('صدای اصلی حفظ می‌شود. هر نما تا ۱۵ ثانیه است.', 'Original audio is retained. Each shot is up to 15 seconds.')}</p>
-        <div className="s-quick-summary" role="status">{number(draftSources.length)} {t('ویدئو انتخاب شده · پردازش محلی، بدون نیاز به ورود', 'selected videos · local editing, no sign-in required')}</div>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
@@ -829,6 +828,7 @@ export function MediaBrowser({
           <LocalDirector messages={messages} setMessages={setMessages} drafts={drafts} files={draftSources} context={draftSources.map(file=>file.fileName).join(' · ')} onChange={setDrafts}/>
           <ShotChecklist files={draftSources} drafts={drafts} onChange={setDrafts}/>
         </details>
+        </div>
         <div className="s-story-actions">
           <button className="s-button s-primary"
             disabled={sendingReels || drafts.some(d => (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
@@ -1371,6 +1371,10 @@ export function MediaBrowser({
 
                 </>
               )}
+              {item.state === 'delivered' && item.engine === 'local-story' && reelPreviewIndex !== index && <button
+                type="button" className="s-button s-primary" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, index).catch(error => onError(errorText(error)))}>
+                {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
+              </button>}
               {item.state === 'finalizing' && <small>{t('در حال رندر نهایی', 'Rendering final reel')}</small>}
             </div>
           ))}
@@ -1380,6 +1384,10 @@ export function MediaBrowser({
               <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
                 {t('بستن پیش‌نمایش', 'Close preview')}
               </button>
+              {selectedReel?.state === 'delivered' && selectedReel.engine === 'local-story' && <button
+                type="button" className="s-button s-primary" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)))}>
+                {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
+              </button>}
               {reelPreview && selectedReel?.engine === 'local-story' &&
                 <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
                   {selectedReel.hasSpeech ? t('زیرنویس، کاور و متن انتشار', 'Captions, cover and copy') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
@@ -1427,12 +1435,6 @@ export function MediaBrowser({
                 <p>{t('چپ تصویر اصلی، راست اصلاح‌شده · قبل از متن و موشن','Original on left, graded on right · before text and motion')}</p>
                 <img style={{maxWidth:'100%'}} alt={t('قبل و بعد از اصلاح','Before and after')} src={'data:image/jpeg;base64,'+selectedReel.gradeComparison}/>
               </details>}
-              {selectedReel?.state === 'delivered' && selectedReel.engine === 'local-story' && !comparisonStyle && <div className="cd-row" role="status">
-                <strong>{t('خروجی نهایی آماده است.', 'Final export ready.')}</strong>
-                <button type="button" className="s-button" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)))}>
-                  {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
-                </button>
-              </div>}
               {activeVariant?.exportState === 'delivered' && <p role="status">{t('نسخهٔ انتخابی در پوشهٔ دسته ذخیره شد.', 'Selected version saved in batch folder.')}</p>}
               {activeVariant?.exportState === 'failed' && <p role="alert">{t('خروجی ساخته نشد. نسخه و فایل‌های مبدا را بررسی کن.', 'Export failed. Check source and version.')}</p>}
               {activeVariant?.exportState === 'finalizing' && <p role="status">{t('در حال ساخت نسخهٔ منتخب…', 'Exporting selection…')}</p>}
