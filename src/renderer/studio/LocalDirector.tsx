@@ -49,12 +49,12 @@ export function LocalDirector({drafts,files,context,onChange,messages,setMessage
     suggestion.captionPosition && t('گفتار جایگزین برچسب دستی، ','Speech replaces labels, ')+labels[suggestion.captionPosition],
     reply?.scene && t('موشن با برچسب مفهومی','Disclosed illustration')+' · '+reply.scene,
   ].filter(Boolean).join(' / ');
-  return <details className="cd-local" open>
+  return <details className="cd-local" dir={locale === "fa" ? "rtl" : "ltr"} open>
     <summary>{t('دستیار تدوین کاتورا','Cutora editing assistant')}</summary>
     <div className="cd-row">
       <bdi>{context}</bdi>
       <select aria-label={t('روایت هدف','Target story')} value={index} onChange={e=>{
-        select(+e.target.value);respond(undefined);notify('');remember(undefined);
+        select(+e.target.value);write('');respond(undefined);notify('');remember(undefined);
       }}>{drafts.map((d,i)=><option key={i} value={i}>{i+1} · {d.title}</option>)}</select>
       <small>{t('پیشنهاد محلی · بدون ارسال اطلاعات','Local suggestions · No data sent')}</small>
       <button type="button" className="s-button" disabled={connection==='checking'} onClick={async()=>{
@@ -73,9 +73,9 @@ export function LocalDirector({drafts,files,context,onChange,messages,setMessage
         onChange(undo.before);setMessages(undo.messages);remember(undefined);notify('');
       }}>{t('برگردان','Undo')}</button>}
     </div>
-    <div role="log" aria-label={t('گفت‌وگوی محلی','Local conversation')}>
+    <div role="log" aria-live="polite" aria-label={t('گفت‌وگوی محلی','Local conversation')}>
       {messages.filter(m=>m.story===index).map((m,i)=><div key={i} className="cd-row">
-        <bdi>{m.brief}</bdi><small>{m.summary}</small>
+        <bdi>{m.brief}</bdi><small>{t('اعمال شد', 'Applied')} · <bdi>{m.summary}</bdi></small>
       </div>)}
     </div>
     <div className="cd-row">

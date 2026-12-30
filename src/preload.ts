@@ -31,6 +31,9 @@ const api: CutoraApi = {
     ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model, captionStyle })
     : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories, messages }),
   controlReelQueue: (id, command) => ipcRenderer.invoke('cutora:reel-factory', 'control', { id, command }),
+  saveDirectorDraft: (sources, stories, messages) => ipcRenderer.invoke('cutora:reel-factory', 'draft-save', {sources, stories, messages}),
+  listDirectorDrafts: () => ipcRenderer.invoke('cutora:reel-factory', 'draft-list'),
+  loadDirectorDraft: id => ipcRenderer.invoke('cutora:reel-factory', 'draft-load', id),
   reopenStory: id => ipcRenderer.invoke('cutora:reel-factory', 'reopen-story', id),
   reelFactoryHistory: () => ipcRenderer.invoke('cutora:reel-factory', 'history'),
   motionThumbnail: id => ipcRenderer.invoke('cutora:reel-factory','motion-thumb',id),

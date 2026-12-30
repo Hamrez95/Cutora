@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -101,4 +101,42 @@ it('reads a silent story for cover review and bounds edits to the rendered durat
   await expect(factory.reviseStorySpeech(id, 0, review.hash, [], undefined, { social })).rejects.toThrow('کاور');
   await expect(factory.reviseStorySpeech(id, 0, review.hash, [], undefined, { shots: [] })).rejects.toThrow();
   await expect(factory.reviseStorySpeech(id, 0, review.hash, [], 'clean')).rejects.toThrow();
+});
+
+it('stores a project draft without a job, restores after restart and rejects stale or foreign sources', async () => {
+  vi.stubEnv('CUTORA_PROJECT_ID', 'one');
+  const file = path.join(root, 'fixture.mp4');
+  await writeFile(file, 'fixture');
+  const row = { root, relativePath: 'fixture.mp4', assetId: source.assetId, mediaKind: 'video',
+    sha256: hash('fixture'), sizeBytes: 7, modifiedMs: 1, duration: 7, captureMs: null };
+  const locate = vi.fn(async () => row);
+  const payload = {sources:[source], stories:[{title:'خرید کاشی', pace:'normal', color:'natural', motion:'fade',
+    captions:false, shots:[{source:0, part:'all', text:'', offset:1, seconds:4}]}],
+    messages:[{story:0, brief:'گذار محو',summary:'محو'}]};
+  const factory = new ReelFactory(root, 'ffmpeg');
+  const saved = await factory.saveDraft(root, id, payload, locate);
+  expect(await factory.saveDraft(root, id, payload, locate)).toBe(saved);
+  expect(await readdir(path.join(root, 'batches'))).toEqual([id]);
+  const restarted = new ReelFactory(root, 'ffmpeg');
+  expect(await restarted.listDrafts(root,id)).toMatchObject({drafts:[{id:saved,title:'خرید کاشی',count:1}],unreadable:0});
+  const restored = await restarted.loadDraft(root,id,saved,locate);
+  expect(restored.stories).toEqual(payload.stories);
+  expect(restored.messages).toEqual(payload.messages);
+  expect(JSON.stringify(restored)).not.toContain(root);
+  await expect(restarted.loadDraft(root,source.assetId,saved,locate)).rejects.toThrow();
+  await expect(restarted.loadDraft(root,id,'../fixture',locate)).rejects.toThrow();
+  await expect(factory.saveDraft(root,id,{...payload,command:'export'},locate)).rejects.toThrow();
+  await expect(factory.saveDraft(root,id,{...payload,sources:[{...source,path:file}]},locate)).rejects.toThrow();
+  vi.stubEnv('CUTORA_PROJECT_ID','two');
+  await expect(new ReelFactory(root,'ffmpeg').loadDraft(root,id,saved,locate)).rejects.toThrow();
+  expect(await readFile(file,'utf8')).toBe('fixture');
+  await writeFile(file,'changed');
+  await expect(restarted.loadDraft(root,id,saved,locate)).rejects.toThrow();
+  await expect(factory.saveDraft(root,id,payload,locate)).rejects.toThrow();
+  const parent = path.join(root,'director-drafts',hash(JSON.stringify([id,'one'])));
+  const snapshot = path.join(parent,saved+'.json');
+  expect(await readFile(snapshot,'utf8')).not.toContain(root);
+  await writeFile(snapshot,'{}');
+  expect(await restarted.listDrafts(root,id)).toEqual({drafts:[], unreadable:1});
+  await expect(restarted.loadDraft(root,id,saved,locate)).rejects.toThrow();
 });
