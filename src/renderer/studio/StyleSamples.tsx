@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { editStyles, matchingStyle, stylePatch, suggestedLook, suggestedRhythm, type EditStyle } from '../../shared/edit-style';
+import { editStyles, matchingStyle, stylePatch, stylePresentation, suggestedRhythm, type EditStyle } from '../../shared/edit-style';
 import type { Story } from '../../shared/reel-story';
 import { useLanguage } from '../i18n';
 import natural from '../assets/style-samples/natural.webm?url';
@@ -19,12 +19,13 @@ export function StyleSamples({story,onChange}:{story:Story;onChange:(patch:Parti
   const {text:t,locale}=useLanguage();
   const [playing,setPlaying]=useState<EditStyle>();
   const selected=matchingStyle(story);
-  const look=selected ? suggestedLook(selected) : undefined;
+  const presentation=selected ? stylePresentation(selected, story) : {};
+  const applyLook = !!presentation.grade;
+  const applyCaptions = !!presentation.style && presentation.style !== (story.style ?? 'standard');
   const rhythm=suggestedRhythm(story);
   return <section className="s-style-samples" aria-label={t('نمونه‌های سبک تدوین','Editing style samples')}>
     <h3>{t('سبک تدوین را ببین و انتخاب کن','Preview and choose an editing style')}</h3>
-    <p>{t('نمونه‌های ثابت ۶ ثانیه‌ای از یک صحنهٔ ساختگی؛ پخش آن‌ها نیازی به مدل یا فایل شخصی ندارد. برای دیدن نتیجه روی فیلم خودت، «ساخت پیش‌نمایش» را بزن.',
-      'Fixed 6-second samples of the same original scene. Playback needs no model or personal media. Build a preview to see the result on your clip.')}</p>
+    <small>{t('نمونهٔ ۶ ثانیه‌ای · برای دیدن نتیجه روی ویدیوی خودت، پیش‌نمایش بساز.', '6-second samples. Build a preview to see your own video.')}</small>
     <div className="s-style-cards">
       {(Object.keys(editStyles) as EditStyle[]).map(id=><article key={id} className={selected===id?'is-selected':''}>
         {playing===id
@@ -39,7 +40,8 @@ export function StyleSamples({story,onChange}:{story:Story;onChange:(patch:Parti
         </button>
       </article>)}
     </div>
-    {selected && <div className="s-style-options">
+    {selected && (rhythm || applyLook || applyCaptions) && <details className="s-style-options">
+      <summary>{t('تنظیمات پیشنهادی سبک', 'Suggested style settings')}</summary>
       {rhythm && <div>
         <button type="button" className="s-button" onClick={()=>onChange(rhythm)}>
           {t('اعمال مدت پیشنهادی برای نماها','Apply suggested shot lengths')}
@@ -47,11 +49,11 @@ export function StyleSamples({story,onChange}:{story:Story;onChange:(patch:Parti
         <small>{t('بازه‌های طولانی‌تر کوتاه می‌شوند؛ شروع نماها ثابت می‌ماند. ممکن است بخشی از گفتار حذف شود.',
           'Longer cuts are shortened; start points stay fixed. Some speech may be cut.')}</small>
       </div>}
-      {look && <button type="button" className="s-button" onClick={()=>onChange({grade:look,color:'natural'})}>
-        {t('اعمال رنگ پیشنهادی این سبک','Apply this style’s suggested grade')}
+      {(applyLook || applyCaptions) && <button type="button" className="s-button" onClick={()=>onChange(presentation)}>
+        {applyLook && applyCaptions ? t('اعمال رنگ و ظاهر زیرنویس', 'Apply grade and caption style')
+          : applyLook ? t('اعمال رنگ پیشنهادی این سبک','Apply this style’s suggested grade')
+          : t('اعمال ظاهر زیرنویس', 'Apply caption style')}
       </button>}
-    </div>}
-    <small>{t('نمونه‌ها نمایشی‌اند؛ انتخاب سبک، رنگ و مدت دستی را تغییر نمی‌دهد. برای تغییر مدت یا رنگ از گزینه‌های بالا استفاده کن. روی یک نما ریتم ممکن است یکسان بماند.',
-      'Samples are illustrative. Style selection preserves color and manual lengths. Use the optional actions above to change them. A single shot may have identical pace.')}</small>
+    </details>}
   </section>;
 }

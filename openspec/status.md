@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · TinyASR and simplified story editing after #97
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 43 focused tests, typecheck, renderer build and Windows synthetic service test with real Telegram TinyASR, corrected Persian/Latin captions, verified approval and publication package, SHA and PCM. Raw brand recognition failed. The optional pinned model is external. Single previews open on readiness, advanced fields are collapsed, suggested looks preserve manual grades and ranges. Native GUI, full RF10-C, installer and CD14 NOT RUN. Next verify the actual isolated UI from selection to delivered folder. The offline Codex branch 887cebf remains separate due to intermittent cleanup EBUSY.
+
 ## CD05/CD06 · Windows local drafts after #96
 
 [Evidence](evidence/director-local-drafts.md). PASS Windows Node service and mocked React UI, 30 focused tests and typecheck. Explicit save before preview and recovery of the latest 12 local drafts per library/project, rechecking original hashes. Native GUI, live account, installer, broad regression and CD14 NOT RUN. Next verify the isolated native flow and integrate local Persian TinyASR as an optional engine.

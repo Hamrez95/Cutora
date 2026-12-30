@@ -2,6 +2,10 @@
 
 Parent [#79](https://github.com/Hamrez95/Cutora/issues/79), owner decision D13. Main baseline #78. All tasks deliberately open. RF12 native Windows launch (#12) is a parallel P0 prerequisite for CD14. Keep D12 manual direct-edit route available while implementation progresses. No live sign-in or private data transfer without separate user authorization. Mark only evidence-backed acceptance; a green mock or build is not native Windows acceptance.
 
+## CD06/CD09/CD11 local workflow
+
+Partial [Windows service and mocked UI proof](../../evidence/tinyasr-edit-flow.md). Simplified controls, explicit style presentation, optional TinyASR, automatic opening of the single preview and exact approved delivery folder. Native GUI and CD14 remain open.
+
 ## CD05/CD06 local draft follow-up
 
 Partial PASS [Windows service and mocked React evidence](../../evidence/director-local-drafts.md). Explicitly save/reopen local proposals and applied messages before rendering, with project/library scope and SHA-256 revalidation. Native GUI, authenticated thread lifecycle and CD14 remain open.

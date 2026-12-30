@@ -148,3 +148,24 @@ it('filters foreign projects before listing or opening any batch, including afte
   await writeFile(manifest,JSON.stringify({schema:1,id:invalid,project:{id:'studio-a'}}));
   await expect(a.status(id)).rejects.toThrow();
 });
+
+it('opens only an existing local delivery by validated batch and index',async()=>{
+  const dir = path.join(root,'batches',id);
+  await legacy(dir);
+  const factory = new ReelFactory(root,'ffmpeg');
+  const payload = {id,index:0};
+  const status = (state:string)=>writeFile(path.join(dir,'status.json'),JSON.stringify({
+    id, items:[{state,engine:'local-story',name:'fixture'}],
+  }));
+  await status('preview-ready');
+  await expect(factory.deliveryFolder(payload)).rejects.toThrow();
+  await status('delivered');
+  await expect(factory.deliveryFolder(payload)).rejects.toThrow();
+  const folder = path.join(dir,'deliverable-01');
+  await mkdir(folder);
+  await writeFile(path.join(folder,'reel.mp4'),'fixture');
+  expect(await factory.deliveryFolder(payload)).toBe(folder);
+  await expect(factory.deliveryFolder({...payload,path:root})).rejects.toThrow();
+  await expect(factory.deliveryFolder({id,index:'../'})).rejects.toThrow();
+  await expect(factory.deliveryFolder({id:'../',index:0})).rejects.toThrow();
+});

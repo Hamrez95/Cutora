@@ -80,7 +80,7 @@ export interface ReelBatch {
     hasSpeech?: boolean;
     cuts?: { simultaneous?: boolean; source: number; name?: string; pick?: 'manual' | 'whole' | 'similar' | 'visual' | 'sparse' | 'unavailable'; start: number; length: number }[];
     state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
-    reason?: 'master-silent' | 'asset-missing' | 'story-asr' | 'story-sdr' | 'story-cover' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
+    reason?: 'master-silent' | 'asset-missing' | 'story-asr' | 'tinyasr-unavailable' | 'story-sdr' | 'story-cover' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
 export interface ReelUsage {
@@ -94,6 +94,8 @@ export interface ReelHistory {
   truncated: boolean;
 }
 export interface StudioApi {
+  openStoryDelivery(id: string, index: number): Promise<void>;
+  tinyAsrInstalled(): Promise<boolean>;
   checkDirector(): Promise<'unconfigured' | 'offline' | 'unavailable'>;
   connectChatGPT(): Promise<{ slug: string; name: string }[]>;
   disconnectChatGPT(): Promise<void>;

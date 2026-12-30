@@ -32,3 +32,16 @@ export function suggestedRhythm(story: Story): Partial<Story> | undefined {
   if (!story.shots.some(s => s.seconds !== undefined && s.seconds > cap)) return;
   return {shots:story.shots.map(s => s.seconds !== undefined && s.seconds > cap ? {...s,seconds:cap} : s)};
 }
+
+/** Explicit presentation choice. Keep the user's trim, grade and subtitle text. */
+export function stylePresentation(id: EditStyle, story: Story): Partial<Story> {
+  const appearance = {natural:'standard', cinematic:'cinema', dynamic:'outline', warm:'box'} as const;
+  const patch: Partial<Story> = {};
+  if (story.speech) patch.style = appearance[id];
+  const look = suggestedLook(id);
+  if (look && !story.grade && story.color === 'natural') {
+    patch.grade = look;
+    patch.color = 'natural';
+  }
+  return patch;
+}

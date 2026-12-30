@@ -50,6 +50,20 @@ export class ReelFactory {
     return path.join(this.root, 'batches', id);
   }
 
+  async tinyAsrInstalled() {
+    const folder = path.join(this.root, 'tinyasr');
+    const worker = this.bundledWorker ?? path.join(this.root, 'cutora-worker.py');
+    try {
+      for (const file of [path.join(path.dirname(worker), 'tinyasr.mjs'),
+        ...['tinyasr.wasm', 'fa.tzf.gz', 'silero_vad.onnx.gz'].map(name => path.join(folder, name))]) {
+        await assertNoReparsePath(file);
+        const info = await lstat(file);
+        if (!info.isFile() || info.nlink !== 1 || !info.size || info.size > 60 * 1024 * 1024) return false;
+      }
+      return true;
+    } catch { return false; }
+  }
+
   private async runtime() {
     const python = path.join(this.root, 'win-venv', 'Scripts', 'python.exe');
     const worker = this.bundledWorker ?? path.join(this.root, 'cutora-worker.py');
@@ -307,6 +321,20 @@ export class ReelFactory {
     return { files, stories, messages: localMessages(manifest.messages, stories.length) };
   }
 
+  async deliveryFolder(payload: unknown) {
+    if (!payload || typeof payload !== 'object' || Object.keys(payload).length !== 2 ||
+        !('id' in payload) || !('index' in payload)) throw Error('شناسهٔ خروجی معتبر نیست.');
+    const {dir, index, batch} = await this.item(payload.id, payload.index);
+    if (batch.items[index].state !== 'delivered' || batch.items[index].engine !== 'local-story')
+      throw Error('خروجی نهایی آماده نیست.');
+    const folder = path.join(dir, 'deliverable-' + String(index + 1).padStart(2, '0'));
+    const file = path.join(folder, 'reel.mp4');
+    await assertNoReparsePath(file);
+    const info = await lstat(file);
+    if (!info.isFile() || info.nlink !== 1 || !info.size) throw Error('ویدیوی نهایی در دسترس نیست.');
+    return folder;
+  }
+
   async preview(id: unknown, index: unknown, style?: unknown) {
     const item = await this.item(id, index);
     if (!['preview-ready', 'finalizing', 'delivered'].includes(item.batch.items[item.index].state)) {
@@ -492,6 +520,8 @@ export class ReelFactory {
     const messages = history === undefined ? undefined : localMessages(history, stories?.length ?? 0);
     const captionStyle = reelCaptionStyle(style);
     const runtime = await this.runtime();
+    if (stories?.some(story => story.speechEngine === 'tinyasr-fa') && !(await this.tinyAsrInstalled()))
+      throw Error('فایل‌های TinyASR در دسترس نیستند. مدل را نصب کن یا Whisper را انتخاب کن.');
     const inputs = [];
     const hashes = new Set<string>();
     for (const source of selection) {
@@ -508,7 +538,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '916a5f8e04ca581ad3506b78ca9436a7e123e469027b10edae1002ca8bdd2f60') {
+          'ee6f50c3e487e10ea873a05f0f03f464861b1b5529ceb0cb1e222c9856ece78a') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

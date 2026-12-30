@@ -65,3 +65,10 @@ it('takes a single video directly into a local editable preview without a model'
   expect(() => validateStories(drafts, 0)).toThrow();
   expect(shotWarning({...drafts[0].shots[0], seconds:8}, 7.24)).toBe('short');
 });
+
+it('accepts only the local TinyASR speech engine on a captioned story',()=>{
+  const story = {...proposeStories(files,false,true)[0],speech:true,speechEngine:'tinyasr-fa',style:'box'};
+  expect(validateStories([story],4)[0]).toMatchObject({speechEngine:'tinyasr-fa',style:'box'});
+  for (const patch of [{speech:false},{speechEngine:'https://invalid'},{style:'arbitrary'}])
+    expect(()=>validateStories([{...story,...patch}],4)).toThrow();
+});
