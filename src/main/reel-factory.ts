@@ -1,6 +1,8 @@
+import { localMessages } from '../shared/director-local';
 import { storyStyles } from '../shared/studio';
 import { reelUsage } from '../shared/reel-usage';
 import { presentation, validateStories } from '../shared/reel-story';
+import { createReadStream } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -160,6 +162,35 @@ export class ReelFactory {
     return { dir: await this.directory(id), batch, index };
   }
 
+  // Recover a submitted draft only through the current project's catalog.
+  async reopenStory(id: unknown, locate: FolderStudio['location']) {
+    const dir = await this.directory(id);
+    const manifest = JSON.parse(await readFile(path.join(dir, 'input.json'), 'utf8'));
+    const fail = () => { throw Error('پیش‌نویس این دسته یا منبع آن قابل بازیابی نیست.'); };
+    if (manifest.chatgptModel || manifest.revision || manifest.project?.id !== this.owner ||
+        !Array.isArray(manifest.inputs) || manifest.inputs.length > 12) return fail();
+    const sources = reelSelection(manifest.inputs.map((input: { source: ReelSource }) => input.source));
+    if (sources.length !== manifest.inputs.length) return fail();
+    const stories = validateStories(manifest.stories, sources.length);
+    const files = [];
+    for (const [i, source] of sources.entries()) {
+      const row = await locate(source.folderId, source.assetId);
+      const input = manifest.inputs[i];
+      if (row.mediaKind !== 'video' || input.sha256 !== row.sha256 || input.bytes !== row.sizeBytes ||
+          !/^[a-f0-9]{64}$/.test(row.sha256)) return fail();
+      const file = await resolveMediaLocation(row.root, row.relativePath);
+      if (file !== input.file || (await lstat(file)).size !== row.sizeBytes) return fail();
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(file)) hash.update(chunk);
+      if (hash.digest('hex') !== row.sha256) return fail();
+      files.push({ ...source, fileName: path.basename(file), duration: row.duration, sizeBytes: row.sizeBytes,
+        mediaKind: 'video', availability: 'online' as const, modifiedMs: row.modifiedMs, captureMs: row.captureMs,
+        folderName: '', mediaHealth: 'unknown', relativePath: null, labels: [], favorite: false,
+        externalSourceName: null, externalSourceId: null });
+    }
+    return { files, stories, messages: localMessages(manifest.messages, stories.length) };
+  }
+
   async preview(id: unknown, index: unknown, style?: unknown) {
     const item = await this.item(id, index);
     if (!['preview-ready', 'finalizing', 'delivered'].includes(item.batch.items[item.index].state)) {
@@ -176,6 +207,36 @@ export class ReelFactory {
     return file;
   }
 
+  async reviewVersion(id: unknown, index: unknown, style?: unknown) {
+    const file = await this.preview(id, index, style);
+    const { dir, batch, index: position } = await this.item(id, index);
+    const row = batch.items[position];
+    const fail = () => { throw Error('پیش‌نمایش تغییر کرده است. دوباره آن را باز کن.'); };
+    if ((await lstat(file)).nlink !== 1) return fail();
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(file)) hash.update(chunk);
+    const previewHash = hash.digest('hex');
+    const number = String(position + 1).padStart(2, '0');
+    const project = path.join(dir, 'project-' + number + '.json');
+    await assertNoReparsePath(project);
+    const info = await lstat(project);
+    if (!info.isFile() || info.nlink !== 1 || info.size > 4 * 1024 * 1024) return fail();
+    const bytes = await readFile(project);
+    const projectHash = createHash('sha256').update(bytes).digest('hex');
+    const plan = JSON.parse(bytes.toString('utf8'));
+    const variant = style === 'clean' ? style : style === undefined ? undefined : reelCaptionStyle(style);
+    if (variant === 'default') return fail();
+    if (variant) {
+      if (row.captionComparisons?.[variant]?.renderHash !== previewHash) return fail();
+    } else if (plan.previewHash !== previewHash ||
+        (row.engine === 'local-story' && (plan.kind !== 'story-v1' || row.storyHash !== projectHash))) return fail();
+    const manifest = await readFile(path.join(dir, 'input.json'));
+    const version = createHash('sha256').update(previewHash).update(projectHash).update(manifest)
+      .update(JSON.stringify([id, index, variant, variant && row.captionComparisons?.[variant]?.snapshotHash]))
+      .digest('hex');
+    return { file, version, previewHash, destination: path.join(dir, 'deliverable-' + number + (variant ? '-caption-' + variant : '')) };
+  }
+
   async compareCaptions(id: unknown, index: unknown, style: unknown) {
     const variant = style === 'clean' ? style : reelCaptionStyle(style);
     const item = await this.item(id, index);
@@ -186,7 +247,10 @@ export class ReelFactory {
       'caption-comparison', String(item.index + 1), variant);
   }
 
-  async approve(id: unknown, index: unknown, style?: unknown, hash?: unknown) {
+  async approve(id: unknown, index: unknown, style?: unknown, hash?: unknown, version?: string,
+    stillActive: () => boolean = () => true) {
+    if (version && (await this.reviewVersion(id, index, style)).version !== version)
+      throw Error('نسخهٔ تأییدشده تغییر کرده است. پیش‌نمایش را دوباره باز کن.');
     const item = await this.item(id, index);
     if (style !== undefined) {
       const key = style === 'clean' ? style : reelCaptionStyle(style);
@@ -199,48 +263,61 @@ export class ReelFactory {
         throw new Error('نسخهٔ انتخابی آمادهٔ تأیید نیست.');
       }
       await this.preview(id, index, key);
-      return this.launch(await this.runtime(), item.dir, undefined, item.batch.id,
+      const runtime = await this.runtime();
+      if (!stillActive()) throw Error('پیش‌نمایش دیگر فعال نیست.');
+      return this.launch(runtime, item.dir, undefined, item.batch.id,
         'export-comparison', String(item.index + 1), key, hash);
     }
     if (item.batch.items[item.index].state !== 'preview-ready') throw new Error('پیش‌نمایش آمادهٔ تأیید نیست.');
-    await this.launch(await this.runtime(), item.dir, undefined, item.batch.id, String(item.index + 1));
+    const runtime = await this.runtime();
+    if (!stillActive()) throw Error('پیش‌نمایش دیگر فعال نیست.');
+    await this.launch(runtime, item.dir, undefined, item.batch.id, String(item.index + 1));
   }
 
-  private async speechSource(id: unknown, index: unknown) {
+  private async storyReview(id: unknown, index: unknown) {
     const item = await this.item(id, index);
     const row = item.batch.items[item.index];
     const fail = () => { throw Error('متن یا زمان‌بندی این پیش‌نمایش قابل تأیید نیست.'); };
     if (row.engine !== 'local-story' || !['preview-ready', 'delivered'].includes(row.state)) return fail();
     const file = path.join(item.dir, 'project-' + String(item.index + 1).padStart(2, '0') + '.json');
     await assertNoReparsePath(file);
+    const details = await lstat(file);
+    if (!details.isFile() || details.nlink !== 1 || details.size > 4 * 1024 * 1024) return fail();
     const bytes = await readFile(file);
     const hash = createHash('sha256').update(bytes).digest('hex');
     if (!('storyHash' in row) || hash !== row.storyHash) return fail();
     const { kind, plan } = JSON.parse(bytes.toString('utf8'));
-    if (kind !== 'story-v1' || !plan?.spec?.speech || !Array.isArray(plan.cuts) || !plan.speech) return fail();
+    if (kind !== 'story-v1' || !Array.isArray(plan?.cuts) || !plan.cuts.length || plan.cuts.length > 12 ||
+        !plan.spec || (plan.spec.speech && !plan.speech)) return fail();
+    if (typeof plan.spec.title !== 'string' || plan.spec.title.length > 90 || !plan.spec.title.trim() ||
+        (!plan.spec.speech && plan.speech !== undefined)) return fail();
     const cues: SpeechReview['cues'] = [];
     let offset = 0;
     for (const [i, cut] of plan.cuts.entries()) {
       if (!Number.isInteger(cut.frames) || cut.frames < 38 || cut.frames > 375) return fail();
-      for (const [start, end, text] of plan.speech[i] ?? []) {
+      for (const [start, end, text] of plan.speech?.[i] ?? []) {
         if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 ||
             start >= end || end > cut.frames * 40 || typeof text !== 'string') return fail();
         cues.push({ startMs: offset + start, endMs: offset + end, text });
       }
       if (plan.spec.audioSource === undefined) offset += cut.frames * 40;
     }
-    if (!cues.length || cues.length > 1024) return fail();
-    return { review: { hash, cues, presentation:presentation(plan.spec), style:plan.spec.style??"standard" }, plan, dir: item.dir };
+    if ((plan.spec.speech && !cues.length) || cues.length > 1024) return fail();
+    const review: SpeechReview = {
+      hash, cues, frames: plan.spec.audioSource === undefined ? offset / 40 : plan.cuts[0].frames, title: plan.spec.title, presentation: presentation(plan.spec),
+      style: plan.spec.speech ? plan.spec.style ?? 'standard' : undefined,
+    };
+    return { review, plan, dir: item.dir };
   }
 
   async readStorySpeech(id: unknown, index: unknown): Promise<SpeechReview> {
-    return (await this.speechSource(id, index)).review;
+    return (await this.storyReview(id, index)).review;
   }
 
   async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown, style?: unknown, edits?: unknown): Promise<ReelBatch> {
-    const { review, plan, dir } = await this.speechSource(id, index);
+    const { review, plan, dir } = await this.storyReview(id, index);
     if (style!==undefined) {
-      if (!storyStyles.some(value=>value===style)) throw Error('سبک زیرنویس معتبر نیست.');
+      if (!plan.spec.speech || !storyStyles.some(value=>value===style)) throw Error('سبک زیرنویس معتبر نیست.');
       plan.spec.style=style;
     }
     if (hash !== review.hash || !Array.isArray(texts) || texts.length !== review.cues.length ||
@@ -255,15 +332,21 @@ export class ReelFactory {
       throw Error('پروژهٔ مبدأ قابل تأیید نیست.');
     let n = 0;
     for (let i = 0; i < plan.cuts.length; i++) {
-      for (const cue of plan.speech[i] ?? []) cue[2] = texts[n++].trim();
+      for (const cue of plan.speech?.[i] ?? []) cue[2] = texts[n++].trim();
     }
     if (edits !== undefined) {
       if (!edits || typeof edits !== 'object' || Array.isArray(edits) ||
-          Object.keys(edits).some(k=>!['grade','captionPosition','social'].includes(k)))
+          Object.keys(edits).some(k=>!['grade','captionPosition','social','title'].includes(k)))
         throw Error('فقط تغییر ظاهر مجاز است.');
       const updated = {...plan.spec,...edits};
-      Object.assign(plan.spec,presentation(updated));
+      if (typeof updated.title !== 'string' || !updated.title.trim() || updated.title.length > 90 ||
+          /[\x00-\x1f]/.test(updated.title) || (updated.social && updated.social.coverFrame >= review.frames))
+        throw Error('عنوان یا فریم کاور معتبر نیست.');
+      Object.assign(plan.spec, presentation(updated), { title: updated.title });
     }
+    if (!review.cues.length && edits === undefined) throw Error('تغییری برای بازبینی ثبت نشده است.');
+    const messages = localMessages(original.messages, original.stories?.length ?? 0)
+      .filter(message => message.story === index).map(message => ({ ...message, story: 0 }));
     const runtime = await this.runtime();
     const next = randomUUID();
     const target = this.batch(next);
@@ -271,7 +354,7 @@ export class ReelFactory {
     const batch: ReelBatch = { id: next, items: [{ name: plan.spec.title + ' · بازبینی',
       state: 'queued', engine: 'local-story', modelRequests: 0 }] };
     await writeFile(path.join(target, 'input.json'), JSON.stringify({
-      schema: 1, id: next, project: original.project, inputs: original.inputs, stories: [plan.spec],
+      schema: 1, id: next, project: original.project, inputs: original.inputs, stories: [plan.spec], messages,
       revision: { parent: id, hash, cuts: plan.cuts, speech: plan.speech },
     }), { flag: 'wx' });
     await writeFile(path.join(target, 'status.json'), JSON.stringify(batch), { flag: 'wx' });
@@ -286,10 +369,11 @@ export class ReelFactory {
   }
 
   async enqueue(payload: unknown, locate: FolderStudio['location'],
-    authorize?: (names: string[]) => Promise<{ model: string; token: string }>, style?: unknown, drafts?: unknown): Promise<ReelBatch> {
+    authorize?: (names: string[]) => Promise<{ model: string; token: string }>, style?: unknown, drafts?: unknown, history?: unknown): Promise<ReelBatch> {
     const selection = reelSelection(payload);
     const stories = drafts === undefined ? undefined : validateStories(drafts, selection.length);
     if (stories && (authorize || selection.length !== (payload as unknown[]).length)) throw Error('روایت محلی به فایل‌های مجزا نیاز دارد.');
+    const messages = history === undefined ? undefined : localMessages(history, stories?.length ?? 0);
     const captionStyle = reelCaptionStyle(style);
     const runtime = await this.runtime();
     const inputs = [];
@@ -303,7 +387,7 @@ export class ReelFactory {
       }
       const file = await resolveMediaLocation(location.root, location.relativePath);
       hashes.add(location.sha256);
-      inputs.push({ file, sha256: location.sha256, bytes: location.sizeBytes, name: path.basename(file) });
+      inputs.push({ ...(stories ? { source } : {}), file, sha256: location.sha256, bytes: location.sizeBytes, name: path.basename(file) });
     }
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
@@ -327,8 +411,8 @@ export class ReelFactory {
     await mkdir(parent, { recursive: true });
     await assertNoReparsePath(parent);
     await mkdir(dir);
-    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, project, inputs, stories, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
-    const batch: ReelBatch = { id, chatgptModel: access?.model, captionStyle, items: stories
+    await writeFile(path.join(dir, 'input.json'), JSON.stringify({ schema: 1, id, project, inputs, stories, messages, chatgptModel: access?.model, captionStyle }), { flag: 'wx' });
+    const batch: ReelBatch = { id, canReopen: stories ? true : undefined, chatgptModel: access?.model, captionStyle, items: stories
       ? stories.map(({title}) => ({ name: title, state: 'queued', engine: 'local-story', modelRequests: 0 }))
       : inputs.map(({ name }) => ({ name, state: 'queued', modelRequests: 0 })) };
     await writeFile(path.join(dir, 'status.json'), JSON.stringify(batch), { flag: 'wx' });

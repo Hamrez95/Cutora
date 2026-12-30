@@ -37,6 +37,7 @@ beforeEach(async()=>{
     folderThumbnail:async()=>({state:'missing'}), folderPlayback:async()=>({url:'about:blank',token:'clip'}),
     releaseMediaPlayback:async()=>{}, getMediaAnalysis:async()=>null,
     sendToReelFactory:send, connectChatGPT:signIn, reelFactoryStatus:async()=>ready,
+    readStorySpeech:async()=>({ title:'Video edit', frames:75, cues:[], hash:'fixture' }),
     prepareReelFactoryPreview:async()=>({url:'about:blank',token:'preview'}), approveReelFactoryPreview:approve,
   }});
   host=document.createElement('div');document.body.append(host);root=createRoot(host);
@@ -71,8 +72,20 @@ it('starts from the real content desk, chooses one video, previews and exports o
   expect(approve).not.toHaveBeenCalled();
   await click(button('Review preview & approve'));
   await wait(()=>button('Approve and export this version'));
+  await click(button('Cover, color and copy'));
+  await wait(()=>document.querySelector('.cd-cover video'));
+  const covers = document.querySelectorAll<HTMLVideoElement>('.cd-cover video');
+  expect(covers).toHaveLength(3);
+  await act(async()=>covers[1].dispatchEvent(new Event('seeked')));
+  await click(covers[1].closest('button'));
+  expect(document.querySelector<HTMLInputElement>('dialog input[type=number]')?.value).toBe('56');
+  expect(approve).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledTimes(1);
+  await act(async()=>document.querySelector('dialog')!.dispatchEvent(new Event('cancel')));
+  await wait(()=>button('Approve and export this version'));
   await click(button('Approve and export this version'));
   expect(approve).toHaveBeenCalledTimes(1);
+  expect(approve).toHaveBeenCalledWith('batch', 0, 'en', undefined, undefined, 'preview');
 });
 
 it('card editing uses only that clip even with another selected, and retry retains the draft',async()=>{
@@ -127,5 +140,12 @@ it('plays a bundled style sample and selects a style without generating a previe
   expect(send).not.toHaveBeenCalled();
   await click(button('Build preview',dialog));
   await wait(()=>button('Review preview & approve'));
-  expect(send.mock.calls[0][3][0]).toMatchObject({pace:'slow',motion:'fade',grade:{look:'cool-cinematic'}});
+  expect(send.mock.calls[0][3][0]).toMatchObject({pace:'slow',motion:'fade',shots:[{offset:0,seconds:3}]});
+  expect(send.mock.calls[0][3][0].grade).toBeUndefined();
+  await click(button('Edit and build a new preview'));
+  await click(button('Apply this style\u2019s suggested grade'));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(signIn).not.toHaveBeenCalled();
+  await click(button('Build preview'));
+  expect(send.mock.calls[1][3][0]).toMatchObject({grade:{look:'cool-cinematic'},shots:[{offset:0,seconds:3}]});
 });

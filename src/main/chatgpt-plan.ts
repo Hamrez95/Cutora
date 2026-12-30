@@ -12,6 +12,7 @@ interface Model { slug: string; display_name: string; visibility: string }
 interface Session { token: string; expires: number; models: Model[] }
 let session: Session | undefined;
 let busy = false;
+let generation = 0;
 
 async function request(url: string, init?: RequestInit) {
   const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(20000) });
@@ -69,6 +70,7 @@ export function authorize(params: URLSearchParams, open: (url: string) => Promis
 export async function connectPlan(dir: string, open: (url: string) => Promise<void>) {
   if (busy) throw Error('ورود دیگری در جریان است.');
   busy = true;
+  const current = ++generation;
   session = undefined;
   try {
     const file = path.join(dir, 'chatgpt-registration.json');
@@ -98,14 +100,16 @@ export async function connectPlan(dir: string, open: (url: string) => Promise<vo
     const sub = identity(token.id_token, keys.keys, client, params.get('nonce')!);
     const subject = createHash('sha256').update(sub).digest('hex');
     if (registration.subject && registration.subject !== subject) throw Error('account');
-    await writeFile(file, JSON.stringify({ host: registration.host, client, subject }));
     if (!token.scope.split(/\s+/).includes(direct) || !token.access_token ||
         !Number.isFinite(token.expires_in) || token.expires_in <= 0) throw Error('permission');
     const expires = Date.now() + token.expires_in * 1000;
+    if (!Number.isSafeInteger(expires) || typeof token.access_token !== 'string' || current !== generation) throw Error('permission');
     const catalog = await request(resource + '/models', { headers: { Authorization: 'Bearer ' + token.access_token } });
     const models: Model[] = catalog.models.filter((m: Model) => m.visibility === 'list' &&
       typeof m.slug === 'string' && m.slug && typeof m.display_name === 'string');
-    if (!models.length) throw Error('catalog');
+    if (!models.length || current !== generation) throw Error('catalog');
+    await writeFile(file, JSON.stringify({ host: registration.host, client, subject }));
+    if (current !== generation || expires <= Date.now()) throw Error('permission');
     session = { token: token.access_token, expires, models };
     return models.map(({ slug, display_name }) => ({ slug, name: display_name }));
   } catch {
@@ -113,7 +117,7 @@ export async function connectPlan(dir: string, open: (url: string) => Promise<vo
   } finally { busy = false; }
 }
 
-export function disconnectPlan() { session = undefined; }
+export function disconnectPlan() { generation++; session = undefined; }
 export function planner(model: unknown) {
   if (!session || session.expires <= Date.now() || typeof model !== 'string' ||
       !session.models.some(m => m.slug === model)) throw Error('برای انتخاب مدل دوباره وارد ChatGPT شوید.');
