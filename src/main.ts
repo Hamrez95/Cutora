@@ -2,7 +2,7 @@ import { resolveCreative, motionThumbnail } from './main/creative';
 import { repairInstalledDesktopShortcut } from './main/desktop-shortcut';
 import { ProductionService } from './main/production-service';
 import { connectPlan, disconnectPlan, planner } from './main/chatgpt-plan';
-import { checkDirector } from './main/codex-session';
+import { directorService } from './main/director-service';
 import { ReelApproval } from './main/reel-approval';
 import { ReelFactory } from './main/reel-factory';
 import { MediaAnalysisService } from './main/media-analysis';
@@ -144,6 +144,7 @@ async function activateLibrary(root: string, id: string): Promise<void> {
   if(studio?.busy) throw new Error('کار فعلی هنوز تموم نشده.');
   const previous = catalog;
   catalog = nextCatalog;
+  directorService.revoke();
   studio = new FolderStudio(nextCatalog, () => settings.ffprobePath, p => mainWindow?.webContents.send('cutora:studio-progress', p));
   analysis = new MediaAnalysisService(nextCatalog, () => settings.ffprobePath, p => mainWindow?.webContents.send('cutora:studio-progress', p));
   production = new ProductionService(root, nextCatalog, () => settings.ffprobePath,
@@ -335,7 +336,7 @@ function installIpcHandlers(): void {
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
     }
-    if (action === 'director-check' && payload === undefined) return checkDirector(app.getPath('userData'));
+    if (action === 'director-check' && payload === undefined) return directorService.checkOffline(app.getPath('userData'));
     if (action === 'connect') return connectPlan(app.getPath('userData'), url => shell.openExternal(url));
     if (action === 'disconnect') return disconnectPlan();
     if (action === 'usage') return shell.openExternal('https://chatgpt.com/settings/usage');
@@ -1275,6 +1276,7 @@ if (hasLock) {
   });
 
   app.on('before-quit', (event) => {
+    directorService.revoke();
     if (closing) return;
     if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || productionWork > 0 || studio?.busy) {
       event.preventDefault();

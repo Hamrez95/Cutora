@@ -5,23 +5,37 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, realpath } from 'node:fs/prom
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { CodexProtocol } from './codex-protocol.ts';
+import { observeCodexAccount } from './director-security.ts';
 
 const version = 'codex-cli 0.180.0';
 const win64 = '1ced3037c27ab68bd7e53e7ef5801293fea743ec7474b6318d2788c8d0bbf9a2';
 const policy = { sandbox: 'read-only', approvalPolicy: 'never' };
 const unknown = 'Codex session could not be verified';
 
-let checking: Promise<'offline' | 'unavailable'> | undefined;
+let checking: { key: string; result: Promise<'offline' | 'unavailable'> } | undefined;
 
 export async function checkDirector(parent: string) {
   const binary = process.env.CUTORA_CODEX_BINARY;
   if (!binary) return 'unconfigured' as const;
-  if (!checking) {
-    checking = offlineDirector(binary, parent)
-      .then(() => 'offline' as const, () => 'unavailable' as const)
-      .finally(() => { checking = undefined; });
-  }
-  return checking;
+  const key = JSON.stringify([binary, parent]);
+  if (checking) return checking.key === key ? checking.result : 'unavailable' as const;
+  const result = offlineDirector(binary, parent)
+    .then(() => 'offline' as const, () => 'unavailable' as const)
+    .finally(() => { if (checking?.key === key) checking = undefined; });
+  checking = { key, result };
+  return result;
+}
+
+// Do not inherit the application environment: it may contain API keys, proxy
+// credentials or a user's Codex home. The probe always uses a fresh home.
+export function codexEnvironment(root: string, system?: string): NodeJS.ProcessEnv {
+  const home = path.join(root, 'home'), temp = path.join(root, 'temp'), runtime = path.join(root, 'runtime');
+  return {
+    PATH: system ? path.join(system, 'System32') + ';' + system : '/usr/bin:/bin',
+    HOME: home, USERPROFILE: home, CODEX_HOME: home, XDG_CONFIG_HOME: home,
+    XDG_DATA_HOME: home, XDG_CACHE_HOME: home, XDG_RUNTIME_DIR: runtime,
+    TEMP: temp, TMP: temp, TMPDIR: temp, ...(system ? { SystemRoot: system, WINDIR: system } : {}),
+  };
 }
 
 // This service has no login, tool, turn or arbitrary RPC entry point.
@@ -40,13 +54,7 @@ export async function offlineDirector(binary: string, parent: string, recovery =
   const home = path.join(root, 'home'), cwd = path.join(root, 'work');
   const temp = path.join(root, 'temp'), runtime = path.join(root, 'runtime');
   await Promise.all([home, cwd, temp, runtime].map(dir => mkdir(dir, { mode: 0o700 })));
-  const system = process.env.SystemRoot;
-  const env = {
-    PATH: system ? path.join(system, 'System32') + ';' + system : '/usr/bin:/bin',
-    HOME: home, USERPROFILE: home, CODEX_HOME: home, XDG_CONFIG_HOME: home,
-    XDG_DATA_HOME: home, XDG_CACHE_HOME: home, XDG_RUNTIME_DIR: runtime,
-    TEMP: temp, TMP: temp, TMPDIR: temp, ...(system ? { SystemRoot: system, WINDIR: system } : {}),
-  };
+  const env = codexEnvironment(root, process.env.SystemRoot);
   const options = { cwd, env, shell: false, windowsHide: true };
   const check = await promisify(execFile)(binary, ['--version'], { ...options, timeout: 15_000, maxBuffer: 1024 });
   if (check.stdout.trim() !== version) throw Error(unknown);
@@ -99,8 +107,8 @@ export async function offlineDirector(binary: string, parent: string, recovery =
       if (!init || typeof init !== 'object' || Array.isArray(init)) throw Error(unknown);
       rpc.notify('initialized');
       stage = 'account/read';
-      const account = await rpc.request('account/read', { refreshToken: false }) as { account?: unknown };
-      if (account?.account !== null) throw Error('Unexpected account in isolated session');
+      const account = await rpc.request('account/read', { refreshToken: false });
+      if (observeCodexAccount(account) !== 'signed-out') throw Error('Unexpected account in isolated session');
       stage = resume ? 'thread/resume' : 'thread/start';
       const result = await rpc.request(stage, {
         ...policy, cwd, ...(resume ? { threadId: resume, excludeTurns: true } : { ephemeral: !recovery }),
