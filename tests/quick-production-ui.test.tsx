@@ -111,3 +111,21 @@ it('selects two clips explicitly and queues a single combined local narrative',a
   expect(signIn).not.toHaveBeenCalled();
   expect(approve).not.toHaveBeenCalled();
 });
+
+it('plays a bundled style sample and selects a style without generating a preview',async()=>{
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Edit first.mp4"]'));
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Edit first.mp4"]'));
+  const dialog=document.querySelector('dialog[open]')!;
+  expect(dialog.querySelectorAll('.s-style-cards article')).toHaveLength(4);
+  await click(dialog.querySelector<HTMLButtonElement>('[aria-label="Play sample Cinematic"]'));
+  expect(dialog.querySelector('.s-style-cards video[controls]')).toBeTruthy();
+  const card=[...dialog.querySelectorAll('article')].find(a=>a.textContent?.includes('Cinematic'))!;
+  await click(button('Choose this style',card));
+  expect(card.querySelector('[aria-pressed="true"]')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  await click(button('Build preview',dialog));
+  await wait(()=>button('Review preview & approve'));
+  expect(send.mock.calls[0][3][0]).toMatchObject({pace:'slow',motion:'fade',grade:{look:'cool-cinematic'}});
+});

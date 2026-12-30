@@ -23,6 +23,7 @@ import type { FolderLibrary, FolderMedia, FolderQuery, ReelBatch, ReelCaptionSty
 import { useLanguage } from '../i18n';
 import { looks, preset, type Look } from '../../shared/story-look';
 import { LocalDirector } from './LocalDirector';
+import { StyleSamples } from './StyleSamples';
 import { ShotChecklist } from './ShotChecklist';
 import { proposeStories, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
@@ -616,6 +617,7 @@ export function MediaBrowser({
                   <option value="speech">{t('گفتار فارسی · محلی', 'Persian speech · local')}</option>
                 </select>
               </label>
+              <StyleSamples story={draft} onChange={change}/>
               {draft.speech && <small>{t('متن آزمایشی را پیش از خروجی بازبینی کن.', 'Review the experimental transcript before exporting.')}</small>}
               <label>{t('تمپلیت رنگ و نور', 'Color & light preset')}
                 <select value={draft.grade?.look ?? ''} onChange={e => change({color:'natural', grade:e.target.value ? preset(e.target.value as Look) : undefined})}>
