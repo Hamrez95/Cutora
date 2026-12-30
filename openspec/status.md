@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · short caption timing after #99
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 16 Python tests and an authorized local three-shot desktop edit with mixed frame rates, cinematic grade, Persian TinyASR, a revised cover and outlined captions, native approval and 1080p delivery. Fixed the 40 ms prefix flash and normalized Windows test fixture roots. Verified decoding, PCM, source integrity and subtitle timestamps. NOT RUN word accuracy, full RF10-C, CD14, broad regression or installer. Next compare TinyASR with Whisper on the same timed synthetic speech.
+
 ## Windows desktop · TinyASR approval on a7cf893
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS real Windows confirmation without interception in the isolated synthetic profile. One revised delivery, no parent delivery, full decode, matching PCM and source SHA, zero remote requests. Earlier raw brand error corrected in the review form. NOT RUN timed RF10-C, CD14, broad regression and installer. Next compare both local engines on timed fixtures.

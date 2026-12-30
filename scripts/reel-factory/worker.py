@@ -782,10 +782,13 @@ def speech_phrases(words, cut_info):
         word = word.strip()
         if start >= end or not word:
             continue
-        # Keep a very short trailing word with its phrase instead of flashing
-        # a one-frame subtitle. Never bridge a pause or change source times.
-        max_chars = 36 if end - start < 320 else 26
-        if cues and start - cues[-1][1] <= 350 and end - cues[-1][0] <= 2400 and len(cues[-1][2] + " " + word) <= max_chars:
+        # A clipped first word can be just one frame. Join it to the next
+        # phrase across a short hesitation, within the same shot only.
+        short_prefix = cues and cues[-1][1] - cues[-1][0] < 160
+        max_gap = 500 if short_prefix else 350
+        max_chars = 36 if short_prefix or end - start < 320 else 26
+        if (cues and start - cues[-1][1] <= max_gap and end - cues[-1][0] <= 2400
+                and len(cues[-1][2] + " " + word) <= max_chars):
             cues[-1][1] = max(end, cues[-1][1])
             cues[-1][2] += " " + word
         else:
@@ -793,6 +796,12 @@ def speech_phrases(words, cut_info):
                 start = cues[-1][1]
             if end > start:
                 cues.append([start, end, word])
+    # Give isolated flashes reading time without covering the next cue or cut.
+    for i, cue in enumerate(cues):
+        if cue[1] - cue[0] < 160:
+            limit = cues[i + 1][0] if i + 1 < len(cues) else duration
+            cue[1] = min(limit, cue[0] + 400)
+            cue[0] = max(cues[i - 1][1] if i else 0, cue[1] - 400)
     return cues
 
 

@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Three-shot local edit](../../evidence/tinyasr-edit-flow.md). PASS separate Windows profile, real desktop approval, mixed frame rate HEVC inputs, verified 1080p delivery, cover, SRT/VTT and unchanged source checksums. Full acceptance remains open.
+
 [Windows desktop confirmation](../../evidence/tinyasr-edit-flow.md). PASS real native approval on a single synthetic source, corrected Persian subtitles, exactly one revised final, PCM and SHA. Full release and timed speech acceptance remain open.
 
 [Windows native follow-up](../../evidence/tinyasr-edit-flow.md). Original Electron/React UI with isolated four-clip catalog, single synthetic video, cinematic preview, TinyASR, corrected captions, cancel and approval through real IPC with simulated native response. Manual native dialog and full release acceptance remain open.

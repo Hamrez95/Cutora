@@ -21,5 +21,7 @@
 
 ## D12 · TinyASR candidate
 
+[Short cue follow-up](../../evidence/tinyasr-edit-flow.md). PASS Windows 40 ms prefix regression, 16 tests, mixed-rate edit with 10 exported cue timings. Word accuracy and the timed comparison remain open.
+
 Partial [Windows proof](../../evidence/tinyasr-edit-flow.md). PASS optional Persian TinyASR through local Reel Factory, manual correction, reviewed output, silence, cue placement, unchanged audio and source SHA. FAIL raw recognition of Atlas. Full RF10-C benchmark, native GUI and distribution review remain open.
 - [ ] RF10-C Compare pinned Telegram TinyASR fa and en-fa to Whisper on the exact same Windows fixtures; inspect mixed-language words, silence, 50 manually timed words, WER/CER, memory, full processing time and correction effort. Linux WASM feasibility and SRT smoke passed on two isolated single-word recordings and silence; not a benchmark. Review GPL obligations and select optional backend only if it meets criteria; no default or packaging changes.
