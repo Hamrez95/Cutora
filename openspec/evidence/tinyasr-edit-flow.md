@@ -78,3 +78,24 @@ Get-Content (Join-Path $env:TEMP 'cutora-tinyasr-ui-h4oFa3/native-dialog.log') -
 Get-FileHash "$batch/deliverable-01/reel.mp4"
 & .tools/runtime/ffmpeg/ffmpeg.exe -v error -xerror -i "$batch/deliverable-01/reel.mp4" -f null -
 ```
+
+## Windows desktop · short cue regression after #99
+
+An explicitly authorized local edit used three SHA-verified copies in a separate profile. No personal media, filenames, transcripts, screenshots or project paths are included here. The original Windows app produced a 19.32 s landscape timeline with three HEVC/AAC inputs at mixed frame rates. PASS cinematic grade, fade, local Persian TinyASR, revised subtitle appearance, cover choice, desktop confirmation and one final. Initial preview FAIL a single 40 ms word flashed before a 440 ms hesitation. Short prefixes now join the following phrase within a bounded gap. Isolated flashes gain reading time within adjacent cue and shot boundaries. PASS repeat with a 1640 ms first phrase. Reopened the existing batch through the UI after a driver selector error during review. The final revision retained all three cuts. No remote requests.
+
+PASS 483 video frames at 1920 × 1080, full video and audio decode, identical decoded preview and delivery PCM, matching source and copy SHA-256, cover decode and all 10 SRT and VTT timestamps compared with the cut-relative plan. NOT RUN word-level accuracy review, RF10-C, CD14, full suite or packaging. Rebuilt the original app without the local driver.
+
+First two test launches lacked rf-win and ghost-native respectively. The next run exposed two fixture path failures on Windows short temporary paths. Resolved the temporary directory in the synthetic fixtures, preserving the worker's strict source check. PASS all 16 tests with an isolated runtime.
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:CUTORA_REEL_ROOT=Join-Path $env:TEMP ('cutora-phrases-'+[guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:CUTORA_REEL_ROOT | Out-Null
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/rf-win -Destination $env:CUTORA_REEL_ROOT -Recurse
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/ghost-native -Destination $env:CUTORA_REEL_ROOT -Recurse
+$env:PATH=(Resolve-Path .tools/runtime/ffmpeg).Path+';'+$env:PATH
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_chatgpt.py
+git diff --check
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+```

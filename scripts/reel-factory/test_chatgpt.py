@@ -15,7 +15,7 @@ class StorySelectionTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from pathlib import Path
         with TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve(strict=True)
             inputs = []
             for fps, color in [(12, "black"), (30, "white")]:
                 file = root / f"{fps}.mp4"
@@ -40,7 +40,7 @@ class StorySelectionTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from pathlib import Path
         with TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve(strict=True)
             file = root / "motion.mp4"
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
                 "testsrc2=s=180x320:r=30:d=16", "-vf",
@@ -107,6 +107,14 @@ class StorySpeechTests(unittest.TestCase):
                 db.execute("UPDATE clips SET words='bad json'")
             db.close()
             self.assertIsNone(worker.cached_words("a", key))
+
+    def test_short_prefix_joins_without_crossing_pause_or_cut(self):
+        shot = dict(start=0, frames=75)
+        cues = worker.speech_phrases([(600, 640, "اول"), (1080, 2240, "شروع می‌کنیم"),
+                                      (2960, 3040, "پایان")], shot)
+        self.assertEqual(cues, [[600, 2240, "اول شروع می‌کنیم"], [2600, 3000, "پایان"]])
+        separate = worker.speech_phrases([(0, 40, "سلام"), (700, 1200, "دوباره")], shot)
+        self.assertEqual(separate, [[0, 400, "سلام"], [700, 1200, "دوباره"]])
 
     def test_partial_words_pause_and_exclusive_boundary(self):
         shot = dict(start=2, frames=50)
