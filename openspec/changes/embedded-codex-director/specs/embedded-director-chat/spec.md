@@ -80,3 +80,10 @@ The main Cutora app SHALL provide an obvious route from the content desk and vid
 #### Scenario: Creator selects multiple clips or uses advanced planning
 - **WHEN** more than one video is selected, or a creator deliberately chooses the advanced two-tag or manual Resolve flow
 - **THEN** retain the selected media context, distinguish one combined narrative from separate/three-reel workflows, and show additional controls only when requested.
+
+### Requirement: Fixed playable editing style samples
+The main app SHALL offer bundled, locally playable short original samples for each supported editing style, using the same illustrative scene for comparison. Sample playback and preset selection SHALL NOT call a model or start a render. Previewing the creator's own footage SHALL remain a separate explicit action.
+
+#### Scenario: Choose cinematic without spending tokens
+- **WHEN** a creator plays the cinematic sample and selects its style
+- **THEN** apply the local presentation preset without changing source ranges, captions, audio or overlays, and wait for an explicit build-preview action before rendering the selected footage.
