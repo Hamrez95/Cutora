@@ -32,13 +32,26 @@ export function shotWarning(shot: Story['shots'][number], duration?: number | nu
 }
 
 export function proposeStories(files: FolderMedia[], series: boolean, fa: boolean, tags: string[] = []): Story[] {
-  if (files.length < 2 || files.length > 12) throw Error(fa ? 'بین ۲ تا ۱۲ ویدیو انتخاب کن.' : 'Select 2–12 clips.');
+  if (files.length < (series ? 2 : 1) || files.length > 12) throw Error(fa ? (series ? 'بین ۲ تا ۱۲ ویدیو انتخاب کن.' : 'بین ۱ تا ۱۲ ویدیو انتخاب کن.') : (series ? 'Select 2–12 clips.' : 'Select 1–12 clips.'));
   const ids = files.map((_, i) => i);
   const draft = (title: string, sources: number[], part: Story['shots'][number]['part']): Story => ({
     title, aspect: 'portrait', color: 'natural', motion: 'cut', pace: 'normal', captions: false,
     shots: sources.map(source => ({ source, part, text: '' })),
   });
-  if (!series) return [draft(fa ? 'روایت مشترک' : 'Shared story', ids, 'all')];
+  if (!series) {
+    const single = files.length === 1;
+    const result = draft(single ? (fa ? 'تدوین ویدئو' : 'Video edit') : (fa ? 'روایت مشترک' : 'Shared story'), ids, 'all');
+    // A single short clip should not silently be trimmed to the default four-second shot.
+    const duration = files[0]?.duration;
+    if (single) {
+      const frames = duration != null && Number.isFinite(duration) ? Math.min(375, Math.floor(duration * 25)) : 0;
+      if (frames >= 38) {
+        result.shots[0].seconds = frames / 25;
+        if (duration != null && duration <= 15) result.shots[0].offset = 0;
+      }
+    }
+    return [result];
+  }
   const [a, b] = tags;
   const has = (i: number, tag: string) => files[i].labels.some(l => l.name === tag);
   if (tags.length !== 2 || !a || !b) throw Error(fa ? 'برای سه روایت، از هر دو تگ فیلم لازم است.' : 'Select clips from both tags.');
@@ -53,7 +66,7 @@ export function proposeStories(files: FolderMedia[], series: boolean, fa: boolea
 
 export function validateStories(value: unknown, count: number): Story[] {
   const fail = (): never => { throw Error('طرح روایت معتبر نیست.'); };
-  if (!Array.isArray(value) || ![1, 3].includes(value.length) || count < 2 || count > 12) return fail();
+  if (!Array.isArray(value) || ![1, 3].includes(value.length) || count < (value.length === 3 ? 2 : 1) || count > 12) return fail();
   const used = new Set<string>();
   const result = value.map((story: Story) => {
     if (!story || typeof story.title !== 'string' || !['portrait', 'landscape', 'square'].includes(story.aspect ?? 'portrait') || !story.title.trim() || story.title.length > 90 ||

@@ -1042,7 +1042,9 @@ def render_story(inputs, plan, target, height):
             video_out = "[concept]"
         output = Path(tmp) / "story.mp4"
         subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", video_out, "-map", "[a]",
-            "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
+            # concat emits a microsecond timebase. Force the reviewed 25 fps output so
+            # MP4 does not discard the final decoded frame via a shortened edit list.
+            "-r", "25", "-fps_mode", "cfr", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
             "-movflags", "+faststart", str(output)] + (
                 ["-map", "[comparison]", "-frames:v", "1", "-threads", "1", "comparison.jpg"]
                 if comparison else []), cwd=tmp, check=True, timeout=600)
@@ -1051,7 +1053,7 @@ def render_story(inputs, plan, target, height):
             "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], timeout=20))["streams"]
         expected = planned / 25
         if (len(durations) != 2 or not any(s["codec_type"] == "video" and
-                s.get("nb_frames") == str(planned) for s in durations)
+                s.get("nb_frames") == str(planned) and abs(float(s["duration"]) - expected) < .02 for s in durations)
                 or any(abs(float(s["duration"]) - expected) > .09 for s in durations)):
             raise NeedsReview("story-footage")
         for cut_info in plan["cuts"]:

@@ -1129,3 +1129,8 @@
   transition: none;
   transform: none !important;
 }
+
+.p-quick-start { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-block:12px; }
+.p-quick-start h2 { margin:0 0 6px; }
+.p-quick-start p { margin:0; max-width:54ch; }
+.p-manual-planning > summary { cursor:pointer; padding:12px; margin-block:8px; border:1px solid var(--s-line); border-radius:10px; font-weight:600; }

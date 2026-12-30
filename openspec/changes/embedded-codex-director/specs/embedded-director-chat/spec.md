@@ -68,3 +68,15 @@ The director SHALL diagnose source quality locally and suggest optional repairs 
 #### Scenario: Source is HDR or a look changes
 - **WHEN** the clip is HLG/PQ/10-bit or user adjusts only the grade parameters
 - **THEN** preserve native color unless a reviewed explicit conversion is approved, reuse source analysis/transcript and local cut without additional model inference, invalidate only changed preview approval.
+
+### Requirement: Simple first-clip production path
+The main Cutora app SHALL provide an obvious route from the content desk and video library to local content production with one or more explicitly selected clips. Advanced configuration and manual Resolve planning SHALL be optional. Local editing SHALL not require a provider account or model selection. Status and history SHALL NOT cover media selection controls. Show actual source ranges and the supported shot duration bound; no final export without explicit preview approval.
+
+#### Scenario: Creator starts from a single library video
+- **WHEN** the creator opens the content desk, chooses video selection, and selects one available video (or uses its dedicated edit button)
+- **THEN** show the selected source and editable local draft immediately, with a clear build-preview action, optional caption/color/layout controls and no required brief form or login; an available short clip uses its full supported range, and a longer clip shows the editable per-cut bound.
+- **AND** queue exactly the selected source identity, preserve it across incidental refreshes, keep the draft available on a queue error, show preview status without obscuring the library, and expose explicit approval of the preview before final output.
+
+#### Scenario: Creator selects multiple clips or uses advanced planning
+- **WHEN** more than one video is selected, or a creator deliberately chooses the advanced two-tag or manual Resolve flow
+- **THEN** retain the selected media context, distinguish one combined narrative from separate/three-reel workflows, and show additional controls only when requested.

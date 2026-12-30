@@ -34,9 +34,11 @@ import "./production.css";
 export default function ProductionStudio({
   mode,
   search,
+  onQuickStart,
 }: {
   mode: "desk" | "calendar";
   search: string;
+  onQuickStart?: () => void;
 }) {
   const { text: t, number } = useLanguage();
   const [docs, setDocs] = useState<Production[]>([]);
@@ -464,6 +466,12 @@ export default function ProductionStudio({
         </>
       ) : (
         <>
+          {onQuickStart && <section className="p-panel p-quick-start">
+            <div><h2>{t('از یک ویدئو شروع کن', 'Start with a video')}</h2>
+              <p>{t('یک یا چند کلیپ انتخاب کن، پیش‌نمایش بگیر و خروجی را تأیید کن. نیازی به ساخت پرونده یا پرکردن فرم نیست.', 'Pick one or more clips, preview and approve the export. No project form required.')}</p></div>
+            <button className="s-button s-primary" onClick={onQuickStart}><Clapperboard size={20}/>{t('انتخاب ویدئو و شروع تدوین', 'Select video and start editing')}</button>
+          </section>}
+          <details className="p-manual-planning" open={!onQuickStart}><summary>{t('برنامه‌ریزی پیشرفته و تدوین در Resolve', 'Advanced planning and Resolve editing')}</summary>
           <section className="p-create-grid">
             {productionFormats.map((f, i) => (
               <button
@@ -484,6 +492,7 @@ export default function ProductionStudio({
               </button>
             ))}
           </section>
+          </details>
           <div className="p-toolbar">
             <h2>
               {t("محتواهای من", "My content")}{" "}
@@ -513,8 +522,8 @@ export default function ProductionStudio({
               </h2>
               <p>
                 {t(
-                  "یکی از فرمت‌های بالا رو انتخاب کن و فیلم‌هات رو بیار.",
-                  "Choose a format above, then select your footage.",
+                  "برای تدوین سریع، انتخاب ویدئو را بزن. برای برنامه‌ریزی دستی، بخش پیشرفته را باز کن.",
+                  "Select video for quick editing, or open advanced planning for a manual project.",
                 )}
               </p>
             </div>

@@ -1912,3 +1912,21 @@
 .s-gap-option p { margin-block: 6px; }
 .s-gap-row { margin-block: 10px; }
 .s-gap-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 6px; }
+
+/* The clip grid must never sit underneath a persistent batch overlay. */
+.s-grid-row { height: 320px; }
+.s-card-edit { display: flex; justify-content: center; align-items: center; gap: 6px; width: calc(100% - 20px); margin: 7px 10px 0; padding: 6px 8px; border: 1px solid var(--s-line); border-radius: 9px; color: var(--s-text); background: var(--s-tint); font: inherit; font-size: 12px; font-weight: 700; }
+.s-card-edit:disabled { opacity: .5; cursor: not-allowed; }
+.s-edit-clip { width: 100%; margin-block: 4px 10px; }
+.s-home-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.s-browser > .s-production-selection { position: static; transform: none; width: 100%; max-width: 100%; flex: none; max-height: 28%; margin-block: 6px; box-shadow: none; }
+.s-browser > .s-reel-batch { position: static; width: 100%; max-height: none; flex: none; margin-block: 6px 0; box-shadow: none; }
+.s-browser > .s-reel-batch.is-expanded { max-height: min(45vh, 60%); }
+.s-browser > .s-reel-batch.is-expanded:has(.s-reel-inline-preview) { max-height: min(70vh, 75%); }
+.s-reel-batch > .s-selection { padding: 5px 8px; }
+.s-advanced-actions, .s-story-advanced { border: 1px solid var(--s-line); border-radius: 10px; padding: 8px 10px; background: var(--s-surface); }
+.s-advanced-actions summary, .s-story-advanced summary { cursor: pointer; font-weight: 600; }
+.s-advanced-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+.s-story-advanced[open] > summary { margin-bottom: 10px; }
+.s-quick-steps, .s-quick-summary { color: var(--s-text); background: var(--s-tint); border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+.s-story-actions > .s-primary { min-width: 10rem; }

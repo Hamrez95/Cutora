@@ -448,7 +448,7 @@ export function StudioApp() {
             key={screen}
             className={`s-content ${screen === 'library' || screen === 'tags' ? 's-content--browser' : ''}`}
           >
-            {(screen === 'production' || screen === 'calendar') && <Suspense fallback={<p>{t('در حال آماده‌شدن…','Loading…')}</p>}><ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch}/></Suspense>}
+            {(screen === 'production' || screen === 'calendar') && <Suspense fallback={<p>{t('در حال آماده‌شدن…','Loading…')}</p>}><ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch} onQuickStart={() => { setFolder(null); setTags([]); setSearch(''); setScreen('library'); }}/></Suspense>}
             {screen !== 'production' && screen !== 'calendar' && <header className="s-page-heading">
               <div>
                 {screen === 'library' && (
@@ -493,10 +493,10 @@ export function StudioApp() {
               </div>
               <div>
                 {screen === 'home' ? (
-                  <button className="s-button s-primary" onClick={() => openCreate()}>
-                    <Plus size={20} />
-                    {t('کتابخانه جدید', 'New library')}
-                  </button>
+                  <div className="s-home-actions">
+                    {folders.length > 0 && <button className="s-button s-primary" onClick={() => { setFolder(null); setSearch(''); setScreen('library'); }}><Clapperboard size={20}/>{t('شروع تولید محتوا', 'Start creating content')}</button>}
+                    <button className="s-button" onClick={() => openCreate()}><Plus size={20}/>{t('کتابخانه جدید', 'New library')}</button>
+                  </div>
                 ) : screen === 'tags' ? (
                   <button
                     className="s-button"

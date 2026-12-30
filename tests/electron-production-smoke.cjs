@@ -116,10 +116,12 @@ app
       if (action === "listFolderMedia") return studio.list(a[0]);
       if (action === "folderDays") return [];
       if (action === "sendToReelFactory") {
-        reelBatch = await reels.enqueue(a[0], (folderId, assetId) => studio.location(folderId, assetId));
+        if (a[1] !== undefined) throw new Error('Synthetic local smoke must not request a model');
+        reelBatch = await reels.enqueue(a[0], (folderId, assetId) => studio.location(folderId, assetId), undefined, a[2], a[3]);
         return reelBatch;
       }
       if (action === "reelFactoryStatus") return reels.status(a[0]);
+      if (action === "prepareReelFactoryPreview") return {url:require("node:url").pathToFileURL(await reels.preview(...a)).href,token:randomUUID()};
       if (action === "approveReelFactoryPreview") return reels.approve(a[0], a[1]);
       if (action === "folderThumbnail") {
         const png = await fs.readFile(path.join(root, "fixture.png"));
@@ -308,10 +310,12 @@ app
     if(!(await fs.stat(video)).isFile())throw new Error('Old source was altered');
     results.push('folder-edit-path-picker-cancel-save-real-rescan');
     if (process.env.CUTORA_REEL_FACTORY_SMOKE === '1') {
-      const fixture = path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory', 'fixture');
       const tagged = path.join(root, 'tagged');
       await fs.mkdir(tagged);
-      for (const name of ['synthetic-persian.mp4', 'silent.mp4']) await fs.copyFile(path.join(fixture, name), path.join(tagged, name));
+      const clip = path.join(tagged, 'single-silent.mp4');
+      await fs.copyFile(video, clip);
+      const sha = bytes => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+      const sourceHash = sha(await fs.readFile(clip));
       const reelFolder = await studio.create('Reel Factory fixtures', 'mint', tagged);
       await studio.scan(reelFolder.id);
       await studio.waitUntilIdle();
@@ -319,12 +323,13 @@ app
       for (const asset of page.items) {
         await catalog.request('add-asset-label', { assetId: asset.assetId, name: 'کاشی‌کاری آزمایشی', kind: 'topic' });
       }
-      await js("localStorage.setItem('cutora-locale', 'fa')");
+      await js("localStorage.setItem('cutora-locale', 'fa');localStorage.removeItem('cutora-reel-factory-batch')");
       await win.loadFile(path.resolve('.vite/production-ui/tests/production-ui.html'), { query: { 'reel-factory': '1' } });
-      await until("document.querySelectorAll('.s-media-card').length===2");
-      await click('انتخاب همه');
-      await click('ارسال به ریل فکتوری');
-      await until("!!document.querySelector('.s-reel-batch')");
+      await until("document.querySelectorAll('.s-media-card').length===1");
+      await js("document.querySelector('.s-card-check').click()");
+      await click('شروع تولید محتوا');
+      await until("!!document.querySelector('dialog[open]')");
+      await click('ساخت پیش‌نمایش');
       const waitFor = async (condition) => {
         const stop = Date.now() + 180000;
         while (Date.now() < stop) {
@@ -333,20 +338,21 @@ app
         }
         throw new Error('Reel batch timed out: ' + JSON.stringify(await reels.status(reelBatch.id)));
       };
-      await waitFor("document.querySelector('.s-reel-batch')?.textContent.includes('گفتار پیدا نشد') && document.querySelector('.s-reel-batch')?.textContent.includes('پخش پیش‌نمایش')");
-      await click('تأیید و رندر نهایی');
-      await waitFor("!document.querySelector('.s-reel-batch')?.textContent.includes('پخش پیش‌نمایش') && !document.querySelector('.s-reel-batch')?.textContent.includes('در حال رندر نهایی')");
-      const complete = await reels.status(reelBatch.id);
-      if (complete.items.length !== 2 || !complete.items.some((item) => item.state === 'delivered') ||
-        !complete.items.some((item) => item.reason === 'no-speech')) throw new Error(JSON.stringify(complete));
+      await waitFor("document.querySelector('.s-reel-batch')?.textContent.includes('دیدن پیش‌نمایش و تأیید')");
       const directory = await reels.directory(reelBatch.id);
-      const delivered = complete.items.findIndex((item) => item.state === 'delivered') + 1;
-      const output = path.join(directory, 'deliverable-' + String(delivered).padStart(2, '0'));
-      for (const name of ['reel.mp4', 'cover.png', 'subtitles.srt', 'title.txt', 'caption.txt']) {
+      const output = path.join(directory, 'deliverable-01');
+      if (await fs.stat(output).then(()=>true,()=>false)) throw new Error('Output before approval');
+      await click('دیدن پیش‌نمایش و تأیید');
+      await waitFor("document.querySelector('.s-reel-inline-preview video')?.readyState>=1");
+      await click('تأیید و خروجی همین نسخه');
+      await waitFor("document.querySelector('.s-reel-batch')?.textContent.includes('۱ خروجی نهایی')");
+      const complete = await reels.status(reelBatch.id);
+      if (complete.items.length !== 1 || complete.items[0].state !== 'delivered' || complete.items[0].modelRequests !== 0) throw new Error(JSON.stringify(complete));
+      for (const name of ['reel.mp4', 'cover.png', 'story.json']) {
         if (!(await fs.stat(path.join(output, name))).size) throw new Error('Missing output: ' + name);
       }
-      console.log('Reel batch:', reelBatch.id);
-      results.push('filtered-two-video-reel-batch-preview-and-final');
+      if (sourceHash !== sha(await fs.readFile(clip))) throw new Error('Original changed');
+      results.push('single-tagged-video-local-preview-and-approved-final');
     }
     const overflow = await js(
       "document.documentElement.scrollWidth>window.innerWidth+1",

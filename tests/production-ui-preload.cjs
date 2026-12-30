@@ -23,7 +23,7 @@ const methods = [
   "releaseMediaPlayback",
   "getMediaAnalysis", "analyzeMedia", "exportMotionTitle",
   "getSnapshot", "listStudioJobs", "updateFolder", "chooseFolderRoot",
-  "folderDays", "sendToReelFactory", "reelFactoryStatus", "approveReelFactoryPreview",
+  "folderDays", "sendToReelFactory", "reelFactoryStatus", "prepareReelFactoryPreview", "approveReelFactoryPreview",
 ];
 contextBridge.exposeInMainWorld(
   "cutora",
