@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { editStyles, matchingStyle, stylePatch, suggestedLook, suggestedRhythm, type EditStyle } from '../src/shared/edit-style';
+import { editStyles, matchingStyle, stylePatch, stylePresentation, suggestedLook, suggestedRhythm, type EditStyle } from '../src/shared/edit-style';
 import { preset } from '../src/shared/story-look';
 import type { Story } from '../src/shared/reel-story';
 
@@ -25,4 +25,12 @@ it('shortens only on explicit application, preserving offsets and shorter cuts',
   expect(draft.shots[0].seconds).toBe(8);
   expect(suggestedRhythm({...draft,...patch})).toBeUndefined();
   expect(suggestedRhythm({...draft,shots:[{source:0,part:'all',text:''}]})).toBeUndefined();
+});
+
+it('applies a caption look without changing existing grades, audio or manual trims',()=>{
+  const story: Story = {...original, color:'natural', speech:true, speechEngine:'tinyasr-fa'};
+  const patch = stylePresentation('cinematic',story);
+  expect(patch).toEqual({style:'cinema'});
+  expect({...story,...patch}).toMatchObject({grade:story.grade,shots:story.shots,speechEngine:'tinyasr-fa'});
+  expect(stylePresentation('warm',{...story,grade:undefined})).toMatchObject({style:'box',grade:{look:'warm-home'}});
 });

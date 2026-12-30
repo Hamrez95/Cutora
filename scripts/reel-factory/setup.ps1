@@ -62,4 +62,5 @@ if ((Get-FileHash -LiteralPath $whisper).Hash.ToLowerInvariant() -ne '3e30592150
 }
 & $python -X utf8 (Join-Path $PSScriptRoot 'patch-runtime.py') $runtime
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'worker.py') -Destination (Join-Path $runtime 'cutora-worker.py') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tinyasr.mjs') -Destination (Join-Path $runtime 'tinyasr.mjs') -Force
 Write-Output 'Reel Factory local runtime installed.'

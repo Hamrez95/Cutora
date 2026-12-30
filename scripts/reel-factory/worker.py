@@ -673,6 +673,8 @@ def story_plan(inputs, spec, locked=None):
         raise NeedsReview("story-footage")
     if type(spec.get("speech", False)) is not bool or (spec.get("speech") and spec["captions"]):
         raise NeedsReview("story-footage")
+    if "speechEngine" in spec and (not spec.get("speech") or spec["speechEngine"] != "tinyasr-fa"):
+        raise NeedsReview("story-asr")
     if spec.get("aspect", "portrait") not in ("portrait", "landscape", "square"):
         raise NeedsReview("story-footage")
     cuts = []
@@ -780,11 +782,17 @@ def speech_phrases(words, cut_info):
         word = word.strip()
         if start >= end or not word:
             continue
-        if cues and start - cues[-1][1] <= 350 and end - cues[-1][0] <= 2400 and len(cues[-1][2] + word) < 26:
+        # Keep a very short trailing word with its phrase instead of flashing
+        # a one-frame subtitle. Never bridge a pause or change source times.
+        max_chars = 36 if end - start < 320 else 26
+        if cues and start - cues[-1][1] <= 350 and end - cues[-1][0] <= 2400 and len(cues[-1][2] + " " + word) <= max_chars:
             cues[-1][1] = max(end, cues[-1][1])
             cues[-1][2] += " " + word
         else:
-            cues.append([start, end, word])
+            if cues and start < cues[-1][1]:
+                start = cues[-1][1]
+            if end > start:
+                cues.append([start, end, word])
     return cues
 
 
@@ -859,6 +867,38 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             for start, end, _ in cues)
 
 
+def tinyasr_words(pcm, offset):
+    """Only the selected cut's PCM crosses this process boundary."""
+    helper = Path(__file__).with_name("tinyasr.mjs")
+    models = ROOT / "tinyasr"
+    if (models.is_symlink() or models.is_junction() or helper.is_symlink()
+            or not helper.is_file() or helper.stat().st_size > 65536
+            or hashlib.sha256(helper.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            != "2078e49019aa7739b2df33716bdae243a233b9a837e48e5279cf584b36fcc5d6"):
+        raise NeedsReview("tinyasr-unavailable")
+    node = shutil.which("node.exe" if os.name == "nt" else "node")
+    if not node or not Path(node).is_absolute() or Path(node).parent == ROOT:
+        raise NeedsReview("tinyasr-unavailable")
+    env = {k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "WINDIR") if k in os.environ}
+    result = subprocess.run([node, str(helper), str(models)], input=pcm, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, env=env, timeout=60, check=True)
+    if len(result.stdout) > 256 * 1024:
+        raise NeedsReview("tinyasr-unavailable")
+    words = json.loads(result.stdout)
+    if not isinstance(words, list) or len(words) > 1024:
+        raise NeedsReview("tinyasr-unavailable")
+    previous = -1
+    output = []
+    for start, end, word in words:
+        if (type(start) is not int or type(end) is not int or not 0 <= start < end <= len(pcm) // 64 + 40
+                or start < previous or not isinstance(word, str) or not word.strip() or len(word) > 64
+                or re.search(r"[{}<>\\\x00-\x1f]", word)):
+            raise NeedsReview("tinyasr-unavailable")
+        previous = start
+        output.append((offset + start, offset + end, word))
+    return output
+
+
 def cached_words(owner, key, words=None):
     """Bounded local cache. Changing the ASR recipe must change its namespace."""
     if not isinstance(owner, str) or not re.fullmatch(r"[a-z0-9_-]{1,64}", owner):
@@ -895,30 +935,36 @@ def cached_words(owner, key, words=None):
 
 def story_speech(inputs, plan, cache, get_model, owner=None):
     speech = {}
+    tiny = plan.get("spec", {}).get("speechEngine") == "tinyasr-fa"
     for n, shot in enumerate(plan["cuts"]):
         if not shot["audio"] or plan.get("spec",{}).get("audioSource") not in (None,shot.get("source")):
             continue
         source = verify_source(inputs[shot["source"]])
         key = (shot["sha256"], shot["start"], shot["frames"])
+        if tiny:
+            key = ("tinyasr-fa-88dce8f9-context500-v1", *key)
         if key not in cache:
             previous = cached_words(owner, key)
             if previous is not None:
                 cache[key] = previous
         if key not in cache:
             try:
-                import numpy as np
                 # Bounded context permits clipping partial edge words, even on long originals.
                 offset = max(0, round(shot["start"] * 1000) - 500)
                 pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(offset / 1000),
                     "-i", str(source), "-t", str(shot["length"] + 1), "-map", "0:a:0", "-ar", "16000",
-                    "-ac", "1", "-f", "s16le", "-"], timeout=45)
-                segments, _ = get_model().transcribe(np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768,
-                    language="fa", word_timestamps=True, beam_size=3, vad_filter=True)
-                cache[key] = [(offset + round(w.start * 1000), offset + round(w.end * 1000), w.word)
-                              for segment in segments for w in segment.words or []]
+                    "-ac", "1", "-f", "f32le" if tiny else "s16le", "-"], timeout=45)
+                if tiny:
+                    cache[key] = tinyasr_words(pcm, offset)
+                else:
+                    import numpy as np
+                    segments, _ = get_model().transcribe(np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768,
+                        language="fa", word_timestamps=True, beam_size=3, vad_filter=True)
+                    cache[key] = [(offset + round(w.start * 1000), offset + round(w.end * 1000), w.word)
+                                  for segment in segments for w in segment.words or []]
                 cached_words(owner, key, cache[key])
             except Exception as error:
-                raise NeedsReview("story-asr") from error
+                raise NeedsReview("tinyasr-unavailable" if tiny else "story-asr") from error
         speech[str(n)] = speech_phrases(cache[key], shot)
     if not any(speech.values()):
         raise NeedsReview("no-speech")

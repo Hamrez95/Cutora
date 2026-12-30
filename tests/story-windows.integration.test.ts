@@ -218,6 +218,8 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
     throw Error('Use an isolated test runtime and a synthetic speech clip');
   const dir = await mkdtemp(path.join(root, 'speech-'));
   const ffmpeg = path.resolve('.tools/runtime/ffmpeg/ffmpeg.exe');
+  const tiny = process.env.CUTORA_TINYASR_TEST === '1';
+  if (tiny) expect(await digest(synthetic)).toBe('7a5b5086c137e49c40dee944aee500f8ffc2ee53434eb0d6c9c8cee4a6fdbb92');
   await copyFile(synthetic, path.join(dir, 'speech.mp4'));
   await run(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'color=blue:s=360x640:r=25:d=2', path.join(dir, 'silent.mp4')]);
   const folderId = randomUUID();
@@ -229,6 +231,7 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   const batch = await factory.enqueue(inputs.map(({ assetId }) => ({ folderId, assetId })),
     async (_, id) => inputs.find(input => input.assetId === id)!, undefined, 'default', [{
       title: 'کاشی', pace: 'normal', color: 'natural', motion: 'fade', captions: false, speech: true, smart: true,
+      ...(tiny ? {speechEngine:'tinyasr-fa',style:'cinema'} : {}),
       shots: [0, 1].map(source => ({ source, part: 'all', text: '', seconds: source ? 6 : 2 })),
     }]);
   async function wait(id: string, state: string) {
@@ -246,7 +249,14 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   const hash = await digest(original);
   const { cues, hash: source } = await factory.readStorySpeech(batch.id, 0);
   expect(cues[0].startMs).toBeGreaterThanOrEqual(2000);
-  const phrases = ['کاشی Atlas 60 رو انتخاب', 'کردیم', 'بعد نوبت نصب رسید'];
+  if (tiny) {
+    expect((await factory.readStorySpeech(batch.id, 0)).style).toBe('cinema');
+    expect(cues.length).toBe(2);
+    expect(cues.every(cue=>cue.endMs-cue.startMs>=320)).toBe(true);
+    console.log('TinyASR fixture', batch.id, cues);
+  }
+  const phrases = tiny ? ['کاشی Atlas 60 رو انتخاب کردیم', 'بعد نوبت نصب رسید']
+    : ['کاشی Atlas 60 رو انتخاب', 'کردیم', 'بعد نوبت نصب رسید'];
   const texts = cues.map((cue, i) => phrases[i] ?? cue.text);
   await expect(factory.reviseStorySpeech(batch.id, 0, 'old', texts)).rejects.toThrow();
   await expect(factory.reviseStorySpeech(batch.id, 0, source, [])).rejects.toThrow();
@@ -270,10 +280,13 @@ it.skipIf(!root || !synthetic)('corrects recognized speech without changing the 
   expect((await factory.readStorySpeech(revised.id, 0)).cues).toEqual(cues.map((cue, i) => ({ ...cue, text: texts[i] })));
   expect(await digest(await factory.preview(revised.id, 0))).not.toBe(hash);
   expect(await digest(original)).toBe(hash);
-  await factory.approve(revised.id, 0);
+  const version = await factory.reviewVersion(revised.id, 0);
+  await factory.approve(revised.id, 0, undefined, undefined, version.version);
+  if (tiny) console.log('Reviewed TinyASR batch', revised.id);
   await wait(revised.id, 'delivered');
   expect((await factory.status(batch.id)).items[0].state).toBe('preview-ready');
   const output = path.join(await factory.directory(revised.id), 'deliverable-01', 'reel.mp4');
+  expect(await factory.deliveryFolder({id:revised.id,index:0})).toBe(path.dirname(output));
   await run(ffmpeg, ['-v', 'error', '-xerror', '-i', output, '-f', 'null', '-']);
   const pcm = async (file: string) => (await run(ffmpeg, ['-v', 'error', '-xerror', '-i', file,
     '-map', '0:a:0', '-f', 's16le', '-'], { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024 })).stdout;

@@ -36,6 +36,7 @@ beforeEach(async()=>{
     onStudioProgress:()=>()=>{}, onImportProgress:()=>()=>{}, onTransferProgress:()=>()=>{}, onBackupProgress:()=>()=>{},
     folderThumbnail:async()=>({state:'missing'}), folderPlayback:async()=>({url:'about:blank',token:'clip'}),
     releaseMediaPlayback:async()=>{}, getMediaAnalysis:async()=>null,
+    tinyAsrInstalled:async()=>true,
     sendToReelFactory:send, connectChatGPT:signIn, reelFactoryStatus:async()=>ready,
     readStorySpeech:async()=>({ title:'Video edit', frames:75, cues:[], hash:'fixture' }),
     prepareReelFactoryPreview:async()=>({url:'about:blank',token:'preview'}), approveReelFactoryPreview:approve,
@@ -70,7 +71,6 @@ it('starts from the real content desk, chooses one video, previews and exports o
   expect(send.mock.calls[0][3][0].shots[0]).toMatchObject({source:0,offset:0,seconds:3});
   expect(signIn).not.toHaveBeenCalled();
   expect(approve).not.toHaveBeenCalled();
-  await click(button('Review preview & approve'));
   await wait(()=>button('Approve and export this version'));
   await click(button('Cover, color and copy'));
   await wait(()=>document.querySelector('.cd-cover video'));
@@ -183,4 +183,36 @@ it('saves and restores a local conversation without queuing a preview or export'
   expect(send).not.toHaveBeenCalled();
   expect(approve).not.toHaveBeenCalled();
   expect(signIn).not.toHaveBeenCalled();
+});
+
+it('offers Telegram captions only when installed and keeps rendering explicit',async()=>{
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Edit first.mp4"]'));
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Edit first.mp4"]'));
+  const option=document.querySelector<HTMLOptionElement>('option[value="tinyasr-fa"]')!;
+  await wait(()=>!option.disabled);
+  const select=option.closest('select')!;
+  await act(async()=>{
+    select.value='tinyasr-fa';
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  expect(send).not.toHaveBeenCalled();
+  await click(button('Build preview'));
+  expect(send.mock.calls[0][3][0]).toMatchObject({speech:true,speechEngine:'tinyasr-fa',captions:false});
+  expect(signIn).not.toHaveBeenCalled();
+  expect(approve).not.toHaveBeenCalled();
+});
+
+it('does not start a render while selecting an unavailable speech engine',async()=>{
+  Object.assign(window.cutora,{tinyAsrInstalled:async()=>false});
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Edit first.mp4"]'));
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Edit first.mp4"]'));
+  const option=document.querySelector<HTMLOptionElement>('option[value="tinyasr-fa"]')!;
+  await wait(()=>option.textContent?.includes('setup required'));
+  expect(option.disabled).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+  expect(approve).not.toHaveBeenCalled();
 });

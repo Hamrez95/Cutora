@@ -1946,5 +1946,10 @@
 .s-style-play span { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); border-radius:50%; padding:10px 13px; background:#17283abb; color:white; }
 .s-style-cards .s-button { white-space:normal; height:auto; min-height:36px; padding:6px; justify-content:center; font-size:12px; }
 .s-style-play img { display:block; width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:8px; }
-.s-style-options { display:flex; flex-wrap:wrap; align-items:start; gap:8px; margin:10px 0; }
+.s-style-options { margin-block: 8px; }
+.s-style-options summary { cursor: pointer; font-weight: 600; }
+.s-style-options[open] > :not(summary) { margin-block-start: 8px; }
+.s-story-grid > fieldset > bdi { overflow-wrap: anywhere; }
+.s-story-grid .s-story-advanced > summary { cursor: pointer; }
+.s-story-grid .s-story-advanced > label { margin-block: 8px; }
 .s-style-options > div { display:grid; gap:4px; }

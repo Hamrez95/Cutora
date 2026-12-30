@@ -2,7 +2,17 @@
 
 Candidate added 2026-12-29. Official [TelegramMessenger model card](https://huggingface.co/TelegramMessenger/TinyASR), [Rust / C / WASM library](https://github.com/dkaraush/tinyasr). The publisher reports Persian-only pack 34.2 MiB and per-word timestamps. English/Persian combined pack is about 30 MB decimal; a recognition session still selects one language, so code-switch accuracy is an experiment, not an asserted feature. Publisher-reported FLEURS Persian WER 5.5%, Common Voice 17 WER 11.7%; not measured by Cutora, no conclusion about superiority to Whisper.
 
-**Distribution gate:** GPL-3.0-or-later with app-store exception; publisher asks distributed applications using the library/models to release source. This isolated private development probe does not bundle them or change the app/license. Review actual license and distribution design before any shipping/integration or public release. Keep artifacts outside Git; no cloud, no account, no private upload. Current Whisper production backend unchanged.
+**Distribution gate:** GPL-3.0-or-later with app-store exception; publisher asks distributed applications using the library/models to release source. This isolated private development probe does not bundle them or change the app/license. Review actual license and distribution design before any shipping/integration or public release. Keep artifacts outside Git; no cloud, no account, no private upload. Whisper remains available for the original local flow.
+
+## Optional Persian engine in Reel Factory
+
+For an existing Windows Reel Factory runtime with Node 22.17+ use the explicit setup command below. The setup validates the three pinned artifacts in a separate staging folder and publishes only a fully verified pack. Use the optional -SourceDirectory parameter for previously downloaded files. The new worker and tinyasr.mjs must be adjacent. For the main app, open a story and select Telegram TinyASR from Captions. Missing files disable the option. The runtime repeats the hash checks before decoding. Whisper remains the default speech engine. No model download occurs during editing.
+
+```powershell
+& scripts/reel-factory/install-tinyasr.ps1
+```
+
+The [pinned revision](https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/README.md) states GPL-3.0-or-later with a store exception. The [current publisher model card](https://huggingface.co/TelegramMessenger/TinyASR) describes a later Apache-2.0 release. Keep the pinned binaries external and review the exact revision before distribution. See [Windows evidence](../evidence/tinyasr-edit-flow.md).
 
 ## Pin and download only the small artifacts needed
 Source commit `8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0`; HF revision `fd84d0d9d53869464859e521b7e783ddae89f056`. The probe enforces exact SHA-256; official LFS OIDs checked.

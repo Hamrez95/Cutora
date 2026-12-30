@@ -181,6 +181,18 @@ export function MediaBrowser({
     return () => { active = false; clearInterval(timer); };
   }, [reelBatchId]);
   const [reelPreviewIndex, setReelPreviewIndex] = useState<number | null>(null);
+  const pendingPreview = useRef<string | undefined>(undefined);
+  const singleState = reelBatch?.items.length === 1 ? reelBatch.items[0].state : undefined;
+  useEffect(() => {
+    if (!reelBatchId || pendingPreview.current !== reelBatchId) return;
+    if (!batchExpanded || historyOpen || singleState === 'failed' || singleState === 'needs-review') {
+      pendingPreview.current = undefined;
+    } else if (singleState === 'preview-ready') {
+      pendingPreview.current = undefined;
+      setComparisonStyle(undefined);
+      setReelPreviewIndex(0);
+    }
+  }, [reelBatchId, singleState, batchExpanded, historyOpen]);
   const [reelPlayback, setReelPlayback] = useState<{ key: string; token: string; url: string } | null>(null);
   const [failedPlayback, setFailedPlayback] = useState<string>();
   const [comparisonStyle, setComparisonStyle] = useState<ReelComparisonStyle>();
@@ -422,6 +434,7 @@ export function MediaBrowser({
     try {
       const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title } : undefined);
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
+      pendingPreview.current = batch.id;
       setReelBatch(batch);
       setComparisonStyle(undefined);
       setReelPreviewIndex(null);
@@ -441,6 +454,17 @@ export function MediaBrowser({
   const [lastDraft, setLastDraft] = useState<{ key: string; batchId: string; sources: FolderMedia[]; stories: Story[]; messages: DirectorMessage[] } | null>(null);
   const [drafts, setDrafts] = useState<Story[] | null>(null);
   const [draftSources, setDraftSources] = useState<FolderMedia[]>([]);
+  const [hasTinyAsr, setHasTinyAsr] = useState<boolean>();
+  const editing = !!drafts;
+  useEffect(() => {
+    if (!editing) return;
+    let active = true;
+    setHasTinyAsr(undefined);
+    void window.cutora.tinyAsrInstalled().then(value => {
+      if (active) setHasTinyAsr(value);
+    }, () => { if (active) setHasTinyAsr(false); });
+    return () => { active = false; };
+  }, [editing]);
   const draftKey = pickedVideos.map(v => `${v.folderId}:${v.assetId}`).join(',');
   const enqueueLock = useRef(false);
   const [savedDrafts, setSavedDrafts] = useState<Awaited<ReturnType<typeof window.cutora.listDirectorDrafts>>>();
@@ -485,6 +509,7 @@ export function MediaBrowser({
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       if (stories) setLastDraft({key: sources.map(v => `${v.folderId}:${v.assetId}`).join(','), batchId:batch.id, sources, stories, messages});
       setDrafts(null);
+      pendingPreview.current = stories?.length === 1 ? batch.id : undefined;
       setReelBatch(batch);
       setReelPreviewIndex(null);
       setHistoryOpen(false);
@@ -657,48 +682,66 @@ export function MediaBrowser({
           </div>)}
         </div>
         <button className="s-button" disabled={reviewBusy || !review.title.trim() || (review.presentation?.social?.coverFrame??10) >= review.frames || review.texts.some(v => !v.trim() || v.length > 80) ||
-          !review.edited && review.style === review.initialStyle && review.texts.every((v, i) => v.trim() === review.cues[i].text)} onClick={() => void submitSpeech()}>
-          {reviewBusy ? t('در حال ثبت…', 'Saving…') : t('ساخت پیش‌نمایش اصلاح‌شده', 'Create revised preview')}
+          (!review.cues.length && !review.edited)} onClick={() => void submitSpeech()}>
+          {reviewBusy ? t('در حال ثبت…', 'Saving…') : review.cues.length && !review.edited && review.style === review.initialStyle && review.texts.every((v, i) => v.trim() === review.cues[i].text)
+            ? t('تأیید متن و ساخت پیش‌نمایش بازبینی‌شده', 'Confirm captions and build reviewed preview')
+            : t('ساخت پیش‌نمایش اصلاح‌شده', 'Create revised preview')}
         </button>
       </Modal>}
       {drafts && <Modal wide title={t('آماده‌سازی محتوا', 'Prepare content')} onClose={() => { if (!sendingReels) setDrafts(null); }}>
-        <p className="s-quick-steps">{t('۱. انتخاب ویدئو  ✓    ۲. تنظیم و پیش‌نمایش    ۳. تأیید و خروجی', '1. Select clips ✓    2. Edit & preview    3. Approve & export')}</p>
+        <p className="s-quick-steps">{t('سبک را انتخاب کن، پیش‌نمایش را ببین و خروجی را تأیید کن.', 'Choose a style, preview, then approve the export.')}</p>
         <p>{drafts.length === 3
           ? t('دو روایت اول از نیمهٔ اول ویدیوها ساخته می‌شوند. جمع‌بندی از نیمهٔ دوم استفاده می‌کند.',
               'The first two stories use the first halves. The recap uses the second halves.')
-          : t('با تنظیمات پیش‌فرض شروع کن یا ظاهر و زمان را تغییر بده. صدای اصلی حفظ می‌شود؛ هیچ خروجی نهایی بدون تأیید ساخته نمی‌شود.',
-              'Start with defaults or adjust the look and timing. Original audio is retained; no final export without approval.')}</p>
+          : t('صدای اصلی حفظ می‌شود. هر نما تا ۱۵ ثانیه است.', 'Original audio is retained. Each shot is up to 15 seconds.')}</p>
         <div className="s-quick-summary" role="status">{number(draftSources.length)} {t('ویدئو انتخاب شده · پردازش محلی، بدون نیاز به ورود', 'selected videos · local editing, no sign-in required')}</div>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
-              <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
+              <bdi>{draft.shots.map(s => draftSources[s.source]?.fileName).join(' · ')}</bdi>
               <label>{t('قاب', 'Frame')}
                 <select disabled={draft.audioSource!==undefined} value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
                 </select>
               </label>
               <label>{t('زیرنویس', 'Captions')}
-                <select value={draft.speech ? 'speech' : draft.captions ? 'labels' : 'off'}
-                  onChange={e => change({speech:e.target.value === 'speech', captions:e.target.value === 'labels'})}>
+                <select value={draft.speech ? draft.speechEngine ?? 'speech' : draft.captions ? 'labels' : 'off'}
+                  onChange={e => {
+                    const choice = e.target.value;
+                    change({speech:choice === 'speech' || choice === 'tinyasr-fa', captions:choice === 'labels',
+                      style:choice === 'speech' || choice === 'tinyasr-fa' ? draft.style : undefined,
+                      speechEngine:choice === 'tinyasr-fa' ? 'tinyasr-fa' : undefined});
+                  }}>
                   <option value="off">{t('بدون متن', 'None')}</option>
                   <option value="labels">{t('متن دستی نما', 'Shot labels')}</option>
-                  <option value="speech">{t('گفتار فارسی · محلی', 'Persian speech · local')}</option>
+                  <option value="speech">{t('گفتار فارسی · Whisper', 'Persian speech · Whisper')}</option>
+                  <option value="tinyasr-fa" disabled={!hasTinyAsr}>
+                    {t('فارسی · TinyASR تلگرام', 'Persian · Telegram TinyASR')}
+                    {hasTinyAsr === false ? t(' (نیاز به نصب)', ' (setup required)') : ''}
+                  </option>
                 </select>
               </label>
               <StyleSamples story={draft} onChange={change}/>
+              {draft.speechEngine && hasTinyAsr === false && <small role="alert">
+                {t('مدل تلگرام نصب نیست. برای ادامه، Whisper را انتخاب کن.', 'Install TinyASR or choose Whisper to continue.')}
+              </small>}
               {draft.speech && <small>{t('متن آزمایشی را پیش از خروجی بازبینی کن.', 'Review the experimental transcript before exporting.')}</small>}
-              <label>{t('تمپلیت رنگ و نور', 'Color & light preset')}
+              <details className="s-story-advanced">
+                <summary>{t('عنوان، برش، رنگ و موشن', 'Title, trims, color and motion')}</summary>
+              <label>{t('عنوان روایت', 'Story title')}
+                <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
+              </label>
+              <label>{t('رنگ و نور', 'Color & light preset')}
                 <select value={draft.grade?.look ?? ''} onChange={e => change({color:'natural', grade:e.target.value ? preset(e.target.value as Look) : undefined})}>
                   <option value="">{t('بدون اصلاح (پیشنهاد شروع)', 'Original (recommended start)')}</option>
                   {Object.entries(looks).map(([id,look]) => <option key={id} value={id}>{t(look.fa,look.en)}</option>)}
                 </select>
               </label>
               {draft.grade && <label><input type="checkbox" checked={draft.grade.assumeSDR} onChange={e=>change({grade:{...draft.grade!,assumeSDR:e.target.checked}})}/>{t('اگر اطلاعات رنگ ثبت نشده، مطمئنم ویدئو SDR است.', 'If color metadata is missing, I know this video is SDR.')}</label>}
-              <details className="s-story-advanced">
-                <summary>{t('ریتم، موشن، رنگ پایه و چیدمان', 'Pace, motion, basic color and layout')}</summary>
+              <details>
+                <summary>{t('ریتم، موشن و چیدمان', 'Pace, motion and layout')}</summary>
                 <CreativePicker layers={draft.layers ?? (draft.overlay ? [draft.overlay] : [])} change={layers=>change({layers,overlay:undefined})}/>
               {draft.shots.length>=2 && draft.shots.length<=3 && <label>
                 {t('چیدمان و صدای اصلی','Layout and main audio')}
@@ -737,7 +780,7 @@ export function MediaBrowser({
                   : t('اگر شروع را خالی بگذاری، از وسط بخش برش می‌خورد.', 'Leave start blank to use the middle.')}</small>
               </div>
               </details>
-              {draftSources.length === 1 && <small>{t('مدت هر برش حداکثر ۱۵ ثانیه است. پیش‌نمایش و خروجی نهایی همین بازه را دارند. زمان شروع و مدت را می‌توانی تغییر بدهی.', 'Each cut is up to 15 seconds. The preview and final use the same range; adjust start and duration below.')}</small>}
+
               {draft.shots.map((shot, j) => {
                 const warning = shotWarning(shot, draftSources[shot.source]?.duration);
                 return <div key={shot.source} className="s-story-shot">
@@ -767,6 +810,10 @@ export function MediaBrowser({
                     change({shots:draft.shots.map((s,k) => k === j ? {...s,text:e.target.value} : s)})}/>}
               </div>;
               })}
+              </details>
+              {draft.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)) && <small role="alert">
+                {t('در تنظیمات برش، شروع یا مدت نما را اصلاح کن.', 'Adjust the start or length under trims.')}
+              </small>}
             </fieldset>;
           })}
         </div>
@@ -784,7 +831,7 @@ export function MediaBrowser({
         </details>
         <div className="s-story-actions">
           <button className="s-button s-primary"
-            disabled={sendingReels || drafts.some(d => !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
+            disabled={sendingReels || drafts.some(d => (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
             onClick={() => void sendReels(drafts, draftSources)}>
             {sendingReels ? t('در حال ثبت…', 'Queueing…') : drafts.length === 1
               ? t('ساخت پیش‌نمایش', 'Build preview') : t('ساخت سه پیش‌نمایش', 'Build three previews')}
@@ -1282,10 +1329,10 @@ export function MediaBrowser({
                 ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>
               {item.reason === 'master-silent' && <small>{t('فایل انتخابی صدا ندارد. برای چیدمان هم‌زمان یک فایل صدادار انتخاب کن.', 'Select a row with an audio track.')}</small>}
               {item.reason === 'asset-missing' && <small>{t('فایل المان موجود نیست یا تغییر کرده. پوشهٔ دارایی‌ها را بررسی کن.', 'Check the local motion files.')}</small>}
+              {item.reason === 'tinyasr-unavailable' && <small role="alert">{t('تشخیص گفتار با TinyASR انجام نشد. نصب مدل و Node را بررسی کن یا در ویرایش از Whisper استفاده کن.', 'TinyASR failed. Check the model and Node installation or choose Whisper when editing.')}</small>}
               {item.reason === 'story-asr' && <small>{t('استخراج صدا یا تشخیص محلی گفتار ناموفق بود. نصب FFmpeg و مدل Whisper را بررسی کن.', 'Check FFmpeg and local Whisper installation.')}</small>}
               {item.reason === 'story-sdr' && <small>{t('پریست رنگ با مشخصات یکی از نماها سازگار نیست. دامنهٔ کامل به BT.709 هشت‌بیتی نیاز دارد. برای HDR یا ویدیوی چرخیده، اصلاح رنگ را خاموش کن.', 'Grading requires unrotated 8-bit SDR. Check color metadata.')}</small>}
               {item.reason === 'story-cover' && <small>{t('فریم کاور را داخل مدت روایت انتخاب کن.', 'Choose a cover frame within this story.')}</small>}
-              {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
                 {item.cuts.map(c => <div className="s-cut-info" key={c.source}>
                   <bdi>{c.name || `#${c.source + 1}`}</bdi>
@@ -1315,8 +1362,6 @@ export function MediaBrowser({
               {item.reason === 'plan-changed' && <small>{t('پیش‌نمایش یا طرح تغییر کرده', 'Preview or edit plan changed')}</small>}
               {item.reason === 'interrupted' && <small>{t('پردازش قبلی قطع شد؛ برای جلوگیری از تکرار خودکار متوقف مانده.', 'The earlier run stopped; no automatic retry was made.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه یا مدت ویدئو قابل پردازش نبود؛ کلیپ و زمان برش را بررسی کن.', 'The source or range could not be processed; check the clip and trim.')}</small>}
-              {item.reason === 'story-asr' && <small>{t('تشخیص گفتار محلی آماده نیست؛ تنظیم زیرنویس را بررسی کن.', 'Local speech recognition unavailable; check caption settings.')}</small>}
-              {item.reason === 'story-sdr' && <small>{t('نوع رنگ ویدئو با اصلاح انتخابی سازگار نیست؛ بدون اصلاح دوباره پیش‌نمایش بساز.', 'The source color format is incompatible with this grade; retry without grading.')}</small>}
               {item.reason === 'runtime' && <small>{t('خطای اجرا؛ گزارش را در پوشهٔ دسته ببین', 'Runtime error; see the batch log')}</small>}
               {(item.state === 'preview-ready' || item.state === 'delivered') && (
                 <>
@@ -1382,6 +1427,12 @@ export function MediaBrowser({
                 <p>{t('چپ تصویر اصلی، راست اصلاح‌شده · قبل از متن و موشن','Original on left, graded on right · before text and motion')}</p>
                 <img style={{maxWidth:'100%'}} alt={t('قبل و بعد از اصلاح','Before and after')} src={'data:image/jpeg;base64,'+selectedReel.gradeComparison}/>
               </details>}
+              {selectedReel?.state === 'delivered' && selectedReel.engine === 'local-story' && !comparisonStyle && <div className="cd-row" role="status">
+                <strong>{t('خروجی نهایی آماده است.', 'Final export ready.')}</strong>
+                <button type="button" className="s-button" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)))}>
+                  {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
+                </button>
+              </div>}
               {activeVariant?.exportState === 'delivered' && <p role="status">{t('نسخهٔ انتخابی در پوشهٔ دسته ذخیره شد.', 'Selected version saved in batch folder.')}</p>}
               {activeVariant?.exportState === 'failed' && <p role="alert">{t('خروجی ساخته نشد. نسخه و فایل‌های مبدا را بررسی کن.', 'Export failed. Check source and version.')}</p>}
               {activeVariant?.exportState === 'finalizing' && <p role="status">{t('در حال ساخت نسخهٔ منتخب…', 'Exporting selection…')}</p>}
@@ -1389,7 +1440,7 @@ export function MediaBrowser({
                 ? activeVariant?.state === 'ready' && activeVariant.snapshotHash && activeVariant.renderHash &&
                   activeVariant.exportState !== 'delivered' && activeVariant.exportState !== 'finalizing'
                 : selectedReel?.state === 'preview-ready') && (
-                <button className="s-button" onClick={() => void window.cutora.approveReelFactoryPreview(
+                <button className="s-button s-primary" onClick={() => void window.cutora.approveReelFactoryPreview(
                   reelBatch.id, reelPreviewIndex, locale, comparisonStyle, activeVariant?.renderHash, reelPreview.token
                 ).catch(error => onError(errorText(error)))}>
                   {t('تأیید و خروجی همین نسخه', 'Approve and export this version')}

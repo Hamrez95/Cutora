@@ -36,7 +36,7 @@ export function suggestEdit(brief:string) {
   else if (/آرام|slow/.test(text)) patch.pace='slow';
   if (/محو|fade/.test(text)) patch.motion='fade';
   if (/زیرنویس|subtitle/.test(text)) {
-    if (/بدون زیرنویس|no subtitles/.test(text)) Object.assign(patch,{speech:false,captions:false});
+    if (/بدون زیرنویس|no subtitles/.test(text)) Object.assign(patch,{speech:false,captions:false,speechEngine:undefined,style:undefined});
     else {
       Object.assign(patch,{speech:true,captions:false});
       patch.captionPosition=/بالا|top/.test(text)?'top':/وسط|middle/.test(text)?'middle':'bottom';

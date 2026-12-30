@@ -336,6 +336,16 @@ function installIpcHandlers(): void {
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
     }
+    if (action === 'open-delivery') {
+      const delivery = await factory.deliveryFolder(payload);
+      assertTrustedSender(event);
+      if (closing || await shell.openPath(delivery)) throw Error('پوشهٔ خروجی باز نشد.');
+      return;
+    }
+    if (action === 'tinyasr-installed') {
+      if (payload !== undefined) throw Error('درخواست زیرنویس معتبر نیست.');
+      return factory.tinyAsrInstalled();
+    }
     if (action === 'draft-save' || action === 'draft-load' || action === 'draft-list') {
       const active = studio;
       const library = libraryId;
