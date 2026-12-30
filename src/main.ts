@@ -336,6 +336,20 @@ function installIpcHandlers(): void {
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
     }
+    if (action === 'draft-save' || action === 'draft-load' || action === 'draft-list') {
+      const active = studio;
+      const library = libraryId;
+      if (!active || !library || (action === 'draft-list' && payload !== undefined))
+        throw Error('درخواست پیش‌نویس معتبر نیست.');
+      const profile = app.getPath('userData');
+      const locate = active.location.bind(active);
+      const result = action === 'draft-list' ? await factory.listDrafts(profile, library)
+        : action === 'draft-load' ? await factory.loadDraft(profile, library, payload, locate)
+        : await factory.saveDraft(profile, library, payload, locate);
+      if (active !== studio || library !== libraryId || closing) throw Error('کتابخانه تغییر کرده است.');
+      assertTrustedSender(event);
+      return result;
+    }
     if (action === 'director-check' && payload === undefined) return directorService.checkOffline(app.getPath('userData'));
     if (action === 'connect') return connectPlan(app.getPath('userData'), url => shell.openExternal(url));
     if (action === 'disconnect') return disconnectPlan();

@@ -1,13 +1,14 @@
+import { publishPartial } from './publish-partial';
 import { localMessages } from '../shared/director-local';
 import { storyStyles } from '../shared/studio';
 import { reelUsage } from '../shared/reel-usage';
-import { presentation, validateStories } from '../shared/reel-story';
+import { presentation, validateStories, shotWarning } from '../shared/reel-story';
 import { createReadStream } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource, SpeechReview } from '../shared/studio';
+import type { FolderMedia, ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource, SpeechReview } from '../shared/studio';
 import type { FolderStudio } from './folder-studio';
 import { assertNoReparsePath } from './library';
 import { resolveMediaLocation } from './media-location';
@@ -162,24 +163,137 @@ export class ReelFactory {
     return { dir: await this.directory(id), batch, index };
   }
 
+  // Drafts are separate from render batches. Only main supplies the profile and
+  // library identity. An interrupted write cannot replace an earlier snapshot.
+  private async draftFolder(profile: string, library: string) {
+    if (!uuid.test(library) || !/^[a-z0-9_-]{1,64}$/.test(this.owner)) throw Error('پروژه معتبر نیست.');
+    const scope = createHash('sha256').update(JSON.stringify([library, this.owner])).digest('hex');
+    const dir = path.join(profile, 'director-drafts', scope);
+    await assertNoReparsePath(profile);
+    for (const folder of [path.dirname(dir), dir]) {
+      await mkdir(folder, {mode: 0o700}).catch(error => {
+        if (error.code !== 'EEXIST') throw error;
+      });
+      await assertNoReparsePath(folder);
+    }
+    return dir;
+  }
+
+  async saveDraft(profile: string, library: string, payload: unknown, locate: FolderStudio['location']) {
+    const fail = () => { throw Error('پیش‌نویس معتبر نیست.'); };
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+        Object.keys(payload).length !== 3 || !('sources' in payload) || !('stories' in payload) ||
+        !('messages' in payload) || !Array.isArray(payload.sources) ||
+        payload.sources.some(s => !s || typeof s !== 'object' || Object.keys(s).length !== 2 ||
+          !Object.hasOwn(s, 'assetId') || !Object.hasOwn(s, 'folderId'))) return fail();
+    if (payload.sources.length > 12 || !Array.isArray(payload.messages)) return fail();
+    const sources = reelSelection(payload.sources);
+    if (sources.length !== payload.sources.length) return fail();
+    const stories = validateStories(payload.stories, sources.length);
+    const messages = localMessages(payload.messages, stories.length);
+    const inputs = await Promise.all(sources.map(async source => {
+      const row = await locate(source.folderId, source.assetId);
+      return {source, bytes: row.sizeBytes, sha256: row.sha256};
+    }));
+    const manifest = {schema: 1, library, project: {id: this.owner}, inputs, stories, messages};
+    await this.recoverLocal(manifest, locate, true);
+    const data = JSON.stringify(manifest);
+    if (Buffer.byteLength(data) > 256 * 1024) return fail();
+    const digest = createHash('sha256').update(data).digest('hex');
+    const dir = await this.draftFolder(profile, library);
+    const target = path.join(dir, digest + '.json');
+    const exists = await lstat(target).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (!exists) {
+      const partial = path.join(dir, `.${digest}.${randomUUID()}.tmp`);
+      const handle = await open(partial, 'wx', 0o600);
+      try {
+        await handle.writeFile(data);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await assertNoReparsePath(partial);
+      if (await this.readDraft(partial, digest) !== data) return fail();
+      await publishPartial(partial, target);
+    }
+    if (await this.readDraft(target, digest) !== data) return fail();
+    return digest;
+  }
+
+  private async readDraft(file: string, digest: string) {
+    await assertNoReparsePath(file);
+    const info = await lstat(file);
+    if (!info.isFile() || info.nlink !== 1 || info.size > 256 * 1024) throw Error('پروندهٔ پیش‌نویس معتبر نیست.');
+    const bytes = await readFile(file);
+    if (createHash('sha256').update(bytes).digest('hex') !== digest) throw Error('پیش‌نویس تغییر کرده است.');
+    return bytes.toString('utf8');
+  }
+
+  async listDrafts(profile: string, library: string) {
+    const dir = await this.draftFolder(profile, library);
+    const entries = await readdir(dir);
+    if (entries.length > 4096) throw Error('تعداد پرونده‌های پیش‌نویس بیش از حد مجاز است.');
+    const drafts = [];
+    for (const name of entries) {
+      if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
+      const file = path.join(dir, name);
+      const id = name.slice(0, 64);
+      const info = await lstat(file);
+      if (!info.isFile() || info.nlink !== 1) continue;
+      drafts.push({id, createdAt: info.birthtimeMs});
+    }
+    drafts.sort((a,b) => b.createdAt - a.createdAt);
+    const result = [];
+    let unreadable = 0;
+    for (const draft of drafts.slice(0, 12)) {
+      try {
+        const data = await this.readDraft(path.join(dir, draft.id + '.json'), draft.id);
+        const manifest = JSON.parse(data);
+        if (manifest.schema !== 1 || manifest.library !== library || manifest.project?.id !== this.owner ||
+            !Array.isArray(manifest.inputs)) throw Error('پروژه مطابقت ندارد.');
+        const stories = validateStories(manifest.stories, manifest.inputs.length);
+        result.push({...draft, title: stories[0].title, count: stories.length});
+      } catch {
+        unreadable++;
+      }
+    }
+    return {drafts: result, unreadable};
+  }
+
+  async loadDraft(profile: string, library: string, id: unknown, locate: FolderStudio['location']) {
+    if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) throw Error('شناسهٔ پیش‌نویس معتبر نیست.');
+    const dir = await this.draftFolder(profile, library);
+    const manifest = JSON.parse(await this.readDraft(path.join(dir, id + '.json'), id));
+    if (manifest.schema !== 1 || manifest.library !== library) throw Error('کتابخانه مطابقت ندارد.');
+    return this.recoverLocal(manifest, locate, true);
+  }
+
   // Recover a submitted draft only through the current project's catalog.
   async reopenStory(id: unknown, locate: FolderStudio['location']) {
     const dir = await this.directory(id);
     const manifest = JSON.parse(await readFile(path.join(dir, 'input.json'), 'utf8'));
+    return this.recoverLocal(manifest, locate, false);
+  }
+
+  private async recoverLocal(manifest: Record<string, any>, locate: FolderStudio['location'], snapshot: boolean) {
     const fail = () => { throw Error('پیش‌نویس این دسته یا منبع آن قابل بازیابی نیست.'); };
     if (manifest.chatgptModel || manifest.revision || manifest.project?.id !== this.owner ||
         !Array.isArray(manifest.inputs) || manifest.inputs.length > 12) return fail();
     const sources = reelSelection(manifest.inputs.map((input: { source: ReelSource }) => input.source));
     if (sources.length !== manifest.inputs.length) return fail();
     const stories = validateStories(manifest.stories, sources.length);
-    const files = [];
+    const files: FolderMedia[] = [];
     for (const [i, source] of sources.entries()) {
       const row = await locate(source.folderId, source.assetId);
       const input = manifest.inputs[i];
       if (row.mediaKind !== 'video' || input.sha256 !== row.sha256 || input.bytes !== row.sizeBytes ||
           !/^[a-f0-9]{64}$/.test(row.sha256)) return fail();
       const file = await resolveMediaLocation(row.root, row.relativePath);
-      if (file !== input.file || (await lstat(file)).size !== row.sizeBytes) return fail();
+      if (row.assetId !== source.assetId || (!snapshot && file !== input.file) ||
+          (await lstat(file)).size !== row.sizeBytes) return fail();
       const hash = createHash('sha256');
       for await (const chunk of createReadStream(file)) hash.update(chunk);
       if (hash.digest('hex') !== row.sha256) return fail();
@@ -188,6 +302,8 @@ export class ReelFactory {
         folderName: '', mediaHealth: 'unknown', relativePath: null, labels: [], favorite: false,
         externalSourceName: null, externalSourceId: null });
     }
+    if (snapshot && stories.some(story => story.shots.some(shot => shotWarning(shot, files[shot.source].duration))))
+      return fail();
     return { files, stories, messages: localMessages(manifest.messages, stories.length) };
   }
 
