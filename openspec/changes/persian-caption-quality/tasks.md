@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Windows desktop confirmation](../../evidence/tinyasr-edit-flow.md). PASS real native approval on a single synthetic source, corrected Persian subtitles, exactly one revised final, PCM and SHA. Full release and timed speech acceptance remain open.
+
 [Windows Electron follow-up](../../evidence/tinyasr-edit-flow.md). PASS Persian TinyASR, manual text correction through the real application controls, full decode, PCM and SHA. Native confirmation response simulated. Manual creator review and benchmark remain open.
 
 - [ ] 1.1 RF10/S02: real local ASR Persian synthetic Atlas 60 and pause, evaluate errors and 50 word timing sample; do not use known text as ASR proof.

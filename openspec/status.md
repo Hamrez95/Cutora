@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows desktop · TinyASR approval on a7cf893
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS real Windows confirmation without interception in the isolated synthetic profile. One revised delivery, no parent delivery, full decode, matching PCM and source SHA, zero remote requests. Earlier raw brand error corrected in the review form. NOT RUN timed RF10-C, CD14, broad regression and installer. Next compare both local engines on timed fixtures.
+
 ## Windows Electron · TinyASR native follow-up after #98
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS Persian Electron application controls, cinematic sample, TinyASR, caption correction, actual worker output, PCM and SHA. Fixed overlapping style buttons, small preview and offscreen approval and delivery controls. PASS 35 focused tests and typecheck. Native confirmation response simulated for the isolated test, with cancellation and version checks. Manual dialog, full RF10-C, installer and CD14 NOT RUN. Next repeat the native dialog manually and compare ASR accuracy with timed fixtures.

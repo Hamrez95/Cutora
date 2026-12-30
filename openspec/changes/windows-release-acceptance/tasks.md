@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Windows desktop confirmation](../../evidence/tinyasr-edit-flow.md). PASS real native approval on a single synthetic source, corrected Persian subtitles, exactly one revised final, PCM and SHA. Full release and timed speech acceptance remain open.
+
 [Windows native follow-up](../../evidence/tinyasr-edit-flow.md). Original Electron/React UI with isolated four-clip catalog, single synthetic video, cinematic preview, TinyASR, corrected captions, cancel and approval through real IPC with simulated native response. Manual native dialog and full release acceptance remain open.
 
 Partial [#85 extracted installer checks and disposable trial](../../evidence/rc85.md). Native acceptance remains blocked.
