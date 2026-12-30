@@ -29,3 +29,23 @@ node node_modules/vite/bin/vite.js build --config vite.test-worker.config.ts
 ```
 
 PASS 47 tests in 10 files including Happy DOM with mock IPC, offline framing and auth fixtures. Fixed outdated #92 test to assert #93 opt-in grading. Offline cache-only npm ci missed whatwg-mimetype, resolved by npm.cmd ci --prefer-offline --ignore-scripts --no-audit --no-fund. For the remaining Windows test use the existing [synthetic commands](local-director-84.md) in a separate disposable profile with provisioned runtime. Avoid the native folder picker for automated tests. Next investigate empty-thread persistence against the pinned protocol and test recovery with synthetic history. Keep remote dispatch disabled until eligibility, grants and sandbox enforcement are proven.
+
+## Follow-up · 1ea34ac · Windows
+
+PASS the same --resume command above. The empty thread did not create a durable rollout. A fixed synthetic Persian user message via thread/inject_items materialized the thread without a model turn. Reopened in a fresh process using the same isolated home and thread ID with read-only policy, checked thread/read, loaded/list and unsubscribe. The injected response item was not shown in thread.turns. Verified exactly one synthetic message in the matching isolated rollout. No production credentials or history. Resolved the temporary directory to its canonical path for Windows short aliases. Authenticated recovery NOT RUN.
+
+PASS two Windows service integration tests using bundled FFmpeg 9.0.2 and disposable catalog. Four synthetic clips at 25, 30, 24 and 50 fps, tags خرید کاشی and کاشی‌کاری, three stories, stale approval refusal and single delivery. Separate repeat of the same selection with local Persian speech captions on the first story. Verified timed cues, rendered bright text in the top region, decode, source SHA, PCM and zero editing requests. Raw ASR misrecognized words. The separate correction test verified reviewed cues and SRT/VTT. Multi-clip native GUI NOT RUN.
+
+Artifacts under A:/workspace/story-smoke/batches. Approved 98df83cc-199c-43aa-b522-218622472eef, tagged speech preview 169a8e6f-1ec0-4fef-a6f2-beb30fcb5dfb. PASS 47 focused tests and typecheck above. Reuse the provisioned runtime and test-worker build above, with pinned FFmpeg in .tools/runtime/ffmpeg.
+
+```powershell
+$env:PYTHONUTF8='1'
+$env:CUTORA_PROJECT_ID='director-tags-proof'
+$env:CUTORA_PROJECT_ATTEMPTS='0'
+$env:CUTORA_REEL_ROOT='A:/workspace/story-smoke'
+$env:CUTORA_STORY_TEST_ROOT=$env:CUTORA_REEL_ROOT
+$env:CUTORA_SYNTHETIC_SPEECH='A:/workspace/speech-proof/voice1.mp4'
+$env:CUTORA_ASSETS='A:/workspace/assets70'
+if ((Get-FileHash $env:CUTORA_SYNTHETIC_SPEECH).Hash -ne '7A5B5086C137E49C40DEE944AEE500F8FFC2EE53434EB0D6C9C8CEE4A6FDBB92') {throw 'Fixture mismatch'}
+node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts --reporter=verbose
+```

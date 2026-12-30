@@ -2,6 +2,10 @@
 
 Parent [#79](https://github.com/Hamrez95/Cutora/issues/79), owner decision D13. Main baseline #78. All tasks deliberately open. RF12 native Windows launch (#12) is a parallel P0 prerequisite for CD14. Keep D12 manual direct-edit route available while implementation progresses. No live sign-in or private data transfer without separate user authorization. Mark only evidence-backed acceptance; a green mock or build is not native Windows acceptance.
 
+## #94 follow-up · 1ea34ac
+
+PASS CD02 offline restart with a single injected synthetic Persian message, matching thread ID and verified isolated history, no turn. Empty threads have no durable history. PASS CD07–11 Windows service two-tag, four-clip, Persian speech and reviewed sidecar tests. Raw ASR produced errors. NOT RUN authenticated resume, live turns, native multi-clip GUI or CD14. [Evidence](../../evidence/director-session-windows.md).
+
 ## Windows follow-up after #93
 
 [Evidence for 1385552](../../evidence/director-session-windows.md). Partial acceptance only.

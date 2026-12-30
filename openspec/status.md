@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## 2026-12-30 · #94 follow-up
+
+Code 1ea34ac on feature/director-session. PASS Windows Codex 0.180.0 synthetic history recovery after restart, zero model turns. PASS two real Windows service tests for four mixed-rate clips, two Persian tags, manual labels, local speech captions, correction, SRT/VTT, approval and SHA/PCM. PASS 47 focused tests and typecheck. [Evidence and commands](evidence/director-session-windows.md). The earlier empty thread had no durable history. Native multi-clip GUI, authenticated turns, full CD14 and installer NOT RUN. Next address CD03/04 eligibility and confinement, then native tagged UI. Raw Persian ASR still needs correction.
+
 ## 2026-12-30 · Director on Windows
 
 Branch feature/director-session, base eca1180, code 1385552. [Evidence, commands and batch IDs](evidence/director-session-windows.md). PASS Windows medium integrity, actual Electron/React with isolated profile, one synthetic video through style, local assistant, preview, cover revision, explicit approval, decode, PCM, SHA, restart and cancellation. PASS 47 focused tests, typecheck, Vite builds and isolated Codex 0.180.0 capability check. FAIL empty-thread resume -32600. A separate initial folder-picker attempt registered an unintended folder. Its isolated scan was stopped and must not be used for tests. NOT RUN live authorization, model turns, full CD14, installer and broad regression. No changes to installed app. Next investigate pinned thread persistence, use the disposable runtime and synthetic catalog for multi-clip native verification. Do not enable live dispatch before CD03–04 account, consent and tool confinement gates.
