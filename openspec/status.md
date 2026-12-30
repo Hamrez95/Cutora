@@ -2,7 +2,7 @@
 
 ## 2026-12-30 · #94 follow-up
 
-Code 1ea34ac on feature/director-session. PASS Windows Codex 0.180.0 synthetic history recovery after restart, zero model turns. PASS two real Windows service tests for four mixed-rate clips, two Persian tags, manual labels, local speech captions, correction, SRT/VTT, approval and SHA/PCM. PASS 47 focused tests and typecheck. [Evidence and commands](evidence/director-session-windows.md). The earlier empty thread had no durable history. Native multi-clip GUI, authenticated turns, full CD14 and installer NOT RUN. Next address CD03/04 eligibility and confinement, then native tagged UI. Raw Persian ASR still needs correction.
+Code 1ea34ac on feature/director-session. PASS Windows Codex 0.180.0 synthetic history recovery after restart, zero model turns. PASS two Windows service tests for four mixed-rate clips, two Persian tags, local speech captions, correction, SRT/VTT, approval and SHA/PCM. PASS 47 focused tests and typecheck. Follow-up on branch verify/native-tagged-director at df56983: PASS original Electron/React UI on Windows with isolated profile and the four synthetic clips across two tags; three local story previews, reviewed Persian cues, seek/play, explicit approval of only «خرید کاشی». PASS final and preview FFmpeg decode, all four source SHA-256, SRT/VTT cues and delivered state; zero model requests. Evidence: [director-session-windows.md](evidence/director-session-windows.md). Authenticated turns, complete CD14, installer and broad regression NOT RUN. Next CD03/04 eligibility and confinement, then remaining native acceptance. Raw Persian ASR still needs correction.
 
 ## 2026-12-30 · Director on Windows
 

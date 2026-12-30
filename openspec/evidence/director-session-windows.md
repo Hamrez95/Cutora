@@ -49,3 +49,25 @@ $env:CUTORA_ASSETS='A:/workspace/assets70'
 if ((Get-FileHash $env:CUTORA_SYNTHETIC_SPEECH).Hash -ne '7A5B5086C137E49C40DEE944AEE500F8FFC2EE53434EB0D6C9C8CEE4A6FDBB92') {throw 'Fixture mismatch'}
 node node_modules/vitest/vitest.mjs run tests/story-windows.integration.test.ts --reporter=verbose
 ```
+
+## Native multi-clip tagged UI follow-up · df56983 · Windows
+
+PASS on the normal interactive Windows desktop using the original Electron/React Cutora UI, an isolated user-data profile and only the four pre-existing synthetic MP4 fixtures. Selected the two synthetic tags «خرید کاشی» and «کاشی‌کاری» and all four clips. The UI proposed three local drafts: «خرید کاشی», «کاشی‌کاری» and «از انتخاب تا اجرا». Zero model requests. No account sign-in, external upload, folder picker or real media.
+
+Reviewed the first draft («خرید کاشی») with its synthetic speech clip and silent second clip. Corrected the two local Persian caption cues to «کاشی آرتا ۶۰ رو انتخاب کردیم» at 00:00.270–00:02.330 and «بعد نوبت نصب رسید» at 00:03.090–00:05.250. Played the 10-second preview in the app and sought into the captioned interval; the corrected Persian caption appeared on the video. Chose the explicit «تأیید و خروجی همین نسخه» action and the native «تأیید و رندر» confirmation for this one version only. The other two drafts were not approved.
+
+Batch `40e787f8-4092-4e5b-a2cb-b6f151317c9a`; revised delivered item is `deliverable-01`. UI status reported one final output. `status.json` reports exactly one delivered item and `modelRequests: 0`. `input.json` records exactly two selected synthetic cuts in the approved story and the reviewed speech ranges. `captions.srt` and `captions.vtt` both contain the two corrected Persian cues. Artifacts stayed outside the repository.
+
+PASS preview and final full decode with the pinned runtime command `& .tools/runtime/ffmpeg/ffmpeg.exe -v error -xerror -i <file> -f null -`. PASS SHA-256 of all four synthetic input copies matched their recorded hashes. PASS presence of `reel.mp4`, `captions.srt`, `captions.vtt`, `cover.png`, and `story.json`. No originals were modified; no test files or outputs were added to Git. This is a focused native workflow pass, not full CD14/RF12 release acceptance. Picker screenshots, authenticated Codex recovery, context grants, broad motion/cover review, installer, and full regression remain NOT RUN.
+
+Exact focused verification used:
+
+```powershell
+$batch = 'A:\workspace\rc85\demo-local\Cutora-ReelFactory\batches\40e787f8-4092-4e5b-a2cb-b6f151317c9a'
+$ff = '.tools/runtime/ffmpeg/ffmpeg.exe'
+& $ff -v error -xerror -i (Join-Path $batch 'preview-01.mp4') -f null -
+& $ff -v error -xerror -i (Join-Path $batch 'deliverable-01/reel.mp4') -f null -
+Get-Content (Join-Path $batch 'status.json')
+Get-Content (Join-Path $batch 'deliverable-01/captions.srt')
+Get-Content (Join-Path $batch 'deliverable-01/captions.vtt')
+```

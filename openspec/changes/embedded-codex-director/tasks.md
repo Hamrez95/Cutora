@@ -4,15 +4,15 @@ Parent [#79](https://github.com/Hamrez95/Cutora/issues/79), owner decision D13. 
 
 ## #94 follow-up · 1ea34ac
 
-PASS CD02 offline restart with a single injected synthetic Persian message, matching thread ID and verified isolated history, no turn. Empty threads have no durable history. PASS CD07–11 Windows service two-tag, four-clip, Persian speech and reviewed sidecar tests. Raw ASR produced errors. NOT RUN authenticated resume, live turns, native multi-clip GUI or CD14. [Evidence](../../evidence/director-session-windows.md).
+PASS CD02 offline restart with a single injected synthetic Persian message, matching thread ID and verified isolated history, no turn. Empty threads have no durable history. PASS CD07–11 Windows service two-tag, four-clip, Persian speech and reviewed sidecar tests. Native follow-up PASS for the original-app tagged multi-clip GUI, three previews, corrected Persian cues and one approved final. Raw ASR produced errors. NOT RUN authenticated resume, live turns or complete CD14. [Evidence](../../evidence/director-session-windows.md).
 
 ## Windows follow-up after #93
 
 [Evidence for 1385552](../../evidence/director-session-windows.md). Partial acceptance only.
 
 - CD02–04 PASS offline pinned IPC probe and fixture disconnect during OAuth. FAIL empty-thread resume -32600. NOT RUN live login, entitlement, refresh, isolation during turns or tool execution.
-- CD05–08 PASS submitted local draft and applied suggestions recovered after restart with current catalog and full SHA validation. Native Persian desk, one video, style and local suggestion. NOT RUN remote persistence, context grants or three-story native acceptance.
-- CD09–11 PASS local motion-only grade preservation in tests, actual cover choices and one approved revised synthetic export. Stale, revoked and cancelled approval rejected. NOT RUN native multi-clip captions and motion.
+- CD05–08 PASS submitted local draft and applied suggestions recovered after restart with current catalog and full SHA validation. Native Persian desk, one video, style and local suggestion. Native two-tag selection and three-story local preview PASS; remote persistence, context grants, native chat and full three-story acceptance remain NOT RUN.
+- CD09–11 PASS local motion-only grade preservation in tests, actual cover choices and one approved revised synthetic export. Stale, revoked and cancelled approval rejected. PASS native reviewed Persian caption correction and captioned multi-clip output. NOT RUN broader motion and cover alternatives acceptance.
 - CD12–14 PASS zero editing attempts, focused tests, native playback, full decode and PCM check. NOT RUN live budget/stop, full CD14 and release. LE01–06 remain deferred.
 
 ## 1. Official bridge and scope (start first)
