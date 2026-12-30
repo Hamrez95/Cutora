@@ -56,6 +56,9 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const files = (await Promise.all(tags.map(async tag => (await studio.list({ ...query, tag })).items)))
       .flat().sort((a, b) => a.fileName.localeCompare(b.fileName));
     expect(files).toHaveLength(4);
+    expect(files.map(file => file.labels.map(label => label.name))).toEqual([
+      [tags[0]], [tags[0]], [tags[1]], [tags[1]],
+    ]);
     const drafts = proposeStories(files, true, true, tags);
     drafts[0].captions = true;
     drafts[0].smart = true;
@@ -83,6 +86,9 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const { id } = await factory.enqueue(files.map(({ assetId }) => ({ assetId, folderId: folder.id })),
       studio.location.bind(studio), undefined, 'default', drafts);
     const batch = await factory.directory(id);
+    const restored = await new ReelFactory(root, ffmpeg).reopenStory(id, studio.location.bind(studio));
+    expect(restored.stories).toEqual(drafts);
+    expect(restored.files.map(file => file.assetId)).toEqual(files.map(file => file.assetId));
     console.log('Story evidence', batch);
     async function wait(states: string[]) {
       for (let i = 0; i < 240; i++) {
@@ -117,7 +123,9 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const reviewed=JSON.parse(await readFile(path.join(batch,'project-01.json'),'utf8'));
     expect(reviewed.plan.cuts[0].rangeConversion).toBe('pc-to-tv');
     expect(reviewed.plan.cuts[1].rangeConversion).toBeUndefined();
-    await factory.approve(id, 0);
+    const reviewedVersion = await factory.reviewVersion(id, 0);
+    await expect(factory.approve(id, 0, undefined, undefined, 'stale')).rejects.toThrow();
+    await factory.approve(id, 0, undefined, undefined, reviewedVersion.version);
     await wait(['delivered', 'preview-ready', 'preview-ready']);
     expect(JSON.parse(await readFile(path.join(batch, 'deliverable-01', 'social.json'),'utf8')))
       .toEqual({title:drafts[0].title,...drafts[0].social});
@@ -166,6 +174,37 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
         if (t === '12.12') expect(bright).toBe(0);
         else expect(bright).toBeGreaterThan(50);
       }
+    }
+    if (synthetic) {
+      // Reuse the exact two-tag selection. Only the first story switches from
+      // manual labels to local speech. The approved batch remains untouched.
+      const speechDrafts = drafts.map((draft, i) => i ? draft : {
+        ...draft, captions: false, speech: true, captionPosition: 'top' as const,
+      });
+      const spoken = await factory.enqueue(files.map(({assetId}) => ({assetId, folderId:folder.id})),
+        studio.location.bind(studio), undefined, 'default', speechDrafts);
+      console.log('Tagged speech evidence', spoken.id);
+      for (let i=0; i<240; i++) {
+        const rows = (await factory.status(spoken.id)).items;
+        if (rows.some(row => ['failed','needs-review'].includes(row.state))) throw Error(JSON.stringify(rows));
+        if (rows.every(row => row.state === 'preview-ready')) break;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      const rows = (await factory.status(spoken.id)).items;
+      expect(rows.map(row => row.state)).toEqual(['preview-ready','preview-ready','preview-ready']);
+      expect(rows.map(row => row.modelRequests)).toEqual([0,0,0]);
+      const speech = await factory.readStorySpeech(spoken.id, 0);
+      expect(speech.cues[0].startMs).toBeGreaterThanOrEqual(12000);
+      expect(speech.cues.map(cue => cue.text).join(' ')).toMatch(/[\u0600-\u06ff]/);
+      expect(speech.cues.every(cue => cue.endMs <= speech.frames * 40)).toBe(true);
+      const video = await factory.preview(spoken.id, 0);
+      await run(ffmpeg, ['-v','error','-xerror','-i',video,'-f','null','-']);
+      const first = speech.cues[0];
+      const { stdout } = await run(ffmpeg, ['-v','error','-ss',String((first.startMs+first.endMs)/2000),
+        '-i',video,'-frames:v','1','-vf','scale=360:640,crop=360:220:0:0','-pix_fmt','gray','-f','rawvideo','-'],
+        { encoding:'buffer' });
+      expect(stdout.filter(value => value > 210).length).toBeGreaterThan(50);
+      expect((await readdir(await factory.directory(spoken.id))).filter(n => n.startsWith('deliverable-'))).toEqual([]);
     }
     expect(await Promise.all(paths.map(p => digest(p.file)))).toEqual(hashes);
   } finally {
