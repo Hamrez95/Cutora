@@ -2,6 +2,15 @@
 
 Parent [#79](https://github.com/Hamrez95/Cutora/issues/79), owner decision D13. Main baseline #78. All tasks deliberately open. RF12 native Windows launch (#12) is a parallel P0 prerequisite for CD14. Keep D12 manual direct-edit route available while implementation progresses. No live sign-in or private data transfer without separate user authorization. Mark only evidence-backed acceptance; a green mock or build is not native Windows acceptance.
 
+## Windows follow-up after #93
+
+[Evidence for 1385552](../../evidence/director-session-windows.md). Partial acceptance only.
+
+- CD02–04 PASS offline pinned IPC probe and fixture disconnect during OAuth. FAIL empty-thread resume -32600. NOT RUN live login, entitlement, refresh, isolation during turns or tool execution.
+- CD05–08 PASS submitted local draft and applied suggestions recovered after restart with current catalog and full SHA validation. Native Persian desk, one video, style and local suggestion. NOT RUN remote persistence, context grants or three-story native acceptance.
+- CD09–11 PASS local motion-only grade preservation in tests, actual cover choices and one approved revised synthetic export. Stale, revoked and cancelled approval rejected. NOT RUN native multi-clip captions and motion.
+- CD12–14 PASS zero editing attempts, focused tests, native playback, full decode and PCM check. NOT RUN live budget/stop, full CD14 and release. LE01–06 remain deferred.
+
 ## 1. Official bridge and scope (start first)
 
 - [x] 1.1 **CD01 — Product contract and capability map (P0).** Define assistant workflow, explicit project/tag/clip selection, brief/brand/destination controls, artifact types and preview/approval stages. Audit relevant existing Content Studio, direct-edit skill, jobs, worker, creative and current plan-login contracts using Graphify only where helpful. Map reusable operations and failure behavior; no duplicate editor or worker. Confirm plan with exact D13 scenarios. Recorded D13.6 and pure validated brand/reference style contract; no native render claims.
