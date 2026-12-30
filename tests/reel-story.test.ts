@@ -53,3 +53,15 @@ it('seeks by accumulated cut frames, independent of source time and shot order',
   expect(starts).toEqual([0, 38, 89]);
   expect([0, 1.519, 1.52, 3.55, 3.56, 15.56].map(s => storyShotAt(starts, s))).toEqual([0, 0, 1, 1, 2, 2]);
 });
+
+it('takes a single video directly into a local editable preview without a model', () => {
+  const one = [{...files[0], duration: 7.24}];
+  const drafts = proposeStories(one, false, true);
+  expect(validateStories(drafts, 1)[0].shots).toEqual([{source:0, part:'all', text:'', offset:0, seconds:7.24, focus:undefined}]);
+  expect(proposeStories([{...one[0], duration:35}], false, true)[0].shots[0]).toMatchObject({seconds:15,source:0});
+  expect(proposeStories([{...one[0], duration:null}], false, true)[0].shots[0].seconds).toBeUndefined();
+  expect(() => proposeStories(one, true, true, tags)).toThrow();
+  expect(() => validateStories([drafts[0],drafts[0],drafts[0]], 1)).toThrow();
+  expect(() => validateStories(drafts, 0)).toThrow();
+  expect(shotWarning({...drafts[0].shots[0], seconds:8}, 7.24)).toBe('short');
+});

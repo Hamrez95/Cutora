@@ -1,0 +1,113 @@
+// @vitest-environment happy-dom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { StudioApp } from '../src/renderer/studio/StudioApp';
+import { LanguageProvider } from '../src/renderer/i18n';
+import type { FolderMedia, ReelBatch } from '../src/shared/studio';
+import type { Story } from '../src/shared/reel-story';
+
+// Real app entry and React events, disposable IPC fixtures. Rendering and actual
+// native Windows playback are separate integration/acceptance gates.
+const one = {folderId:'folder-a',folderName:'Fixture',assetId:'clip-a',fileName:'first.mp4',relativePath:'first.mp4',mediaKind:'video',availability:'online',labels:[],duration:3,captureMs:null,modifiedMs:0} as unknown as FolderMedia;
+const two = {...one,assetId:'clip-b',fileName:'second.mp4',relativePath:'second.mp4'};
+const ready: ReelBatch = {id:'batch',items:[{name:'Video edit',state:'preview-ready',engine:'local-story',modelRequests:0}]};
+let root: ReturnType<typeof createRoot>;
+let host: HTMLDivElement;
+const button = (label:string, scope: ParentNode=document) => [...scope.querySelectorAll('button')].find(b => b.textContent?.trim() === label);
+const wait = async (condition:()=>unknown) => {
+  for(let i=0;i<80;i++) { if(condition()) return; await act(async()=>{ await new Promise(r=>setTimeout(r,20)); }); }
+  throw Error('UI state not reached: '+document.body.textContent?.slice(0,1600));
+};
+const click = async (b: HTMLElement|undefined|null) => { expect(b).toBeTruthy(); await act(async()=>{b!.click();}); };
+const send = vi.fn(async (_sources:unknown,_model:unknown,_style:unknown,_stories:Story[])=>ready);
+const signIn = vi.fn(async()=>[]);
+const approve = vi.fn(async()=>ready);
+let snapshotChanged:()=>void = ()=>{};
+
+beforeEach(async()=>{
+  vi.clearAllMocks(); localStorage.clear(); localStorage.setItem('cutora-locale','en');
+  (globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT:boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+  Object.defineProperty(window,'cutora',{configurable:true,value:{
+    listFolders:async()=>[{id:'folder-a',name:'Fixture',root:'/fixture',assetCount:2,color:'mint',state:'ready'}],
+    listLibraryLabels:async()=>[], listFolderMedia:async()=>({items:[one,two],total:2}),
+    folderDays:async()=>[], getSnapshot:async()=>null, listStudioJobs:async()=>[], listProductions:async()=>[],
+    onSnapshotChanged:(callback:()=>void)=>{snapshotChanged=callback;return ()=>{};},
+    onStudioProgress:()=>()=>{}, onImportProgress:()=>()=>{}, onTransferProgress:()=>()=>{}, onBackupProgress:()=>()=>{},
+    folderThumbnail:async()=>({state:'missing'}), folderPlayback:async()=>({url:'about:blank',token:'clip'}),
+    releaseMediaPlayback:async()=>{}, getMediaAnalysis:async()=>null,
+    sendToReelFactory:send, connectChatGPT:signIn, reelFactoryStatus:async()=>ready,
+    prepareReelFactoryPreview:async()=>({url:'about:blank',token:'preview'}), approveReelFactoryPreview:approve,
+  }});
+  host=document.createElement('div');document.body.append(host);root=createRoot(host);
+  await act(async()=>{root.render(<LanguageProvider><StudioApp/></LanguageProvider>);});
+});
+afterEach(async()=>{ await act(async()=>root.unmount());host.remove();localStorage.clear(); });
+
+it('starts from the real content desk, chooses one video, previews and exports only on approval',async()=>{
+  await wait(()=>button('Content desk'));
+  await click(button('Content desk'));
+  await wait(()=>button('Select video and start editing'));
+  expect(document.querySelector<HTMLDetailsElement>('.p-manual-planning')?.open).toBe(false);
+  await click(button('Select video and start editing'));
+  await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
+  await click(document.querySelector<HTMLInputElement>('[aria-label="Select first.mp4"]'));
+  // Refreshes must not drop a valid selection (a common incidental job update).
+  await act(async()=>snapshotChanged());
+  await wait(()=>button('Start creating content') && !(button('Start creating content') as HTMLButtonElement).disabled);
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('dialog[open]'));
+  const dialog=document.querySelector('dialog[open]')!;
+  expect(dialog.textContent).toContain('first.mp4');
+  expect(dialog.textContent).not.toContain('second.mp4');
+  expect(dialog.querySelector<HTMLDetailsElement>('.s-story-advanced')?.open).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+  await click(button('Build preview',dialog));
+  await wait(()=>button('Review preview & approve'));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0].slice(0,3)).toEqual([[{folderId:'folder-a',assetId:'clip-a'}],undefined,'default']);
+  expect(send.mock.calls[0][3][0].shots[0]).toMatchObject({source:0,offset:0,seconds:3});
+  expect(signIn).not.toHaveBeenCalled();
+  expect(approve).not.toHaveBeenCalled();
+  await click(button('Review preview & approve'));
+  await wait(()=>button('Approve and export this version'));
+  await click(button('Approve and export this version'));
+  expect(approve).toHaveBeenCalledTimes(1);
+});
+
+it('card editing uses only that clip even with another selected, and retry retains the draft',async()=>{
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
+  await click(document.querySelector<HTMLInputElement>('[aria-label="Select first.mp4"]'));
+  await click(document.querySelector<HTMLButtonElement>('[aria-label="Edit second.mp4"]'));
+  const dialog=document.querySelector('dialog[open]')!;
+  expect(dialog.textContent).toContain('second.mp4');
+  expect(dialog.textContent).not.toContain('first.mp4');
+  send.mockRejectedValueOnce(new Error('Fixture unavailable'));
+  await click(button('Build preview',dialog));
+  await wait(()=>dialog.textContent?.includes('Fixture unavailable'));
+  expect(dialog.isConnected).toBe(true);
+  await click(button('Build preview',dialog));
+  await wait(()=>button('Review preview & approve'));
+  expect(send.mock.calls.map(c=>c[0])).toEqual([[{folderId:'folder-a',assetId:'clip-b'}],[{folderId:'folder-a',assetId:'clip-b'}]]);
+  expect(approve).not.toHaveBeenCalled();
+});
+
+it('selects two clips explicitly and queues a single combined local narrative',async()=>{
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
+  for(const name of ['first.mp4','second.mp4']) await click(document.querySelector<HTMLInputElement>(`[aria-label="Select ${name}"]`));
+  await click(button('Start creating content'));
+  const dialog=document.querySelector('dialog[open]')!;
+  expect(dialog.textContent).toContain('first.mp4');
+  expect(dialog.textContent).toContain('second.mp4');
+  await click(button('Build preview',dialog));
+  await wait(()=>button('Review preview & approve'));
+  expect(send.mock.calls[0][0]).toEqual([{folderId:'folder-a',assetId:'clip-a'},{folderId:'folder-a',assetId:'clip-b'}]);
+  expect(send.mock.calls[0][3]).toHaveLength(1);
+  expect(send.mock.calls[0][3][0].shots.map(s=>s.source)).toEqual([0,1]);
+  expect(signIn).not.toHaveBeenCalled();
+  expect(approve).not.toHaveBeenCalled();
+});
