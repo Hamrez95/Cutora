@@ -640,17 +640,22 @@ def grade_filter(spec):
 
 
 def check_grade_source(v, assume):
-    # Explicit confirmation covers missing metadata only, never known HDR or rotation.
+    # Full-range 8-bit camera footage needs range conversion before grading.
+    # An assumption about missing tags cannot override HDR or wide gamut.
+    full = v.get("color_range") == "pc"
+    if full and any(v.get(k) != "bt709" for k in ("color_transfer", "color_space", "color_primaries")):
+        raise NeedsReview("story-sdr")
     for key, allowed in {
         "color_transfer": ("bt709", "smpte170m", "bt470bg", "iec61966-2-1"),
         "color_space": ("bt709", "smpte170m", "bt470bg"),
         "color_primaries": ("bt709", "smpte170m", "bt470bg"),
-        "color_range": ("tv", "mpeg"),
+        "color_range": ("tv", "mpeg", "pc"),
     }.items():
         value = v.get(key, "unknown")
         if value not in allowed and not (assume and value in ("unknown", "unspecified")):
             raise NeedsReview("story-sdr")
-    if (v.get("pix_fmt") != "yuv420p" or v.get("field_order", "unknown") not in ("unknown", "progressive")
+    formats = ("yuv420p", "yuvj420p") if full else ("yuv420p",)
+    if (v.get("pix_fmt") not in formats or v.get("field_order", "unknown") not in ("unknown", "progressive")
             or v.get("sample_aspect_ratio", "1:1") not in ("1:1", "0:1", "N/A")
             or int(v.get("tags", {}).get("rotate", 0))
             or any(s.get("rotation", 0) for s in v.get("side_data_list", []))):
@@ -724,6 +729,8 @@ def story_plan(inputs, spec, locked=None):
         start = base + first
         cuts.append({"source": i, "sha256": inputs[i]["sha256"], "start": start / 25, "length": frames / 25,
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
+        if "grade" in spec and video.get("color_range") == "pc":
+            cuts[-1]["rangeConversion"] = "pc-to-tv"
         if reason:
             cuts[-1]["pick"] = reason
     master = spec.get("audioSource")
@@ -957,15 +964,16 @@ def render_story(inputs, plan, target, height):
                      # Bound rounding compensation before fades, subtitles and concat.
                      f"tpad=stop_mode=clone:stop=2,trim=end_frame={cut_info['frames']},"
                      "setpts=N/(25*TB)")
+            levels = ":in_range=pc:out_range=tv" if cut_info.get("rangeConversion") == "pc-to-tv" else ""
             if master is not None:
                 # Quantize row boundaries to chroma pairs, including the 640p preview.
                 top = 2*round(height*n/(2*count))
                 row = 2*round(height*(n+1)/(2*count))-top
                 video += (
-                    f",scale={width}:{row}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+                    f",scale={width}:{row}{levels}:force_original_aspect_ratio=increase:force_divisible_by=2,"
                     f"crop={width}:{row}:(iw-ow)/2:(ih-oh)*{cut_info['focus']},setsar=1,format=yuv420p")
             else:
-                video += (f",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                video += (f",scale={width}:{height}{levels}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
                           f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
             if comparison and n == 0:
                 video += ",split[before][ungraded];[ungraded]null" + grade_filter(spec)

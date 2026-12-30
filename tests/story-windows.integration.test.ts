@@ -41,7 +41,9 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
         'color=c=' + ['gray', 'blue', 'green', 'red'][i] + ':s=360x640:r=' + rate + ':d=' + lengths[i],
         ...(i === 1 && synthetic
           ? ['-i', synthetic, '-map', '0:v', '-map', '1:a', '-af', 'apad', '-t', String(lengths[i])]
-          : i ? ['-f', 'lavfi', '-i', 'sine=d=5'] : []), file]);
+          : i ? ['-f', 'lavfi', '-i', 'sine=d=5'] : []),
+        ...(i===0?['-vf','scale=in_range=tv:out_range=pc,format=yuvj420p','-color_range','pc']:[]),
+        '-c:v','libx264','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag='+(i===0?1:0), file]);
     }
     const hashes = await Promise.all(paths.map(p => digest(p.file)));
     await studio.scan(folder.id);
@@ -57,7 +59,7 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
     const drafts = proposeStories(files, true, true, tags);
     drafts[0].captions = true;
     drafts[0].smart = true;
-    drafts[0].grade = {...preset('warm-home'), assumeSDR:true};
+    drafts[0].grade = preset('warm-home');
     drafts[0].social = {caption:'خرید کاشی Atlas 60',hashtags:'#کاشی',description:'تست',coverFrame:25};
     drafts[1].grade = {...preset('clean-product'),assumeSDR:true,deflicker:true};
     drafts[2].grade = {...preset('low-light-soft'),assumeSDR:true};
@@ -112,6 +114,9 @@ it.skipIf(!root)('tags four videos, edits three stories and delivers only the ap
       await run(ffmpeg, ['-v', 'error', '-xerror', '-i', await factory.preview(id, i), '-f', 'null', '-']);
     }
     expect((await readdir(batch)).filter(n => n.startsWith('deliverable-'))).toEqual([]);
+    const reviewed=JSON.parse(await readFile(path.join(batch,'project-01.json'),'utf8'));
+    expect(reviewed.plan.cuts[0].rangeConversion).toBe('pc-to-tv');
+    expect(reviewed.plan.cuts[1].rangeConversion).toBeUndefined();
     await factory.approve(id, 0);
     await wait(['delivered', 'preview-ready', 'preview-ready']);
     expect(JSON.parse(await readFile(path.join(batch, 'deliverable-01', 'social.json'),'utf8')))

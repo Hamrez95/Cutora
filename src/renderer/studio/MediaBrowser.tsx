@@ -1148,7 +1148,7 @@ export function MediaBrowser({
               {item.reason === 'master-silent' && <small>{t('فایل انتخابی صدا ندارد. برای چیدمان هم‌زمان یک فایل صدادار انتخاب کن.', 'Select a row with an audio track.')}</small>}
               {item.reason === 'asset-missing' && <small>{t('فایل المان موجود نیست یا تغییر کرده. پوشهٔ دارایی‌ها را بررسی کن.', 'Check the local motion files.')}</small>}
               {item.reason === 'story-asr' && <small>{t('استخراج صدا یا تشخیص محلی گفتار ناموفق بود. نصب FFmpeg و مدل Whisper را بررسی کن.', 'Check FFmpeg and local Whisper installation.')}</small>}
-              {item.reason === 'story-sdr' && <small>{t('اصلاح رنگ فقط برای SDR هشت‌بیتی بدون چرخش است. اطلاعات رنگ را بررسی کن.', 'Grading requires unrotated 8-bit SDR. Check color metadata.')}</small>}
+              {item.reason === 'story-sdr' && <small>{t('پریست رنگ با مشخصات یکی از نماها سازگار نیست. دامنهٔ کامل به BT.709 هشت‌بیتی نیاز دارد. برای HDR یا ویدیوی چرخیده، اصلاح رنگ را خاموش کن.', 'Grading requires unrotated 8-bit SDR. Check color metadata.')}</small>}
               {item.reason === 'story-cover' && <small>{t('فریم کاور را داخل مدت روایت انتخاب کن.', 'Choose a cover frame within this story.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه از فیلم موجود بیشتر است. مدت را کم کن یا فایل طولانی‌تر انتخاب کن.', 'Insufficient footage. Select longer clips.')}</small>}
               {item.cuts && <details><summary>{t('بازه‌های برش به ثانیه', 'Source cuts in seconds')}</summary>
