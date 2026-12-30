@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { editStyles, matchingStyle, stylePatch, type EditStyle } from '../../shared/edit-style';
+import { editStyles, matchingStyle, stylePatch, suggestedLook, suggestedRhythm, type EditStyle } from '../../shared/edit-style';
 import type { Story } from '../../shared/reel-story';
 import { useLanguage } from '../i18n';
 import natural from '../assets/style-samples/natural.webm?url';
@@ -19,6 +19,8 @@ export function StyleSamples({story,onChange}:{story:Story;onChange:(patch:Parti
   const {text:t,locale}=useLanguage();
   const [playing,setPlaying]=useState<EditStyle>();
   const selected=matchingStyle(story);
+  const look=selected ? suggestedLook(selected) : undefined;
+  const rhythm=suggestedRhythm(story);
   return <section className="s-style-samples" aria-label={t('نمونه‌های سبک تدوین','Editing style samples')}>
     <h3>{t('سبک تدوین را ببین و انتخاب کن','Preview and choose an editing style')}</h3>
     <p>{t('نمونه‌های ثابت ۶ ثانیه‌ای از یک صحنهٔ ساختگی؛ پخش آن‌ها نیازی به مدل یا فایل شخصی ندارد. برای دیدن نتیجه روی فیلم خودت، «ساخت پیش‌نمایش» را بزن.',
@@ -37,7 +39,19 @@ export function StyleSamples({story,onChange}:{story:Story;onChange:(patch:Parti
         </button>
       </article>)}
     </div>
-    <small>{t('نمونه‌ها نمایشی‌اند؛ روی یک کلیپ، تفاوت ریتم به زمان برش وابسته است. اصلاح رنگ فقط برای منابع سازگار اعمال می‌شود.',
-      'Samples are illustrative. On a single clip, pace depends on the trim. Grading requires a compatible source.')}</small>
+    {selected && <div className="s-style-options">
+      {rhythm && <div>
+        <button type="button" className="s-button" onClick={()=>onChange(rhythm)}>
+          {t('اعمال مدت پیشنهادی برای نماها','Apply suggested shot lengths')}
+        </button>
+        <small>{t('بازه‌های طولانی‌تر کوتاه می‌شوند؛ شروع نماها ثابت می‌ماند. ممکن است بخشی از گفتار حذف شود.',
+          'Longer cuts are shortened; start points stay fixed. Some speech may be cut.')}</small>
+      </div>}
+      {look && <button type="button" className="s-button" onClick={()=>onChange({grade:look,color:'natural'})}>
+        {t('اعمال رنگ پیشنهادی این سبک','Apply this style’s suggested grade')}
+      </button>}
+    </div>}
+    <small>{t('نمونه‌ها نمایشی‌اند؛ انتخاب سبک، رنگ و مدت دستی را تغییر نمی‌دهد. برای تغییر مدت یا رنگ از گزینه‌های بالا استفاده کن. روی یک نما ریتم ممکن است یکسان بماند.',
+      'Samples are illustrative. Style selection preserves color and manual lengths. Use the optional actions above to change them. A single shot may have identical pace.')}</small>
   </section>;
 }

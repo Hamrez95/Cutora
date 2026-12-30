@@ -87,3 +87,7 @@ The main app SHALL offer bundled, locally playable short original samples for ea
 #### Scenario: Choose cinematic without spending tokens
 - **WHEN** a creator plays the cinematic sample and selects its style
 - **THEN** apply the local presentation preset without changing source ranges, captions, audio or overlays, and wait for an explicit build-preview action before rendering the selected footage.
+
+#### Scenario: Preserve manual edits when choosing a style
+- **WHEN** a creator selects a style on a draft with explicit ranges or a color grade
+- **THEN** preserve those ranges and grade; offer separate explicit local actions for the suggested grade and shortening long shots to the pace cap, disclosing possible speech loss. Do not start a preview or model job.
