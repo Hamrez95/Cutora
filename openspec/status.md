@@ -123,3 +123,8 @@ Validation details: Node 24.24.0, Python 3.12.16, FFmpeg 7.1.6. `npm run typeche
 
 ## 2026-12-30 · Fixed editing style previews
 Base #91 `52134d1`. Four original silent six-second WebM samples of the same illustrated interior, with local posters, are bundled with the renderer: natural documentary, cinematic, dynamic promo and warm vlog. Sample playback and selecting a presentation preset use no inference or render jobs. The existing explicit build-preview action renders the user's selected footage only on demand. The clips are illustrative, not exact predictions; the worker's single-clip pace depends on the selected range. Regenerate with `python scripts/dev/render_style_samples.py` (Pillow + FFmpeg with libvpx-vp9). No external media or model requests.
+
+## 2026-12-30 · Style selection and rhythm correction
+Source review of #92 found that explicit shot seconds override worker pace, so natural and dynamic can render identically for a single clip. Style selection now preserves independent color and manual ranges. Optional, clearly labeled local actions apply a suggested grade or cap long shot lengths at the selected pace, keeping offsets; shortening can remove speech. This is not automatic multi-cut editing. No model or preview is started by these controls.
+
+PASS Linux typecheck, 2 focused style tests, renderer build and real FFmpeg synthetic 8s test: explicit normal/quick both decode 200 frames, explicitly shortened quick decodes 60; source SHA unchanged. Native Windows UI and real footage NOT RUN. Fixed samples remain illustrative, not exact predictions.

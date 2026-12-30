@@ -9,15 +9,26 @@ export const editStyles = {
 } as const;
 export type EditStyle = keyof typeof editStyles;
 
-// Only presentation defaults change; source ranges, captions, audio and overlays stay intact.
+// Style selection never overwrites an independently chosen grade or manual source range.
 export function stylePatch(id: EditStyle): Partial<Story> {
   const s = editStyles[id];
-  return {pace:s.pace, motion:s.motion, color:'natural', grade:'look' in s ? preset(s.look) : undefined};
+  return {pace:s.pace, motion:s.motion};
+}
+export function suggestedLook(id: EditStyle) {
+  const s = editStyles[id];
+  return 'look' in s ? preset(s.look) : undefined;
 }
 export function matchingStyle(story: Story): EditStyle | undefined {
   return (Object.keys(editStyles) as EditStyle[]).find(id => {
     const patch=stylePatch(id);
-    return story.pace===patch.pace && story.motion===patch.motion && story.color===patch.color &&
-      (story.grade?.look??undefined)===(patch.grade?.look??undefined);
+    return story.pace===patch.pace && story.motion===patch.motion;
   });
+}
+
+// Explicit opt-in only: shorten existing ranges to the worker's automatic pace cap.
+// Keep start points, audio settings, grade and all other edits unchanged.
+export function suggestedRhythm(story: Story): Partial<Story> | undefined {
+  const cap = {quick:60, normal:100, slow:150}[story.pace] / 25;
+  if (!story.shots.some(s => s.seconds !== undefined && s.seconds > cap)) return;
+  return {shots:story.shots.map(s => s.seconds !== undefined && s.seconds > cap ? {...s,seconds:cap} : s)};
 }
