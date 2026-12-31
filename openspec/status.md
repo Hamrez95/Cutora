@@ -169,3 +169,6 @@ PASS Linux typecheck, 2 focused style tests, renderer build and real FFmpeg synt
 [Evidence](evidence/director-security-boundary.md): main-only scoped grants, immutable source checks, revocation on library switch/quit, account observations distinct from entitlement, stronger legacy JWT checks and isolated probe environment. No live provider adapter or dispatch. Linux typecheck and 25 focused tests PASS. Windows and live account/entitlement NOT RUN; CD03/CD04/CD14 remain open.
 
 Probe lifecycle follow-up: bounded inspection before cleanup of the newly created app-owned probe, with refusal on links or unconfirmed child exit. Linux synthetic process restart and link-refusal tests pass; Windows cleanup and actual sandbox enforcement NOT RUN.
+
+## 2026-12-31 · Caption diagnostic after #100
+[Local synthetic comparison](evidence/caption-synthetic-diagnostic.md) ran TinyASR fa/en-fa and Whisper small on the same generated 50-word corpus plus silence. Scorer tests PASS. All missed literal Atlas/60. TTS event times are not manual annotations; no human correction time or Windows benchmark was measured. RF10-C remains open; no default backend or shipping decision changed.
