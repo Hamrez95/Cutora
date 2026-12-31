@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · motion and caption review after #100
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 36 focused tests, typecheck, 16 Python tests, OpenSpec 20/20 and Windows landscape preview with zoom, animated RTL phrase styling and optional grade. Added total duration control, direct caption editing and explicit brightness and sharpening. NOT RUN native UI, portrait and 1080p acceptance of the new effects. Next verify mixed Persian/Latin captions, longer narration and cover options. AI cover generation and story-based shot planning remain open.
+
 ## Windows · short caption timing after #99
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 16 Python tests and an authorized local three-shot desktop edit with mixed frame rates, cinematic grade, Persian TinyASR, a revised cover and outlined captions, native approval and 1080p delivery. Fixed the 40 ms prefix flash and normalized Windows test fixture roots. Verified decoding, PCM, source integrity and subtitle timestamps. NOT RUN word accuracy, full RF10-C, CD14, broad regression or installer. Next compare TinyASR with Whisper on the same timed synthetic speech.

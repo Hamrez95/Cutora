@@ -55,7 +55,7 @@ export interface FolderTransferPlan {
 export type ReelCaptionStyle = 'default' | 'plain' | 'color' | 'fill';
 export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'> | 'clean';
 export interface ReelSource { folderId: string; assetId: string }
-export const storyStyles = ['standard','box','lime','outline','cinema','clean'] as const;
+export const storyStyles = ['standard','box','lime','outline','cinema','pulse','clean'] as const;
 export type StoryStyle = typeof storyStyles[number];
 export interface SpeechReview {
   frames: number;

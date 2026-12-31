@@ -4,7 +4,7 @@ import { preset } from './story-look';
 export const editStyles = {
   natural: {fa:'مستند طبیعی',en:'Natural documentary', pace:'normal', motion:'cut'},
   cinematic: {fa:'سینمایی',en:'Cinematic', pace:'slow', motion:'fade', look:'cool-cinematic'},
-  dynamic: {fa:'پرشتاب تبلیغاتی',en:'Dynamic promo', pace:'quick', motion:'cut'},
+  dynamic: {fa:'پرشتاب تبلیغاتی',en:'Dynamic promo', pace:'quick', motion:'push'},
   warm: {fa:'ولاگ گرم',en:'Warm vlog', pace:'normal', motion:'fade', look:'warm-home'},
 } as const;
 export type EditStyle = keyof typeof editStyles;
@@ -35,7 +35,7 @@ export function suggestedRhythm(story: Story): Partial<Story> | undefined {
 
 /** Explicit presentation choice. Keep the user's trim, grade and subtitle text. */
 export function stylePresentation(id: EditStyle, story: Story): Partial<Story> {
-  const appearance = {natural:'standard', cinematic:'cinema', dynamic:'outline', warm:'box'} as const;
+  const appearance = {natural:'standard', cinematic:'cinema', dynamic:'pulse', warm:'box'} as const;
   const patch: Partial<Story> = {};
   if (story.speech) patch.style = appearance[id];
   const look = suggestedLook(id);

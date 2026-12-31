@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Motion and duration](../../evidence/tinyasr-edit-flow.md). Partial Windows worker proof for animated phrases and zoom. Native UI, mixed-language review and full export remain open.
+
 - [ ] 1.1 RF04/S03: compare actual image-and-speech selection, quiet clips, dark/duplicate footage and source timestamps.
 - [ ] 1.2 RF06/S03: four mixed-fps clips, two tags, three distinct narratives, reorder/trim, unsupported gaps and no fabricated result.
 - [ ] 1.3 RF07/S04: real in-app seek, style samples same material, cover choices and one explicit approval; pass native gate.

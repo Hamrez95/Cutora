@@ -27,7 +27,7 @@ import type { DirectorMessage } from '../../shared/director-local';
 import { LocalDirector } from './LocalDirector';
 import { StyleSamples } from './StyleSamples';
 import { ShotChecklist } from './ShotChecklist';
-import { proposeStories, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
+import { proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
@@ -594,6 +594,27 @@ export function MediaBrowser({
         onClose={() => { if (!reviewBusy) setReview(null); }}>
         <p>{t('نام‌ها و عددها را بررسی کن. برش و صدا ثابت می‌مانند و نسخهٔ قبلی در تاریخچه می‌ماند.',
           'Check names and numbers. Cuts and audio stay unchanged. The previous preview stays in history.')}</p>
+        {review.cues.length > 0 && <div className="s-speech-review">
+          {review.cues.map((cue, i) => <div key={i}>
+            {reviewUrl &&
+              <button type="button" className="s-button" disabled={reviewBusy}
+                aria-label={t('شنیدن عبارت', 'Listen to phrase') + ' ' + number(i + 1)}
+                aria-pressed={listening === i} onClick={() => {
+                  const audio = speechAudio.current;
+                  if (!audio) return;
+                  audio.pause();
+                  if (listening === i) { setListening(undefined); return; }
+                  audio.currentTime = Math.max(0, cue.startMs - 160) / 1000;
+                  setListening(i);
+                  void audio.play().catch(error => {
+                    if (error.name !== 'AbortError' && speechAudio.current === audio) setAudioUnavailable(true);
+                  });
+                }}>{listening === i ? t('توقف', 'Stop') : t('شنیدن', 'Listen')}</button>}
+            <span dir="ltr">{(cue.startMs / 1000).toFixed(2)} – {(cue.endMs / 1000).toFixed(2)} s</span>
+            <input aria-label={t('متن عبارت', 'Phrase text') + ' ' + number(i + 1)} dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
+              onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
+          </div>)}
+        </div>}
         {review.cues.length > 0 && reviewUrl &&
           <audio ref={attachSpeechAudio} src={reviewUrl} preload="metadata"
             onError={() => setAudioUnavailable(true)}
@@ -656,31 +677,11 @@ export function MediaBrowser({
             <option value="box">{t('زمینهٔ تیره','Dark background')}</option>
             <option value="lime">{t('سبز لیمویی','Lime')}</option>
             <option value="outline">{t('دورخط پررنگ','Heavy outline')}</option>
+            <option value="pulse">{t('متحرک · تأکید رنگی','Animated · color emphasis')}</option>
             <option value="cinema">{t('سینمایی','Cinema')}</option>
             <option value="clean">{t('بدون نوشته، با صدا','Clean with sound')}</option>
           </select>
         </label>}
-        <div className="s-speech-review">
-          {review.cues.map((cue, i) => <div key={i}>
-            {reviewUrl &&
-              <button type="button" className="s-button" disabled={reviewBusy}
-                aria-label={t('شنیدن عبارت', 'Listen to phrase') + ' ' + number(i + 1)}
-                aria-pressed={listening === i} onClick={() => {
-                  const audio = speechAudio.current;
-                  if (!audio) return;
-                  audio.pause();
-                  if (listening === i) { setListening(undefined); return; }
-                  audio.currentTime = Math.max(0, cue.startMs - 160) / 1000;
-                  setListening(i);
-                  void audio.play().catch(error => {
-                    if (error.name !== 'AbortError' && speechAudio.current === audio) setAudioUnavailable(true);
-                  });
-                }}>{listening === i ? t('توقف', 'Stop') : t('شنیدن', 'Listen')}</button>}
-            <span dir="ltr">{(cue.startMs / 1000).toFixed(2)} – {(cue.endMs / 1000).toFixed(2)} s</span>
-            <input aria-label={t('متن عبارت', 'Phrase text') + ' ' + number(i + 1)} dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
-              onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
-          </div>)}
-        </div>
         <button className="s-button" disabled={reviewBusy || !review.title.trim() || (review.presentation?.social?.coverFrame??10) >= review.frames || review.texts.some(v => !v.trim() || v.length > 80) ||
           (!review.cues.length && !review.edited)} onClick={() => void submitSpeech()}>
           {reviewBusy ? t('در حال ثبت…', 'Saving…') : review.cues.length && !review.edited && review.style === review.initialStyle && review.texts.every((v, i) => v.trim() === review.cues[i].text)
@@ -696,10 +697,25 @@ export function MediaBrowser({
           : t('صدای اصلی حفظ می‌شود. هر نما تا ۱۵ ثانیه است.', 'Original audio is retained. Each shot is up to 15 seconds.')}</p>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
+            const duration = storyDuration(draft, draftSources);
             const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
               <bdi>{draft.shots.map(s => draftSources[s.source]?.fileName).join(' · ')}</bdi>
+              {duration && <div className="s-duration">
+                <label>{t('مدت کل (ثانیه)', 'Total seconds')}
+                  <input type="number" min={duration.min} max={duration.max} step="0.04"
+                    key={duration.total} defaultValue={duration.total}
+                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                    onBlur={event => {
+                      const field = event.currentTarget;
+                      const shots = duration.resize(field.valueAsNumber);
+                      if (shots && field.valueAsNumber !== duration.total) change({shots});
+                      else field.value = String(duration.total);
+                    }}/>
+                </label>
+                <small>{t('از','From')} {duration.min} {t('تا','to')} {duration.max} {t('ثانیه · مدت نماها دوباره تقسیم می‌شود.','seconds · redistributes shot lengths.')}</small>
+              </div>}
               <label>{t('قاب', 'Frame')}
                 <select disabled={draft.audioSource!==undefined} value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
@@ -710,7 +726,7 @@ export function MediaBrowser({
                   onChange={e => {
                     const choice = e.target.value;
                     change({speech:choice === 'speech' || choice === 'tinyasr-fa', captions:choice === 'labels',
-                      style:choice === 'speech' || choice === 'tinyasr-fa' ? draft.style : undefined,
+                      style:choice === 'speech' || choice === 'tinyasr-fa' ? draft.style ?? 'pulse' : undefined,
                       speechEngine:choice === 'tinyasr-fa' ? 'tinyasr-fa' : undefined});
                   }}>
                   <option value="off">{t('بدون متن', 'None')}</option>
@@ -723,6 +739,10 @@ export function MediaBrowser({
                 </select>
               </label>
               <StyleSamples story={draft} onChange={change}/>
+              {draft.color === 'natural' && !draft.grade && <button type="button" className="s-button"
+                onClick={() => change({grade:{...preset('natural'),exposure:0.2,sharpen:true}})}>
+                {t('کمی روشن‌تر و واضح‌تر','Lift brightness and sharpen')}
+              </button>}
               {draft.speechEngine && hasTinyAsr === false && <small role="alert">
                 {t('مدل تلگرام نصب نیست. برای ادامه، Whisper را انتخاب کن.', 'Install TinyASR or choose Whisper to continue.')}
               </small>}
@@ -764,9 +784,9 @@ export function MediaBrowser({
                   <option value="natural">{t('طبیعی', 'Natural')}</option><option value="warm">{t('گرم', 'Warm')}</option><option value="mono">{t('سیاه‌وسفید', 'Monochrome')}</option>
                 </select>
               </label>
-              <label>{t('گذار', 'Transition')}
+              <label>{t('حرکت و گذار', 'Motion and transition')}
                 <select value={draft.motion} onChange={e => change({motion:e.target.value as Story['motion']})}>
-                  <option value="cut">{t('برش', 'Cut')}</option><option value="fade">{t('محو', 'Fade')}</option>
+                  <option value="cut">{t('برش', 'Cut')}</option><option value="push">{t('حرکت دوربین','Camera push')}</option><option value="fade">{t('محو', 'Fade')}</option>
                 </select>
               </label>
               <div className="s-story-pick">
@@ -1390,7 +1410,7 @@ export function MediaBrowser({
               </button>}
               {reelPreview && selectedReel?.engine === 'local-story' &&
                 <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
-                  {selectedReel.hasSpeech ? t('زیرنویس، کاور و متن انتشار', 'Captions, cover and copy') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
+                  {selectedReel.hasSpeech ? t('ویرایش زیرنویس و کاور', 'Edit captions and cover') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
                 </button>}
               {selectedReel && !selectedReel.engine && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
                 <div className="s-reel-caption-compare">

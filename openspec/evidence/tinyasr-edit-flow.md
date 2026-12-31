@@ -99,3 +99,24 @@ git diff --check
 $env:OPENSPEC_TELEMETRY='0'
 & A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
 ```
+
+## Windows · animated story preview
+
+The user supplied six style references. Sampled frames locally. The longer tutorials use chapter graphics and selective emphasis. Added a local animated phrase style, alternating camera zoom, duration control for sequential cuts and an explicit light and detail option. Moved the phrase editor to the top of the review form. No model calls or new media dependencies. The duration limit remains 15 s per input, at 25 fps. Prior grades and starts are preserved.
+
+FAIL initial inline ASS keyword colouring reordered Persian text on Windows. Replaced inline split runs with a single animated phrase and verified its RTL order on four frames. PASS direct worker preview from a previously approved three-shot plan, 483 frames at 640 × 360, 19.32 s, identical decoded audio and unchanged source hashes. NOT RUN native interaction for these changes, new final export, portrait, caption accuracy benchmark or installer. Initial focused failures included a JSX typo, a stale worker pin and a dynamic style grade regression. Fixed and reran.
+
+```powershell
+npm.cmd run typecheck
+node node_modules/vitest/vitest.mjs run tests/quick-production-ui.test.tsx tests/reel-factory-history.test.ts tests/director-session.test.ts tests/edit-style.test.ts tests/reel-story.test.ts
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:CUTORA_REEL_ROOT=Join-Path $env:TEMP ('cutora-phrases-'+[guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:CUTORA_REEL_ROOT | Out-Null
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/rf-win -Destination $env:CUTORA_REEL_ROOT -Recurse
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/ghost-native -Destination $env:CUTORA_REEL_ROOT -Recurse
+$env:PATH=(Resolve-Path .tools/runtime/ffmpeg).Path+';'+$env:PATH
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_chatgpt.py
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+git diff --check
+```

@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import type { FolderMedia } from '../src/shared/studio';
-import { proposeStories, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
+import { proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
 
 const tags = ['خرید کاشی','کاشی‌کاری'];
 const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
@@ -71,4 +71,16 @@ it('accepts only the local TinyASR speech engine on a captioned story',()=>{
   expect(validateStories([story],4)[0]).toMatchObject({speechEngine:'tinyasr-fa',style:'box'});
   for (const patch of [{speech:false},{speechEngine:'https://invalid'},{style:'arbitrary'}])
     expect(()=>validateStories([{...story,...patch}],4)).toThrow();
+});
+
+it('distributes the exact requested duration within each available cut', () => {
+  const clips = files.map((file, i) => ({...file, duration: i ? 22 : 4}));
+  const story = proposeStories(clips,false,true)[0];
+  story.shots[0].offset = 1;
+  const duration = storyDuration(story, clips)!;
+  const shots = duration.resize(40)!;
+  expect(shots[0]).toMatchObject({offset:1, seconds:3});
+  expect(shots.reduce((n,s) => n + Math.round(s.seconds! * 25),0)).toBe(1000);
+  expect(duration.resize(49)).toBeUndefined();
+  expect(validateStories([{...story,shots,motion:'push',speech:true,style:'pulse'}],4)[0].style).toBe('pulse');
 });

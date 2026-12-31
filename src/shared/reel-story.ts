@@ -7,7 +7,7 @@ export interface Story {
   aspect?: 'portrait' | 'landscape' | 'square';
   pace: 'quick' | 'normal' | 'slow';
   color: 'natural' | 'warm' | 'mono';
-  motion: 'cut' | 'fade';
+  motion: 'cut' | 'fade' | 'push';
   social?: {caption:string; hashtags:string; description:string; coverFrame:number};
   grade?: Grade;
   captionPosition?: 'top' | 'middle' | 'bottom';
@@ -31,6 +31,40 @@ export function shotWarning(shot: Story['shots'][number], duration?: number | nu
   const frames = Math.floor(duration * 25 / (shot.part === 'all' ? 1 : 2));
   if (Math.round(offset * 25) + Math.round((seconds ?? 1.52) * 25) > frames) return 'short';
   return null;
+}
+
+// Use the worker's 25 fps limits and retain every explicit start.
+export function storyDuration(story: Story, files: FolderMedia[]) {
+  if (story.audioSource !== undefined) return;
+  const caps = story.shots.map(shot => {
+    const duration = files[shot.source]?.duration;
+    if (!duration || !Number.isFinite(duration)) return 0;
+    const frames = Math.floor(duration * 25);
+    const available = shot.part === 'all' ? frames : Math.floor(frames / 2);
+    return Math.min(375, available - Math.round((shot.offset ?? 0) * 25));
+  });
+  if (!caps.length || caps.some(cap => cap < 38)) return;
+  const pace = {quick:60, normal:100, slow:150}[story.pace];
+  const current = story.shots.map((s,i) => s.seconds === undefined ? Math.min(pace,caps[i]) : Math.round(s.seconds*25));
+  const min = 38 * caps.length;
+  const max = caps.reduce((a,b) => a+b,0);
+  const total = current.reduce((a,b) => a+b,0);
+  function resize(seconds: number) {
+    const frames = Math.round(seconds * 25);
+    if (!Number.isFinite(frames) || frames < min || frames > max) return;
+    const lengths = caps.map(() => 38);
+    let remaining = frames - min;
+    while (remaining > 0) {
+      for (let i = 0; i < caps.length && remaining; i++) {
+        if (lengths[i] < caps[i]) {
+          lengths[i]++;
+          remaining--;
+        }
+      }
+    }
+    return story.shots.map((s,i) => ({...s, seconds:lengths[i]/25}));
+  }
+  return {min:min/25, max:max/25, total:total/25, resize};
 }
 
 export function proposeStories(files: FolderMedia[], series: boolean, fa: boolean, tags: string[] = []): Story[] {
@@ -73,7 +107,7 @@ export function validateStories(value: unknown, count: number): Story[] {
   const result = value.map((story: Story) => {
     if (!story || typeof story.title !== 'string' || !['portrait', 'landscape', 'square'].includes(story.aspect ?? 'portrait') || !story.title.trim() || story.title.length > 90 ||
         !['quick','normal','slow'].includes(story.pace) || !['natural','warm','mono'].includes(story.color)
-        || !['cut','fade'].includes(story.motion) || typeof story.captions !== 'boolean'
+        || !['cut','fade','push'].includes(story.motion) || typeof story.captions !== 'boolean'
         || (story.smart !== undefined && typeof story.smart !== 'boolean')
         || (story.speech !== undefined && typeof story.speech !== 'boolean') || (story.speech && story.captions)
         || (story.speechEngine !== undefined && (!story.speech || story.speechEngine !== 'tinyasr-fa'))

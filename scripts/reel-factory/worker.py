@@ -666,7 +666,7 @@ def story_plan(inputs, spec, locked=None):
     """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
     grade_filter(spec)
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
-            or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
+            or spec.get("motion") not in ("cut", "fade", "push") or type(spec.get("captions")) is not bool
             or not 1 <= len(spec["shots"]) <= 12):
         raise NeedsReview("story-footage")
     if type(spec.get("smart", False)) is not bool:
@@ -985,7 +985,45 @@ def shot_cue(frames, label):
     return f"1\n00:00:00,000 --> 00:00:{seconds:02},{remainder * 40:03}\n{label}\n"
 
 
+def animated_captions(cues, width, height, position, rows=None):
+    # Use the same design coordinates in the preview and the full-size export.
+    portrait = height > width
+    x, y = (720, 1280) if portrait else (1280, 720) if width > height else (900, 900)
+    size = 44 if portrait else 42
+    align, margin = {"top": (8, 0.14), "middle": (5, 0), "bottom": (2, 0.19)}[position]
+    if rows and position == "bottom":
+        margin = 1 / rows - .04
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {x}
+PlayResY: {y}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Main,Tahoma,{size},&H00FFFFFF,&H00FFFFFF,&H00111014,&H70000000,-1,0,0,0,100,100,0,0,1,3,2,{align},{x//14},{x//14},{round(y*margin)},1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    def stamp(ms):
+        return f"{ms//3600000}:{ms//60000%60:02}:{ms//1000%60:02}.{ms//10%100:02}"
+
+    events = []
+    for start, end, text in cues:
+        # Only trusted tags reach libass.
+        clean = re.sub(r"[{}\\<>\r\n\x00-\x1f\u202a-\u202e\u2066-\u2069]", " ", text)
+        clean = safe_label(clean)
+        # Keep one shaped run. Splitting Persian with inline colour tags can
+        # reorder the words on Windows builds of libass.
+        rise = min(160, (end-start)//3)
+        animation = (rf"{{\fad(55,65)\1c&H54FFCA&\fscx88\fscy88\t(0,{rise},\fscx105\fscy105)"
+                     rf"\t({rise},{rise+90},\fscx100\fscy100)\t({rise},{rise+250},\1c&HFFFFFF&)}}")
+        events.append(f"Dialogue: 0,{stamp(start)},{stamp(end)},Main,,0,0,0,,{animation}{clean}\n")
+    return header + "".join(events)
+
+
 STORY_STYLES = {
+    "pulse": "",
     "standard": "FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48",
     "box": "FontName=Tahoma,FontSize=12,BorderStyle=3,OutlineColour=&H301B1214,Outline=2,Shadow=0,MarginV=48",
     "lime": "FontName=Tahoma,FontSize=11,Bold=1,PrimaryColour=&H007BF7BA,Outline=1,MarginV=48",
@@ -1041,6 +1079,12 @@ def render_story(inputs, plan, target, height):
                 video += ",hue=s=0"
             elif spec["color"] == "warm":
                 video += ",colorbalance=rs=.06:bs=-.04"
+            if spec["motion"] == "push":
+                # One frame in, one frame out. Alternate a push and a pull.
+                progress = f"on/{cut_info['frames']-1}"
+                zoom = f"1+0.09*({progress if n % 2 == 0 else '1-'+progress})"
+                video += (f",zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
+                          f":d=1:s={width}x{height}:fps=25,setsar=1")
             if spec["motion"] == "fade":
                 video += f",fade=in:d=0.16,fade=out:st={length - 0.16:.3f}:d=0.16"
             if spec["captions"] and cut_info["text"].strip():
@@ -1048,7 +1092,6 @@ def render_story(inputs, plan, target, height):
             else:
                 subtitle = speech_srt(plan.get("speech", {}).get(str(n), []))
             if subtitle and style != "clean":
-                Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
                 appearance = STORY_STYLES[style]
                 if master is not None and spec.get("speech"):
                     # Anchor on the lower row seam rather than its subject's eyes.
@@ -1057,6 +1100,14 @@ def render_story(inputs, plan, target, height):
                 # libass force_style takes legacy SSA alignment values, unlike ASS inline overrides.
                 alignment = {"bottom": 2, "middle": 10, "top": 6}[spec.get("captionPosition", "bottom")]
                 caption = f",subtitles=line{n}.srt:force_style='{appearance},Alignment={alignment}'"
+                if style == "pulse" and spec.get("speech"):
+                    cues = plan["speech"][str(n)]
+                    ass = animated_captions(cues, width, height, spec.get("captionPosition", "bottom"),
+                                            count if master is not None else None)
+                    Path(tmp, f"line{n}.ass").write_text(ass, encoding="utf-8")
+                    caption = f",subtitles=line{n}.ass"
+                else:
+                    Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
                 if master is not None and spec.get("speech"):
                     speech_filter = caption
                 else:
