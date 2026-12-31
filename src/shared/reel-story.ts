@@ -4,6 +4,9 @@ import { storyStyles, type StoryStyle, type FolderMedia } from './studio';
 
 export interface Story {
   title: string;
+  chapters?: string[];
+  covers?: string[];
+  coverDesign?: number;
   aspect?: 'portrait' | 'landscape' | 'square';
   pace: 'quick' | 'normal' | 'slow';
   color: 'natural' | 'warm' | 'mono';
@@ -34,7 +37,7 @@ export function shotWarning(shot: Story['shots'][number], duration?: number | nu
 }
 
 // Use the worker's 25 fps limits and retain every explicit start.
-export function storyDuration(story: Story, files: FolderMedia[]) {
+export function storyDuration(story: Story, files: Pick<FolderMedia,'duration'>[]) {
   if (story.audioSource !== undefined) return;
   const caps = story.shots.map(shot => {
     const duration = files[shot.source]?.duration;
@@ -131,7 +134,13 @@ export function validateStories(value: unknown, count: number): Story[] {
     if (audioSource!==undefined && (shots.length<2 || shots.length>3 || (story.aspect??'portrait')!=='portrait' ||
         !shots.some(s=>s.source===audioSource))) return fail();
     const {social, grade, captionPosition} = presentation(story);
-    return {title, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, speechEngine:story.speechEngine, style:story.style, smart:story.smart, shots, aspect:story.aspect};
+    const {chapters, covers} = story;
+    for (const labels of [chapters,covers]) {
+      if (labels !== undefined && (!Array.isArray(labels) || labels.length !== 3 ||
+          labels.some(s=>typeof s !== 'string' || !s.trim() || s.length > 40 || /[{}<>\\\x00-\x1f\u202a-\u202e]/.test(s)))) return fail();
+    }
+    if (story.coverDesign !== undefined && (!covers || !Number.isInteger(story.coverDesign) || story.coverDesign < 0 || story.coverDesign > 2)) return fail();
+    return {title, chapters, covers, coverDesign:story.coverDesign, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, speechEngine:story.speechEngine, style:story.style, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

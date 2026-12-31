@@ -1,8 +1,11 @@
+import { proposeLocalStory } from './local-vision';
+import { runAnalysisTool } from './media-analysis';
+import { getMediaToolsStatus } from './media-tools';
 import { publishPartial } from './publish-partial';
 import { localMessages } from '../shared/director-local';
 import { storyStyles } from '../shared/studio';
 import { reelUsage } from '../shared/reel-usage';
-import { presentation, validateStories, shotWarning } from '../shared/reel-story';
+import { presentation, validateStories, shotWarning, storyDuration } from '../shared/reel-story';
 import { createReadStream } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -191,6 +194,42 @@ export class ReelFactory {
       await assertNoReparsePath(folder);
     }
     return dir;
+  }
+
+  async suggestStory(payload: unknown, locate: FolderStudio['location'], signal: AbortSignal) {
+    const fail = () => { throw Error('درخواست روایت معتبر نیست.'); };
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length !== 3 ||
+        !('sources' in payload) || !('story' in payload) || !('brief' in payload) ||
+        typeof payload.brief !== 'string' || !payload.brief.trim() || payload.brief.length > 300 ||
+        !Array.isArray(payload.sources) || payload.sources.length > 12 ||
+        payload.sources.some(s => !s || typeof s !== 'object' || Object.keys(s).length !== 2)) return fail();
+    const sources = reelSelection(payload.sources);
+    if (sources.length !== payload.sources.length || sources.length < 3) return fail();
+    const story = validateStories([payload.story], sources.length)[0];
+    if (story.audioSource !== undefined) return fail();
+    const {ffmpegPath} = await getMediaToolsStatus(this.ffmpegPath);
+    if (!ffmpegPath) return fail();
+    const rows = await Promise.all(sources.map(s=>locate(s.folderId,s.assetId)));
+    const duration = storyDuration(story, rows);
+    if (!duration || duration.total > duration.max) return fail();
+    const images: string[] = [];
+    for (const shot of story.shots) {
+      const row = rows[shot.source];
+      if (row.mediaKind !== 'video' || !row.duration || shotWarning(shot, row.duration)) return fail();
+      const file = await resolveMediaLocation(row.root, row.relativePath);
+      const before = await lstat(file);
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(file, {signal})) hash.update(chunk);
+      if (hash.digest('hex') !== row.sha256 || before.size !== row.sizeBytes) return fail();
+      const length = shot.seconds ?? Math.min(row.duration, {quick:2.4, normal:4, slow:6}[story.pace]);
+      const middle = shot.offset === undefined ? row.duration / 2 : shot.offset + length / 2;
+      const image = await runAnalysisTool(ffmpegPath, ['-v','error','-ss',String(middle),'-i',file,
+        '-frames:v','1','-vf','scale=384:384:force_original_aspect_ratio=decrease','-f','image2pipe','-vcodec','mjpeg','-'],signal);
+      const after = await lstat(file);
+      if (!image.length || before.size !== after.size || before.mtimeMs !== after.mtimeMs) return fail();
+      images.push(image.toString('base64'));
+    }
+    return proposeLocalStory(images,payload.brief,duration.total,signal);
   }
 
   async saveDraft(profile: string, library: string, payload: unknown, locate: FolderStudio['location']) {
@@ -448,6 +487,7 @@ export class ReelFactory {
     }
     if ((plan.spec.speech && !cues.length) || cues.length > 1024) return fail();
     const review: SpeechReview = {
+      covers:plan.spec.covers, coverDesign:plan.spec.coverDesign,
       hash, cues, frames: plan.spec.audioSource === undefined ? offset / 40 : plan.cuts[0].frames, title: plan.spec.title, presentation: presentation(plan.spec),
       style: plan.spec.speech ? plan.spec.style ?? 'standard' : undefined,
     };
@@ -480,13 +520,15 @@ export class ReelFactory {
     }
     if (edits !== undefined) {
       if (!edits || typeof edits !== 'object' || Array.isArray(edits) ||
-          Object.keys(edits).some(k=>!['grade','captionPosition','social','title'].includes(k)))
+          Object.keys(edits).some(k=>!['grade','captionPosition','social','title','coverDesign'].includes(k)))
         throw Error('فقط تغییر ظاهر مجاز است.');
       const updated = {...plan.spec,...edits};
       if (typeof updated.title !== 'string' || !updated.title.trim() || updated.title.length > 90 ||
           /[\x00-\x1f]/.test(updated.title) || (updated.social && updated.social.coverFrame >= review.frames))
         throw Error('عنوان یا فریم کاور معتبر نیست.');
-      Object.assign(plan.spec, presentation(updated), { title: updated.title });
+      if (updated.coverDesign !== undefined && (!plan.spec.covers || !Number.isInteger(updated.coverDesign) ||
+          updated.coverDesign < 0 || updated.coverDesign > 2)) throw Error('طرح کاور معتبر نیست.');
+      Object.assign(plan.spec, presentation(updated), { title: updated.title,coverDesign:updated.coverDesign });
     }
     if (!review.cues.length && edits === undefined) throw Error('تغییری برای بازبینی ثبت نشده است.');
     const messages = localMessages(original.messages, original.stories?.length ?? 0)
@@ -538,7 +580,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '901cde4b0130453fdfc52a251bcf372dd79657d3f151ab95e49a0f1f306d63e4') {
+          '556a79da28a3dc549eed547531222693def00e8d45df348c6e0920845b926e59') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

@@ -58,6 +58,8 @@ export interface ReelSource { folderId: string; assetId: string }
 export const storyStyles = ['standard','box','lime','outline','cinema','pulse','clean'] as const;
 export type StoryStyle = typeof storyStyles[number];
 export interface SpeechReview {
+  covers?: string[];
+  coverDesign?: number;
   frames: number;
   title: string;
   presentation?: import('./reel-story').Presentation;
@@ -104,13 +106,14 @@ export interface StudioApi {
   controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
   motionThumbnail(id:string):Promise<Uint8Array>;
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
+  suggestStory(sources: ReelSource[], story: import('./reel-story').Story, brief: string): Promise<import('./story-proposal').StoryProposal>;
   saveDirectorDraft(sources: ReelSource[], stories: import('./reel-story').Story[], messages: DirectorMessage[]): Promise<string>;
   listDirectorDrafts(): Promise<{drafts: {id: string; title: string; count: number; createdAt: number}[]; unreadable: number}>;
   loadDirectorDraft(id: string): ReturnType<StudioApi['reopenStory']>;
   reopenStory(id: string): Promise<{ files: FolderMedia[]; stories: import('./reel-story').Story[]; messages: DirectorMessage[] }>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string }): Promise<ReelBatch>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string; coverDesign?: number }): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;

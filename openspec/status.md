@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · local visual story and covers on #101
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS original Electron, local Qwen visual suggestion, 10 clips, editable order, chapters and cover titles, 60 s portrait, reviewed revision and native export. PASS 37 focused tests, 17 Python tests, typecheck, 20 OpenSpec checks, full decode, PCM and SHA. Raw ASR contains errors. Next improve speech review, chapter timing and cover frame selection. NOT RUN generative image synthesis, full RF10-C, CD14 or installer.
+
 ## Windows · motion and caption review after #100
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 36 focused tests, typecheck, 16 Python tests, OpenSpec 20/20 and Windows landscape preview with zoom, animated RTL phrase styling and optional grade. Added total duration control, direct caption editing and explicit brightness and sharpening. NOT RUN native UI, portrait and 1080p acceptance of the new effects. Next verify mixed Persian/Latin captions, longer narration and cover options. AI cover generation and story-based shot planning remain open.

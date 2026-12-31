@@ -432,7 +432,7 @@ export function MediaBrowser({
     if (!review || reviewBusy) return;
     setReviewBusy(true);
     try {
-      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title } : undefined);
+      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title, coverDesign:review.coverDesign } : undefined);
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       pendingPreview.current = batch.id;
       setReelBatch(batch);
@@ -469,6 +469,20 @@ export function MediaBrowser({
   const enqueueLock = useRef(false);
   const [savedDrafts, setSavedDrafts] = useState<Awaited<ReturnType<typeof window.cutora.listDirectorDrafts>>>();
   const [saved, setSaved] = useState<{stories: Story[]; messages: DirectorMessage[]}>();
+  const [brief,setBrief] = useState('');
+  const [suggestion,setSuggestion] = useState<import('../../shared/story-proposal').StoryProposal>();
+  const suggest = async () => {
+    if (!drafts || !brief.trim() || enqueueLock.current) return;
+    enqueueLock.current = true;
+    setSendingReels(true);
+    setSuggestion(undefined);
+    try {
+      const proposal = await window.cutora.suggestStory(
+        draftSources.map(({folderId,assetId})=>({folderId,assetId})),drafts[0],brief.trim());
+      setSuggestion(proposal);
+    } catch (error) { onError(errorText(error)); }
+    finally { enqueueLock.current = false; setSendingReels(false); }
+  };
   const saveDraft = async () => {
     if (!drafts || enqueueLock.current) return;
     enqueueLock.current = true;
@@ -491,6 +505,7 @@ export function MediaBrowser({
       }
       const snapshot = await window.cutora.loadDirectorDraft(id);
       setMessages(snapshot.messages);
+      setSuggestion(undefined);
       setDraftSources(snapshot.files);
       setDrafts(snapshot.stories);
       setSaved({stories: snapshot.stories, messages: snapshot.messages});
@@ -528,6 +543,7 @@ export function MediaBrowser({
         ? { files: lastDraft.sources, stories: lastDraft.stories, messages: lastDraft.messages }
         : await window.cutora.reopenStory(id);
       setMessages(saved.messages);
+      setSuggestion(undefined);
       setDraftSources(saved.files);
       setDrafts(saved.stories);
     } catch (error) { onError(errorText(error)); }
@@ -539,6 +555,8 @@ export function MediaBrowser({
       const next = proposeStories(sources, series, locale === 'fa', tags);
       setMessages([]);
       setDraftSources(sources);
+      setSuggestion(undefined);
+      setBrief('');
       setDrafts(next);
     }
     catch (error) { onError(errorText(error)); }
@@ -653,6 +671,17 @@ export function MediaBrowser({
               onChange={e=>updateCover(+e.target.value)}/>
           </label>
         </div>
+        {reviewUrl && review.covers && <div className="s-ai-covers">
+          {review.covers.map((title,index)=>{
+            const frame = Math.floor(review.frames * [0.72,0.48,0.96][index]);
+            return <button className="s-button" key={index} disabled={reviewBusy} aria-pressed={review.coverDesign===index}
+              onClick={()=>setReview({...review,edited:true,coverDesign:index,presentation:{...review.presentation,
+                social:{caption:'',hashtags:'',description:'',...review.presentation?.social,coverFrame:frame}}})}>
+              <video src={reviewUrl} muted preload="auto" onLoadedMetadata={event=>{event.currentTarget.currentTime=frame/25;}}/>
+              <strong>{title}</strong>
+            </button>;
+          })}
+        </div>}
         {reviewUrl && <CoverChoices url={reviewUrl} frames={review.frames} selected={review.presentation?.social?.coverFrame??10}
           disabled={reviewBusy} onSelect={updateCover}/>}
         <label>{t('عنوان خروجی','Output title')}
@@ -698,11 +727,14 @@ export function MediaBrowser({
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const duration = storyDuration(draft, draftSources);
-            const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
+            const change = (patch: Partial<Story>) => {
+              setSuggestion(undefined);
+              setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
+            };
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
               <bdi>{draft.shots.map(s => draftSources[s.source]?.fileName).join(' · ')}</bdi>
-              {duration && <div className="s-duration">
+              {duration && <div className="s-story-duration">
                 <label>{t('مدت کل (ثانیه)', 'Total seconds')}
                   <input type="number" min={duration.min} max={duration.max} step="0.04"
                     key={duration.total} defaultValue={duration.total}
@@ -716,6 +748,37 @@ export function MediaBrowser({
                 </label>
                 <small>{t('از','From')} {duration.min} {t('تا','to')} {duration.max} {t('ثانیه · مدت نماها دوباره تقسیم می‌شود.','seconds · redistributes shot lengths.')}</small>
               </div>}
+              {drafts.length === 1 && draft.shots.length >= 3 && draft.audioSource === undefined &&
+                <section className="s-outline">
+                  <label>{t('داستان ویدیو','Story brief')}
+                    <input maxLength={300} disabled={sendingReels} value={brief}
+                      placeholder={t('مثلاً از انتخاب کاشی تا برگشت به خانه','From choosing tiles to returning home')}
+                      onChange={event=>{setBrief(event.target.value);setSuggestion(undefined);}}/>
+                  </label>
+                  <button className="s-button" disabled={sendingReels || !brief.trim()} onClick={()=>void suggest()}>
+                    {sendingReels ? t('در حال بررسی نماها…','Reviewing shots…') : t('پیشنهاد روایت و ۳ کاور با هوش مصنوعی محلی','Suggest a story and 3 covers locally')}
+                  </button>
+                  {suggestion && <div>
+                    <strong>{suggestion.title}</strong>
+                    <p>{suggestion.chapters.join(' ← ')}</p>
+                    <bdi>{suggestion.order.map(n=>draftSources[draft.shots[n].source].fileName).join(' · ')}</bdi>
+                    <button className="s-button" onClick={()=>{
+                      change({title:suggestion.title,chapters:suggestion.chapters,covers:suggestion.covers,
+                        coverDesign:0, social:{caption:'',hashtags:'',description:'',...draft.social,
+                          coverFrame:Math.floor((duration?.total ?? 1)*25*.72)},shots:suggestion.order.map(n=>draft.shots[n])});
+                      setSuggestion(undefined);
+                    }}>{t('اعمال روایت و کاورها','Use story and covers')}</button>
+                  </div>}
+                  {draft.chapters && <details>
+                    <summary>{draft.chapters.join(' ← ')}</summary>
+                    {(['chapters','covers'] as const).map(key=>draft[key]?.map((label,n)=><label key={key+n}>
+                      {key==='chapters' ? t('بخش','Chapter') : t('کاور','Cover')} {number(n+1)}
+                      <input value={label} maxLength={40} onChange={event=>change({
+                        [key]:draft[key]?.map((v,j)=>j===n?event.target.value:v)
+                      })}/>
+                    </label>))}
+                  </details>}
+                </section>}
               <label>{t('قاب', 'Frame')}
                 <select disabled={draft.audioSource!==undefined} value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
@@ -851,7 +914,7 @@ export function MediaBrowser({
         </div>
         <div className="s-story-actions">
           <button className="s-button s-primary"
-            disabled={sendingReels || drafts.some(d => (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
+            disabled={sendingReels || drafts.some(d => [...d.chapters??[], ...d.covers??[]].some(text=>!text.trim()) || (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
             onClick={() => void sendReels(drafts, draftSources)}>
             {sendingReels ? t('در حال ثبت…', 'Queueing…') : drafts.length === 1
               ? t('ساخت پیش‌نمایش', 'Build preview') : t('ساخت سه پیش‌نمایش', 'Build three previews')}

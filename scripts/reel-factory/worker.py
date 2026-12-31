@@ -985,6 +985,56 @@ def shot_cue(frames, label):
     return f"1\n00:00:00,000 --> 00:00:{seconds:02},{remainder * 40:03}\n{label}\n"
 
 
+def title_art(text, width, height, design, duration):
+    """Fixed layouts. The model supplies only a short label, never filter syntax."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 40 or re.search(r"[{}\\<>\x00-\x1f\u202a-\u202e]", text):
+        raise NeedsReview("story-cover")
+    color, background, anchor, margin = [
+        ("&H00FFFFFF", "&H0017110D", 2, .12),
+        ("&H0013120D", "&H0054FFCA", 8, .10),
+        ("&H00161210", "&H00FAFAFA", 2, .24),
+        ("&H0013120D", "&H0054FFCA", 8, .14)
+    ][design]
+    size = round(min(width, height) * (.054 if design == 3 else .08))
+    pad = round(size*.22)
+    effect = r"{\fad(140,180)\fscx87\fscy87\t(0,200,\fscx100\fscy100)}" if design == 3 else ""
+    return f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 0
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Heading,Tahoma,{size},{color},{color},{background},{background},-1,0,0,0,100,100,0,0,3,{pad},0,{anchor},{width//10},{width//10},{round(height*margin)},1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:{duration:05.2f},Heading,,0,0,0,,{effect}{safe_label(text)}
+"""
+
+
+def story_covers(package, spec, frames):
+    covers = spec.get("covers")
+    if not covers:
+        return
+    selected = spec.get("coverDesign", 0)
+    if type(selected) is not int or not 0 <= selected < 3 or len(covers) != 3:
+        raise NeedsReview("story-cover")
+    width, height = {"portrait": (1080, 1920), "landscape": (1920, 1080), "square": (1920, 1920)}[spec.get("aspect", "portrait")]
+    for i, text in enumerate(covers):
+        frame = int(frames * [.72, .48, .96][i])
+        if i == selected and spec.get("social"):
+            frame = spec["social"]["coverFrame"]
+        with tempfile.TemporaryDirectory(prefix=".cover-", dir=package.parent) as temp:
+            Path(temp, "title.ass").write_text(title_art(text, width, height, i, 2), encoding="utf8")
+            output = package / f"cover-{i+1}.png"
+            subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(frame/25), "-i", str(package/"reel.mp4"),
+                            "-vf", "setpts=PTS-STARTPTS,ass=title.ass", "-frames:v", "1", "-threads", "1", str(output)],
+                           cwd=temp, check=True, timeout=30)
+            if not output.is_file():
+                raise NeedsReview("story-cover")
+    shutil.copyfile(package / f"cover-{selected+1}.png", package / "cover.png")
+
+
 def animated_captions(cues, width, height, position, rows=None):
     # Use the same design coordinates in the preview and the full-size export.
     portrait = height > width
@@ -1079,6 +1129,21 @@ def render_story(inputs, plan, target, height):
                 video += ",hue=s=0"
             elif spec["color"] == "warm":
                 video += ",colorbalance=rs=.06:bs=-.04"
+            if spec.get("chapters") and master is None:
+                if aspect == "portrait":
+                    # A soft, dark full-height backdrop keeps wide shots readable on phones.
+                    video += (f",split[full{n}][front{n}];[full{n}]scale=120:214,crop=120:66:0:74,"
+                              f"scale={width}:{height},boxblur=18:1,eq=brightness=-0.16[bg{n}];"
+                              f"[front{n}]crop={width}:{height//2}:0:{height//4}[fg{n}];"
+                              f"[bg{n}][fg{n}]overlay=0:{height//4}:shortest=1,setsar=1")
+                chapters = spec["chapters"]
+                if len(chapters) != 3:
+                    raise NeedsReview("story-footage")
+                for chapter in range(3):
+                    if n == chapter * count // 3:
+                        text = f"{chapter+1:02d}   {chapters[chapter]}"
+                        Path(tmp, f"heading{n}.ass").write_text(title_art(text, width, height, 3, 2.4), encoding="utf8")
+                        video += f",ass=heading{n}.ass"
             if spec["motion"] == "push":
                 # One frame in, one frame out. Alternate a push and a pull.
                 progress = f"on/{cut_info['frames']-1}"
@@ -1306,6 +1371,7 @@ def finalize_story(batch, manifest, index, row):
                         "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, timeout=30)
         if not (package / "cover.png").is_file():
             raise NeedsReview("story-cover")
+        story_covers(package, spec, sum(c["frames"] for c in stored["plan"]["cuts"]))
         os.rename(package, dest)
 
 

@@ -33,6 +33,7 @@ const api: CutoraApi = {
     ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model, captionStyle })
     : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories, messages }),
   controlReelQueue: (id, command) => ipcRenderer.invoke('cutora:reel-factory', 'control', { id, command }),
+  suggestStory: (sources,story,brief) => ipcRenderer.invoke('cutora:reel-factory','suggest-story',{sources,story,brief}),
   saveDirectorDraft: (sources, stories, messages) => ipcRenderer.invoke('cutora:reel-factory', 'draft-save', {sources, stories, messages}),
   listDirectorDrafts: () => ipcRenderer.invoke('cutora:reel-factory', 'draft-list'),
   loadDirectorDraft: id => ipcRenderer.invoke('cutora:reel-factory', 'draft-load', id),

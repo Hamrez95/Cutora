@@ -108,6 +108,16 @@ class StorySpeechTests(unittest.TestCase):
             db.close()
             self.assertIsNone(worker.cached_words("a", key))
 
+    def test_story_headings_use_fixed_designs_and_reject_ass_commands(self):
+        text = "انتخاب کاشی"
+        designs = [worker.title_art(text, 1080, 1920, i, 2) for i in range(3)]
+        self.assertEqual(len(set(designs)), 3)
+        for art in designs:
+            self.assertIn(text, art)
+            self.assertEqual(art.count("Dialogue:"), 1)
+        with self.assertRaisesRegex(worker.NeedsReview, "story-cover"):
+            worker.title_art(r"{\pos(0,0)}", 1080, 1920, 0, 2)
+
     def test_short_prefix_joins_without_crossing_pause_or_cut(self):
         shot = dict(start=0, frames=75)
         cues = worker.speech_phrases([(600, 640, "اول"), (1080, 2240, "شروع می‌کنیم"),

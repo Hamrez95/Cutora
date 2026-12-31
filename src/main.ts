@@ -46,6 +46,7 @@ const proxyJobs = new Map<string, AbortController>();
 if (!hasLock) app.quit();
 
 let studio: FolderStudio | null = null;
+let storyRequest: AbortController | undefined;
 let production: ProductionService | null = null;
 let analysis: MediaAnalysisService | null = null;
 let productionWork = 0;
@@ -329,6 +330,24 @@ function installIpcHandlers(): void {
     const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe',
       app.isPackaged ? path.join(process.resourcesPath, 'worker.py') :
         path.join(app.getAppPath(), 'scripts', 'reel-factory', 'worker.py'));
+    if (action === 'suggest-story') {
+      const active = studio;
+      if (!active || storyRequest) throw Error('درخواست دیگری در حال اجراست یا کتابخانه در دسترس نیست.');
+      const control = new AbortController();
+      storyRequest = control;
+      const signal = AbortSignal.any([control.signal,AbortSignal.timeout(200_000)]);
+      const cancel = () => control.abort();
+      event.sender.once('destroyed',cancel);
+      try {
+        const suggestion = await factory.suggestStory(payload,active.location.bind(active),signal);
+        assertTrustedSender(event);
+        if (active !== studio || closing || signal.aborted) throw Error('کتابخانه تغییر کرده است.');
+        return suggestion;
+      } finally {
+        event.sender.removeListener('destroyed',cancel);
+        storyRequest = undefined;
+      }
+    }
     if (action === 'creative-asset' || action === 'motion-thumb') {
       const library = process.env.CUTORA_ASSETS || path.join(process.env.LOCALAPPDATA,'Cutora-ReelFactory','assets');
       if (action === "motion-thumb") return motionThumbnail(library,payload);
@@ -1300,6 +1319,7 @@ if (hasLock) {
   });
 
   app.on('before-quit', (event) => {
+    storyRequest?.abort();
     directorService.revoke();
     if (closing) return;
     if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || productionWork > 0 || studio?.busy) {

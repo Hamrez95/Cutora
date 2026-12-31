@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Local visual story](../../evidence/tinyasr-edit-flow.md). Partial PASS Windows portrait with ten clips, three headline designs and a 60 s native delivery. Raw speech errors and creative acceptance remain open.
+
 [Motion and duration](../../evidence/tinyasr-edit-flow.md). Partial Windows worker proof for animated phrases and zoom. Native UI, mixed-language review and full export remain open.
 
 - [ ] 1.1 RF04/S03: compare actual image-and-speech selection, quiet clips, dark/duplicate footage and source timestamps.
