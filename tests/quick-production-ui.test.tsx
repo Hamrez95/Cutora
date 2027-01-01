@@ -65,7 +65,7 @@ it('starts from the real content desk, chooses one video, previews and exports o
   // Refreshes must not drop a valid selection (a common incidental job update).
   await act(async()=>snapshotChanged());
   await wait(()=>button('Start creating content') && !(button('Start creating content') as HTMLButtonElement).disabled);
-  await click(button('Start creating content'));
+  await click(button('Local quick preview'));
   await wait(()=>document.querySelector('dialog[open]'));
   const dialog=document.querySelector('dialog[open]')!;
   expect(dialog.textContent).toContain('first.mp4');
@@ -124,7 +124,7 @@ it('selects two clips explicitly and queues a single combined local narrative',a
   await click(button('Start creating content'));
   await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
   for(const name of ['first.mp4','second.mp4']) await click(document.querySelector<HTMLInputElement>(`[aria-label="Select ${name}"]`));
-  await click(button('Start creating content'));
+  await click(button('Local quick preview'));
   const dialog=document.querySelector('dialog[open]')!;
   expect(dialog.textContent).toContain('first.mp4');
   expect(dialog.textContent).toContain('second.mp4');
@@ -315,6 +315,17 @@ it('recovers a last-frame request for all cuts and waits for explicit approval',
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][3][0].shots).toEqual(story.shots.map(shot=>({...shot,avoidStart:0})));
   expect(approve).not.toHaveBeenCalled();
+});
+
+it('opens the persistent workspace from the main content creation action',async()=>{
+  await wait(()=>button('Content desk'));
+  await click(button('Content desk'));
+  await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
+  await click(document.querySelector<HTMLElement>('[aria-label="Select first.mp4"]'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('.p-workspace-bar'));
+  expect(document.querySelector('.p-studio')?.textContent).toContain('first.mp4');
+  expect(send).not.toHaveBeenCalled();
 });
 
 it('hands the selected clip to the content desk without starting a render from the library',async()=>{
