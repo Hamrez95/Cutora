@@ -11,15 +11,17 @@ type Props = {
   disabled: boolean;
   update: (patch:{notes?:ReviewNote[]; clicks?:number[]; texts?:string[]; edited?:boolean})=>void;
   onError: (value:string)=>void;
+  recut?: (frame?:number)=>void;
 };
 
-export function TimedReview({review,frame,cuts,disabled,update,onError}:Props) {
+export function TimedReview({review,frame,cuts,disabled,update,onError,recut}:Props) {
   const {text:t,number} = useLanguage();
-  const [time,setTime] = useState(frame);
-  const [text,setText] = useState('');
-  const [selected,setSelected] = useState<ReviewNote>();
-  const [busy,setBusy] = useState(false);
   const notes = review.notes ?? [];
+  const recent = notes[notes.length - 1];
+  const [time,setTime] = useState(recent?.frame ?? frame);
+  const [text,setText] = useState('');
+  const [selected,setSelected] = useState<ReviewNote | undefined>(recent);
+  const [busy,setBusy] = useState(false);
   const cue = review.cues.findIndex(c=>c.startMs<=time*40 && c.endMs>time*40);
   const proposal = selected && suggestMoment(selected.text,time,{
     ...review,cues:review.cues.map((c,i)=>({...c,text:review.texts[i]}))
@@ -44,8 +46,12 @@ export function TimedReview({review,frame,cuts,disabled,update,onError}:Props) {
     </div>
     <input dir="auto" value={text} maxLength={400} disabled={busy||disabled}
       aria-label={t('نظر برای دستیار','Comment for assistant')}
-      placeholder={t('مثلاً کاشی رو به سرامیک تغییر بده یا اینجا صدای تق بذار','Replace a word or add a click here')}
-      onChange={e=>setText(e.target.value)}/>
+      placeholder={t('مثلاً کل ویدیو رو دوباره برش بزن یا اینجا صدای تق بذار','Recut the whole video or add a click here')}
+      onChange={e=>{
+        setText(e.target.value);
+        setSelected(undefined);
+        setTime(frame);
+      }}/>
     <div className="cd-row">
       <button className="s-button" disabled={busy||disabled||!text.trim()} onClick={()=>void save()}>
         {t('ثبت نظر و بررسی پیشنهاد','Save comment and review suggestion')}
@@ -63,7 +69,10 @@ export function TimedReview({review,frame,cuts,disabled,update,onError}:Props) {
     </div>
     {selected && <div className="cd-row" role="status">
       <bdi>{selected.text}</bdi>
-      {proposal ? <>
+      {recut && /کات|برش|تدوین مجدد|recut/i.test(selected.text) ? <button className="s-button"
+        disabled={disabled||busy} onClick={()=>recut(/کل|همه|کات[‌ ]?ها|برش[‌ ]?ها|دوباره|مجدد|whole|all cuts/i.test(selected.text) ? undefined : time)}>
+        {t('پیشنهاد برش تازه','Suggest new cuts')}
+      </button> : proposal ? <>
         <span>{proposal.value ?? (t('تعداد افکت‌های تق','Clicks')+' '+number(proposal.clicks?.length??0))}</span>
         <button className="s-button" disabled={disabled||busy} onClick={()=>{
           if (proposal.cue !== undefined && proposal.value) {

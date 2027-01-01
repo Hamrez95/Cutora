@@ -67,7 +67,7 @@ export interface Story {
   overlay?: Overlay;
   layers?: Overlay[];
   audioSource?: number;
-  shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number; focus?: number }[];
+  shots: { source: number; part: 'all' | 'first' | 'last'; text: string; offset?: number; seconds?: number; focus?: number; avoidStart?: number }[];
 }
 
 // Metadata is advisory. The worker probes the source again before rendering.
@@ -167,7 +167,7 @@ export function validateStories(value: unknown, count: number): Story[] {
         || (story.style !== undefined && (!story.speech || !storyStyles.includes(story.style)))
         || !Array.isArray(story.shots) || !story.shots.length || story.shots.length > (story.fusion ? maxFusionShots : count)) return fail();
     const repeat = story.fusion === true && value.length === 1;
-    const shots = story.shots.map(({ source, part, text, offset, seconds, focus }) => {
+    const shots = story.shots.map(({ source, part, text, offset, seconds, focus, avoidStart }) => {
       const key = source + ':' + part;
       if (!Number.isInteger(source) || source < 0 || source >= count || (!repeat && used.has(key))
           || !(value.length === 1 ? part === 'all' : part === 'first' || part === 'last')
@@ -176,7 +176,9 @@ export function validateStories(value: unknown, count: number): Story[] {
           (seconds !== undefined && (!Number.isFinite(seconds) || seconds < 1.52 || seconds > 15))) return fail();
       used.add(key);
       if (focus !== undefined && (!Number.isFinite(focus) || focus < 0 || focus > 1)) return fail();
-      return { source, part, text, offset, seconds, focus };
+      if (avoidStart !== undefined && (!story.smart || part !== 'all' || offset !== undefined || seconds === undefined ||
+          !Number.isFinite(avoidStart) || avoidStart < 0 || avoidStart > 86400)) return fail();
+      return { source, part, text, offset, seconds, focus, avoidStart };
     });
     if (repeat) {
       if (shots.reduce((sum, shot) => sum + Math.round((shot.seconds ?? 6)*25), 0) > 4500) return fail();
@@ -247,4 +249,28 @@ export function presentation(story:Presentation & Pick<Story,'color'>):Presentat
     if ((grade && story.color !== 'natural') || (captionPosition !== undefined &&
         !['top','middle','bottom'].includes(captionPosition))) return fail();
     return {social, grade, captionPosition};
+}
+
+/** Offer a different window without changing the timeline or overlapping a second cut. */
+export function proposeRecut(story: Story, files: Pick<FolderMedia,'duration'>[],
+  cuts: {source:number; start:number; length:number}[], target?: number) {
+  if (story.audioSource !== undefined || story.shots.length !== cuts.length) return;
+  const changes: {index:number; from:number}[] = [];
+  const shots = story.shots.map((shot,index)=>{
+    const cut = cuts[index];
+    if (cut.source !== shot.source || shot.part !== 'all') return shot;
+    // Freeze untouched shots, even if the previous render picked them automatically.
+    const fixed = {...shot,offset:cut.start,seconds:cut.length,avoidStart:undefined};
+    if ((target !== undefined && index !== target) ||
+        cuts.some((other,i)=>i!==index && other.source===cut.source)) return fixed;
+    const duration = files[cut.source]?.duration;
+    if (!duration || !Number.isFinite(duration)) return fixed;
+    const available = Math.floor(duration*25) - Math.round(cut.length*25);
+    const current = Math.round(cut.start*25);
+    if (current < 0 || current > available || Math.max(current,available-current)<12) return fixed;
+    changes.push({index,from:cut.start});
+    return {...fixed,offset:undefined,avoidStart:cut.start};
+  });
+  if (!changes.length) return;
+  return {story:{...story,smart:true,shots},changes};
 }

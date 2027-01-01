@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · Content desk and recut
+
+[Evidence](evidence/content-desk-windows.md). Partial PASS RF08. Selection, preview, history and proposed recuts now use the content desk. PASS 50 Vitest, four Python, automated Electron smoke, typecheck, Vite and 20 OpenSpec checks. Windows focus blocked manual approval. Next check the multi-clip recut with captions in the original app. NOT RUN native Resolve, full regression or installer.
+
 ## Windows · Timed review and cut effects
 
 [Evidence](evidence/resolve-story-windows.md). PASS timed notes, Persian local suggestions, cancel and confirm, separate Resolve A2 tap and three derivative sizes. PASS 47 Vitest, 8 Python, typecheck, Vite, 20 OpenSpec. Next verify the merged aspect templates in native Resolve and listen to the mix. NOT RUN full regression, installer or live AI.

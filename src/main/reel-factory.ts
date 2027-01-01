@@ -329,6 +329,12 @@ export class ReelFactory {
   async reopenStory(id: unknown, locate: FolderStudio['location']) {
     const dir = await this.directory(id);
     const manifest = JSON.parse(await readFile(path.join(dir, 'input.json'), 'utf8'));
+    if (manifest.revision) {
+      const { plan } = await this.storyReview(id,0);
+      if (manifest.stories?.length !== 1 || !plan.spec || plan.cuts.length !== plan.spec.shots?.length)
+        throw Error('بازبینی به این روایت تعلق ندارد.');
+      return this.recoverLocal({...manifest,revision:undefined,stories:[plan.spec]},locate,false);
+    }
     return this.recoverLocal(manifest, locate, false);
   }
 
@@ -722,7 +728,7 @@ export class ReelFactory {
     const next = randomUUID();
     const target = this.batch(next);
     await mkdir(target);
-    const batch: ReelBatch = { id: next, items: [{ name: plan.spec.title + ' · بازبینی',
+    const batch: ReelBatch = { id: next, canReopen:true, items: [{ name: plan.spec.title + ' · بازبینی',
       state: 'queued', engine: 'local-story', modelRequests: 0 }] };
     await writeFile(path.join(target, 'input.json'), JSON.stringify({
       schema: 1, id: next, project: original.project, inputs: original.inputs, stories: [plan.spec], messages,
@@ -765,7 +771,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          'f19e7393db127de1bf15d0dbeabfd3096073fab1e13f0a7031df08cb4d95637f') {
+          'b4f8145b30a7870476a67a1eac8748ff20a520b0cdd9cb1360f64a1980fd9943') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

@@ -79,7 +79,8 @@ app
     const command = (action, p = {}) =>
       catalog.request("production", { action, ...p });
     const analysis = new MediaAnalysisService(catalog,()=>probe,()=>{});
-    const reels = new ReelFactory(path.join(process.env.LOCALAPPDATA || root, 'Cutora-ReelFactory'), probe);
+    const reels = new ReelFactory(path.join(process.env.LOCALAPPDATA || root, 'Cutora-ReelFactory'), probe,
+      path.resolve('scripts/reel-factory/worker.py'));
     let reelBatch;
     let chosenRoot=null;
     const replacement=path.join(root,'replacement');await fs.mkdir(replacement);await fs.copyFile(video,path.join(replacement,'renamed.mp4'));
@@ -121,6 +122,8 @@ app
         return reelBatch;
       }
       if (action === "reelFactoryStatus") return reels.status(a[0]);
+      if (action === "tinyAsrInstalled") return reels.tinyAsrInstalled();
+      if (action === "reopenStory") return reels.reopenStory(a[0], (folder, asset) => studio.location(folder, asset));
       if (action === "prepareReelFactoryPreview") return {url:require("node:url").pathToFileURL(await reels.preview(...a)).href,token:randomUUID()};
       if (action === "approveReelFactoryPreview") return reels.approve(a[0], a[1]);
       if (action === "folderThumbnail") {
@@ -325,8 +328,9 @@ app
       }
       await js("localStorage.setItem('cutora-locale', 'fa');localStorage.removeItem('cutora-reel-factory-batch')");
       await win.loadFile(path.resolve('.vite/production-ui/tests/production-ui.html'), { query: { 'reel-factory': '1' } });
-      await until("document.querySelectorAll('.s-media-card').length===1");
-      await js("document.querySelector('.s-card-check').click()");
+      const clipCheck = "document.querySelector('input[aria-label$=\"single-silent.mp4\"]')";
+      await until("!!"+clipCheck);
+      await js(clipCheck+".click()");
       await click('شروع تولید محتوا');
       await until("!!document.querySelector('dialog[open]')");
       await click('ساخت پیش‌نمایش');
@@ -338,14 +342,15 @@ app
         }
         throw new Error('Reel batch timed out: ' + JSON.stringify(await reels.status(reelBatch.id)));
       };
-      await waitFor("document.querySelector('.s-reel-batch')?.textContent.includes('دیدن پیش‌نمایش و تأیید')");
+      await waitFor("document.querySelector('.s-reel-inline-preview video')?.readyState>=1");
       const directory = await reels.directory(reelBatch.id);
       const output = path.join(directory, 'deliverable-01');
       if (await fs.stat(output).then(()=>true,()=>false)) throw new Error('Output before approval');
-      await click('دیدن پیش‌نمایش و تأیید');
-      await waitFor("document.querySelector('.s-reel-inline-preview video')?.readyState>=1");
+      await click('پیشنهاد برش تازه');
+      await until("!!document.querySelector('.s-recut-summary')");
+      await click('انصراف');
       await click('تأیید و خروجی همین نسخه');
-      await waitFor("document.querySelector('.s-reel-batch')?.textContent.includes('۱ خروجی نهایی')");
+      await waitFor("document.querySelector('.s-reel-inline-preview')?.textContent.includes('باز کردن پوشهٔ خروجی')");
       const complete = await reels.status(reelBatch.id);
       if (complete.items.length !== 1 || complete.items[0].state !== 'delivered' || complete.items[0].modelRequests !== 0) throw new Error(JSON.stringify(complete));
       for (const name of ['reel.mp4', 'cover.png', 'story.json']) {

@@ -366,9 +366,16 @@ def visual_scores(source, start, duration):
     return fps, [rank(i) for i in range(len(frames))]
 
 
-def choose_story_start(source, base, available, frames):
+def choose_story_start(source, base, available, frames, avoid=None):
     """Prefer sustained detail and moderate motion over a single bright frame."""
-    center = (available - frames) // 2
+    last = available - frames
+    center = last // 2
+    if avoid is not None:
+        # Prefer a different scene, allowing overlap on short sources.
+        distance = min(frames, max(avoid, last - avoid))
+        if not 0 <= avoid <= last or distance < 12:
+            raise NeedsReview("story-footage")
+        center = last if avoid <= center else 0
     if available == frames:
         return center, "whole"
     # A sparse sample cannot support claims about a short shot. Bound decode work.
@@ -388,7 +395,10 @@ def choose_story_start(source, base, available, frames):
         floor = section[count // 4]
         score = (floor + sum(section) / count) / 2 if floor > 1 else 0
         start = min(available - frames, round(i * 25 / fps))
-        windows.append((score, -abs(start - center), start))
+        if avoid is None or abs(start - avoid) >= distance:
+            windows.append((score, -abs(start - center), start))
+    if not windows:
+        return center, "similar"
     best, _, start = max(windows)
     baseline = max(windows, key=lambda w: w[1])[0]
     if best < 2 or best - baseline < 1:
@@ -718,18 +728,26 @@ def story_plan(inputs, spec, locked=None):
         if frames < 38 or first + frames > available:
             raise NeedsReview("story-footage")
         base = half if part == "last" else 0
+        avoid = shot.get("avoidStart")
+        if avoid is not None:
+            if (type(avoid) not in (int, float) or not 0 <= avoid <= 86400 or not spec.get("smart")
+                    or part != "all" or offset is not None or seconds is None):
+                raise NeedsReview("story-footage")
+            avoid = round(avoid * 25)
         reason = None
         if offset is None:
             first = (available - frames) // 2
             if spec.get("smart"):
                 if locked is None:
-                    first, reason = choose_story_start(source, base, available, frames)
+                    first, reason = choose_story_start(source, base, available, frames, avoid)
                 else:
                     # Approval and caption revisions reuse the reviewed frame, never re-rank.
                     if len(locked) != len(spec["shots"]):
                         raise NeedsReview("plan-changed")
                     prior = locked[len(cuts)]
                     first = round(prior["start"] * 25) - base
+                    if avoid is not None and abs(first - avoid) < 12:
+                        raise NeedsReview("plan-changed")
                     reason = prior.get("pick")
                     if not 0 <= first <= available - frames or reason not in ("whole", "visual", "similar", "sparse", "unavailable"):
                         raise NeedsReview("plan-changed")
