@@ -1,8 +1,8 @@
 # Cutora: current implementation and handoff
 
-## Windows · Content desk and recut
+## Windows · Seven-shot recut preview
 
-[Evidence](evidence/content-desk-windows.md). Partial PASS RF08. Selection, preview, history and proposed recuts now use the content desk. PASS 50 Vitest, four Python, automated Electron smoke, typecheck, Vite and 20 OpenSpec checks. Windows focus blocked manual approval. Next check the multi-clip recut with captions in the original app. NOT RUN native Resolve, full regression or installer.
+[Evidence](evidence/recut-70-second-windows.md). PASS original-app history and saved-note recovery, all seven alternate cut proposals, explicit preview approval and a 70-second H.264/AAC preview with 18 TinyASR cues. Full decode passed. Speech accuracy was not manually checked. No final Resolve approval. PASS prior 50 focused Vitest, four Python, Windows Electron smoke, typecheck and strict OpenSpec.
 
 ## Windows · Timed review and cut effects
 
