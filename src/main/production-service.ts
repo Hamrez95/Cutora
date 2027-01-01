@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, lstat, readFile, realpath } from "node:fs/promises";
+import { mkdir, open, lstat, readFile, realpath, readdir } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -20,6 +20,7 @@ import {
   type Production,
   type ProductionOutput,
 } from "../shared/production";
+import { productionCalendarFile } from "../shared/production-calendar";
 import type { StudioProgress } from "../shared/studio";
 
 const run = promisify(execFile);
@@ -37,6 +38,13 @@ async function writeExclusive(file: string, value: string | Buffer) {
   } finally {
     await f.close();
   }
+}
+/** Windows-safe, readable and collision-resistant. The ID is the stable key. */
+export function productionFolderName(title: string, id: string) {
+  const clean = title.normalize("NFKC").replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ").trim().replace(/[. ]+$/g, "").slice(0, 64).replace(/[. ]+$/g, "");
+  const safe = !clean || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean) ? "Cutora edit" : clean;
+  return safe + "--" + id;
 }
 /** Owns only derivative directories; originals are never modified. DB work stays in the worker. */
 export class ProductionService {
@@ -139,18 +147,26 @@ export class ProductionService {
       throw new Error("محتوا تغییر کرده؛ دوباره بازش کن.");
     return doc;
   }
+  /** Stable on-disk location. Titles are cosmetic; changing a title never moves
+   * existing outputs or invalidates stored paths. Legacy UUID folders stay valid. */
   private async directory(id: string) {
     if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error("شناسه معتبر نیست.");
+    const doc = await this.get(id);
     await assertNoReparsePath(this.root);
     const root = await realpath(this.root);
     const own = path.join(root, "production");
     await mkdir(own, { recursive: true });
     await assertNoReparsePath(own);
-    const dir = path.join(own, id);
+    const entries = await readdir(own, { withFileTypes: true });
+    const matches = entries.filter(e => e.name === id || e.name.endsWith("--" + id));
+    if (matches.length > 1) throw new Error("پوشهٔ محتوا مبهم است؛ مسیرها را بررسی کن.");
+    const name = matches[0]?.name || productionFolderName(doc.input.title, id);
+    const dir = path.join(own, name);
     await mkdir(dir, { recursive: true });
     await assertNoReparsePath(dir);
     return dir;
   }
+  async ensureWorkspace(id: string) { return this.directory(id); }
   async media(id: string, outputId: string) {
     const doc = await this.get(id);
     const output = doc.outputs.find((o) => o.id === outputId);
@@ -402,6 +418,15 @@ export class ProductionService {
     await mkdir(dir);
     const sources = [];
     for (const shot of doc.input.shots) {
+      if (shot.sourceKind === "production-output") {
+        const source = await this.media(shot.folderId, shot.assetId);
+        const checksum = await hash(source.file, signal);
+        if (checksum !== source.output.sha256 || source.output.kind !== "video")
+          throw new Error("خروجی مبنای ریلز تغییر کرده.");
+        const probe = await probeMediaFile(source.file, this.tools());
+        sources.push({...shot,path:source.file,sha256:checksum,kind:"video",probe,analysis:null});
+        continue;
+      }
       const loc = await this.locate(shot.folderId, shot.assetId);
       const file = await resolveMediaLocation(loc.root, loc.relativePath);
       const before = await lstat(file);
@@ -625,6 +650,13 @@ export class ProductionService {
       });
       throw error;
     }
+  }
+  async calendarFile(id:string, version:number) {
+    const doc=await this.get(id,version);
+    const contents=productionCalendarFile(doc);
+    const file=path.join(await this.directory(id),`release-${randomUUID()}.ics`);
+    await writeExclusive(file,contents);
+    return file;
   }
   async reveal(id: string) {
     return this.directory((await this.get(id)).id);

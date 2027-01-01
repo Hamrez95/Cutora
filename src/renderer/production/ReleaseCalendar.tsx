@@ -30,6 +30,7 @@ export function ReleaseCalendar({
   onSelect,
   transition,
   exportPackage,
+  exportCalendar,
 }: {
   docs: Production[];
   selected: Production | null;
@@ -40,6 +41,7 @@ export function ReleaseCalendar({
     payload?: Record<string, unknown>,
   ) => Promise<void>;
   exportPackage: () => void;
+  exportCalendar?: () => void;
 }) {
   const { text: t, locale, number } = useLanguage();
   const [month, setMonth] = useState(localToday);
@@ -283,6 +285,9 @@ export function ReleaseCalendar({
               <Bell size={17} />
               {t("ثبت یادآوری انتشار", "Set release reminder")}
             </button>
+            {selected.schedule && exportCalendar && <button className="s-button" disabled={busy} onClick={exportCalendar}>
+              <CalendarDays size={17}/>{t("دریافت فایل تقویم (.ics)", "Export calendar file (.ics)")}
+            </button>}
             {selected.schedule && (
               <button
                 className="s-button"
@@ -306,7 +311,7 @@ export function ReleaseCalendar({
           <Bell size={21} />
           <p>
             {t(
-              "یادآوری روی همین دستگاه، وقتی کاتورا بازه. اگر بسته باشه، بعد از بازکردن موعدهای گذشته رو یادآوری می‌کنه.",
+              "یادآوری محلی است. فایل ICS را می‌توان در Google Calendar وارد کرد. انتشار در Buffer یا حساب اجتماعی خودکار نیست.",
               "Local reminders while Cutora is running. Missed reminders are checked when you reopen it.",
             )}
           </p>

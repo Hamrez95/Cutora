@@ -1,3 +1,4 @@
+import { Film } from "lucide-react";
 import type { ReactNode } from "react";
 import type {
   Production,
@@ -42,6 +43,7 @@ export function Field({
   );
 }
 export function ShotThumb({ shot }: { shot: ProductionShot }) {
+  if (shot.sourceKind === "production-output") return <span className="p-derived-thumb" aria-label="Project output"><Film size={24}/></span>;
   return (
     <MediaThumb
       playable={false}

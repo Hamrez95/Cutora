@@ -57,7 +57,7 @@ export function StudioApp() {
   const [planning,setPlanning] = useState(false);
   const [handoff,setHandoff] = useState<{sources:FolderMedia[]; tags:string[]}>();
   const openDesk = (sources?: FolderMedia[], storyTags:string[] = []) => {
-    setPlanning(false);
+    setPlanning(!!sources && storyTags.length !== 2);
     setHandoff(sources ? {sources, tags:storyTags} : undefined);
     setSearch('');
     setScreen('production');
@@ -459,11 +459,11 @@ export function StudioApp() {
             {screen === 'production' && <div className="s-desk-header">
               <h1>{t('میز محتوا','Content desk')}</h1>
               <button className="s-button" onClick={()=>{setHandoff(undefined);setPlanning(!planning);}}>
-                {planning ? t('بازگشت به تدوین','Back to editing') : t('برنامه‌ریزی پروژه‌ها','Project planning')}
+                {planning ? t('بازگشت به تدوین','Back to editing') : t('پروژه‌ها و ادامهٔ تدوین','Projects & resume')}
               </button>
             </div>}
             {((screen === 'production' && planning) || screen === 'calendar') && <Suspense fallback={<p>{t('در حال آماده‌شدن…','Loading…')}</p>}>
-              <ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch} onQuickStart={()=>openDesk()}/>
+              <ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch} onQuickStart={()=>openDesk()} initialSources={handoff} onSourcesUsed={()=>setHandoff(undefined)}/>
             </Suspense>}
             {screen !== 'production' && screen !== 'calendar' && <header className="s-page-heading">
               <div>

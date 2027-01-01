@@ -15,6 +15,7 @@ export const productionSteps = [
   ["زمان انتشار", "Release time"],
 ] as const;
 export interface ProductionShot {
+  sourceKind?: "production-output";
   id: string;
   assetId: string;
   folderId: string;
@@ -102,7 +103,16 @@ export type ProductionTransition =
   | "schedule"
   | "unschedule"
   | "note";
+export interface ProductionHistoryEntry {
+  version: number;
+  revision: number;
+  savedAt: string;
+}
 export interface ProductionApi {
+  createProductionReels(id:string, version:number):Promise<Production[]>;
+  productionCalendarFile(id:string, version:number):Promise<string>;
+  productionHistory(id: string): Promise<ProductionHistoryEntry[]>;
+  restoreProduction(id: string, version: number, restoreVersion: number): Promise<Production>;
   listProductions(): Promise<Production[]>;
   createProduction(
     format: ProductionFormat,
@@ -258,6 +268,7 @@ export function validateProductionInput(value: unknown): ProductionInput {
   const shots: ProductionShot[] = v.shots.map((s: ProductionShot) => {
     if (
       !s ||
+      (s.sourceKind !== undefined && s.sourceKind !== "production-output") ||
       ![s.id, s.assetId, s.folderId].every(
         (x) => typeof x === "string" && /^[a-f0-9-]{36}$/i.test(x),
       ) ||
@@ -282,6 +293,7 @@ export function validateProductionInput(value: unknown): ProductionInput {
       inSeconds: s.inSeconds,
       outSeconds: s.outSeconds,
       role: s.role,
+      ...(s.sourceKind === "production-output" ? {sourceKind: "production-output" as const} : {}),
     };
   });
   if (!["ribbons", "minimal", "bold"].includes(String(v.coverLayout)))

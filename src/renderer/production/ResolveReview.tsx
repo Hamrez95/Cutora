@@ -40,9 +40,11 @@ export function ResolveReview({
   busy,
   perform,
   transition,
+  createReels,
 }: {
   doc: Production;
   busy: boolean;
+  createReels: () => void;
   perform: (
     op: (latest: Production) => Promise<Production | null | void>,
   ) => Promise<void>;
@@ -116,7 +118,9 @@ export function ResolveReview({
           {t("ساخت بستهٔ تدوین", "Build editing package")}
         </button>
         <div className="p-director-handoff">
-          <h3>{t("ادیت با کمک Codex", "Edit with Codex")}</h3>
+          <h3>{t("تدوین با Codex و Resolve", "Codex & Resolve editing")}</h3>
+          <p className="p-hint">{t("وضعیت این مسیر: اتصال مستقیم مدل فعال نیست. کاتورا بسته و دستور را آماده می‌کند؛ اجرای تدوین در Codex/Resolve انجام می‌شود.",
+            "Direct model connection is not active in this workflow. Cutora prepares the handoff; editing runs in Codex/Resolve.")}</p>
           <p>
             {chosenReference
               ? t(chosenReference.title[0], chosenReference.title[1])
@@ -298,6 +302,10 @@ export function ResolveReview({
               <Check size={18} />
               {t("این نسخه رو تأیید می‌کنم", "Approve this version")}
             </button>
+            {doc.outputApproved === output.id && output.kind === "video" && (output.duration ?? 0) >= 3 &&
+              <button className="s-button" disabled={busy} onClick={createReels}>
+                {t("ساخت ۳ پیش‌نویس ریلز از همین خروجی", "Create 3 reel drafts from this output")}
+              </button>}
             <div className="p-note-entry">
               <input
                 aria-label={t("ثانیهٔ یادداشت", "Note time (seconds)")}

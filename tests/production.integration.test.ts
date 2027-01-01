@@ -158,6 +158,27 @@ describe("production state and persistence", () => {
     expect(p.storyApproved).toBeNull();
     expect(p.input.referenceStyle).toBe("checklist-instruction-fa");
   });
+  it("restores snapshots without restoring approvals and creates three source-linked reel drafts", async () => {
+    const f=await setup();
+    let p=await f.command("approve-story",{id:f.doc.id,version:f.doc.version});
+    const out={id:randomUUID(),revision:p.revision,path:"fixture.mp4",name:"fixture.mp4",
+      sha256:"a".repeat(64),size:10,duration:12,kind:"video",importedAt:new Date().toISOString()};
+    p=await f.command("attach-output",{id:p.id,version:p.version,output:out});
+    p=await f.command("approve-output",{id:p.id,version:p.version,outputId:out.id});
+    const reels=await f.catalog.request<Production[]>("production",{action:"create-reels",id:p.id,version:p.version});
+    expect(reels).toHaveLength(3);
+    expect(reels.map(r=>r.input.shots[0].assetId)).toEqual([out.id,out.id,out.id]);
+    expect(reels.map(r=>r.input.shots[0].inSeconds)).toEqual([0,4,8]);
+    expect(reels.every(r=>r.input.shots[0].sourceKind==="production-output" && !r.outputApproved)).toBe(true);
+    const prior=p;
+    p=await f.command("save",{id:p.id,version:p.version,input:{...p.input,story:"Changed"}});
+    const history=await f.catalog.request<Array<{version:number}>>("production",{action:"history",id:p.id});
+    expect(history[0].version).toBe(prior.version);
+    p=await f.command("restore",{id:p.id,version:p.version,restoreVersion:prior.version});
+    expect(p.input.story).toBe(prior.input.story);
+    expect(p.storyApproved).toBeNull();
+    expect(p.outputs).toHaveLength(1);
+  });
   it("validates input and resolves wall clocks without guessing ambiguous DST", () => {
     expect(() =>
       validateProductionInput({

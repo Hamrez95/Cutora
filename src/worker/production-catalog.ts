@@ -16,6 +16,7 @@ import {
 
 export function initializeProduction(db: Database.Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS production_documents(id TEXT PRIMARY KEY,version INTEGER NOT NULL,body TEXT NOT NULL,updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS production_history(production_id TEXT NOT NULL,version INTEGER NOT NULL,revision INTEGER NOT NULL,body TEXT NOT NULL,saved_at TEXT NOT NULL,PRIMARY KEY(production_id,version));
     INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(10,datetime('now'));`);
 }
 export function productionCommand(
@@ -83,11 +84,55 @@ export function productionCommand(
     if (!row) throw new Error("محتوا پیدا نشد.");
     const doc = JSON.parse(row.body) as Production;
     if (p.action === "get") return doc;
+    if (p.action === "create-reels") {
+      if (p.version !== doc.version) throw new Error("نسخهٔ محتوا تغییر کرده.");
+      const output = currentOutput(doc);
+      if (!output || output.kind !== "video" || !output.duration || output.duration < 3)
+        throw new Error("اول یک خروجی ویدئویی حداقل سه‌ثانیه‌ای رو تأیید کن.");
+      const duration = output.duration;
+      const angles = [
+        ["شروع جذاب", "از جذاب‌ترین لحظه شروع کن؛ وعده را با تصویر واقعی نشان بده."],
+        ["نکتهٔ آموزشی", "یک نکتهٔ قابل مشاهده را توضیح بده؛ متن را با تصویر تطبیق بده."],
+        ["نتیجه", "نتیجه را نشان بده و با یک دعوت کوتاه تمام کن."]
+      ];
+      return angles.map(([title,story], index) => {
+        const draft = productionCommand(db,{action:"create",format:"reel"}) as Production;
+        const start = Math.min(duration - 1, index * duration / 3);
+        const end = Math.min(duration, start + Math.min(15, duration / 3));
+        return productionCommand(db,{action:"save",id:draft.id,version:draft.version,input:{
+          ...draft.input, title:(doc.input.title.slice(0,120)+" · "+title),channel:doc.input.channel,
+          goal:doc.input.goal, audience:doc.input.audience, tone:doc.input.tone, story, hook:title,
+          targetSeconds:Math.max(1,end-start),
+          shots:[{id:randomUUID(),sourceKind:"production-output",folderId:doc.id,assetId:output.id,
+            name:output.name,inSeconds:start,outSeconds:end,role:title}]
+        }});
+      });
+    }
+    if (p.action === "history") return db.prepare(
+      "SELECT version,revision,saved_at AS savedAt FROM production_history WHERE production_id=? ORDER BY version DESC"
+    ).all(doc.id);
+    if (p.action === "restore") {
+      if (p.version !== doc.version || !Number.isSafeInteger(p.restoreVersion))
+        throw new Error("نسخهٔ محتوا تغییر کرده؛ تاریخچه رو دوباره باز کن.");
+      const snapshot = db.prepare("SELECT body FROM production_history WHERE production_id=? AND version=?")
+        .get(doc.id, Number(p.restoreVersion)) as {body:string} | undefined;
+      if (!snapshot) throw new Error("نسخهٔ قبلی پیدا نشد.");
+      // Restore as a new revision; never resurrect approvals or overwrite media.
+      return productionCommand(db, {action:"save", id:doc.id, version:doc.version,
+        input:(JSON.parse(snapshot.body) as Production).input});
+    }
     if (p.version !== doc.version)
       throw new Error("نسخهٔ جدیدتری ذخیره شده؛ صفحه رو دوباره باز کن.");
     if (p.action === "save") {
       const input = validateProductionInput(p.input);
       for (const shot of input.shots) {
+        if (shot.sourceKind === "production-output") {
+          const parent = db.prepare("SELECT body FROM production_documents WHERE id=?").get(shot.folderId) as {body:string}|undefined;
+          const output = parent && (JSON.parse(parent.body) as Production).outputs.find(o=>o.id===shot.assetId);
+          if (!output || output.kind!=="video" || !output.duration || shot.outSeconds>output.duration+0.04 || shot.folderId===doc.id)
+            throw new Error("خروجی مبنای ریلز معتبر نیست.");
+          continue;
+        }
         const media = db
           .prepare(
             "SELECT f.duration,a.media_kind AS kind FROM studio_files f JOIN assets a ON a.asset_id=f.asset_id WHERE f.asset_id=? AND f.folder_id=?",
@@ -132,6 +177,10 @@ export function productionCommand(
           i.coverLayout,
           i.coverFrameSeconds,
         ]);
+      if (JSON.stringify(input) !== JSON.stringify(doc.input)) {
+        db.prepare("INSERT OR IGNORE INTO production_history VALUES(?,?,?,?,?)")
+          .run(doc.id, doc.version, doc.revision, JSON.stringify(doc), new Date().toISOString());
+      }
       if (editorial(input) !== editorial(doc.input)) {
         doc.revision++;
         doc.storyApproved = null;

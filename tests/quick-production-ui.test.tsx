@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StudioApp } from '../src/renderer/studio/StudioApp';
 import { LanguageProvider } from '../src/renderer/i18n';
 import type { FolderMedia, ReelBatch } from '../src/shared/studio';
+import { emptyProductionInput, type Production } from '../src/shared/production';
 import type { Story } from '../src/shared/reel-story';
 
 // Real app entry and React events, disposable IPC fixtures. Rendering and actual
@@ -28,7 +29,13 @@ let snapshotChanged:()=>void = ()=>{};
 beforeEach(async()=>{
   vi.clearAllMocks(); localStorage.clear(); localStorage.setItem('cutora-locale','en');
   (globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT:boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+  let saved:Production={id:"fixture-production",version:1,revision:1,packageVersion:1,
+    createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),input:emptyProductionInput("reel"),
+    storyApproved:null,outputApproved:null,packageApproved:null,outputs:[],cover:null,notes:[],schedule:null,handoff:null};
   Object.defineProperty(window,'cutora',{configurable:true,value:{
+    createProduction:async()=>saved,
+    saveProduction:async(_id:string,_version:number,input:Production['input'])=>(saved={...saved,version:2,input}),
+    productionHistory:async()=>[], revealProduction:async()=>{},
     listFolders:async()=>[{id:'folder-a',name:'Fixture',root:'/fixture',assetCount:2,color:'mint',state:'ready'}],
     listLibraryLabels:async()=>[], listFolderMedia:async()=>({items:[one,two],total:2}),
     folderDays:async()=>[], getSnapshot:async()=>null, listStudioJobs:async()=>[], listProductions:async()=>[],
@@ -317,7 +324,8 @@ it('hands the selected clip to the content desk without starting a render from t
   await click(document.querySelector<HTMLElement>('[aria-label="Select first.mp4"]'));
   expect(document.querySelector('.s-reel-batch')).toBeNull();
   await click(button('Edit in content desk'));
-  await wait(()=>button('Build preview'));
-  expect(document.querySelector('.s-desk dialog[open]')?.textContent).toContain('first.mp4');
+  await wait(()=>document.querySelector('.p-workspace-bar'));
+  expect(document.querySelector('.p-studio')?.textContent).toContain('first.mp4');
+  expect(document.querySelector('.p-studio h1')?.textContent).toContain('first');
   expect(send).not.toHaveBeenCalled();
 });
