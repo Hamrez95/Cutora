@@ -1999,3 +1999,37 @@
 .s-timed-review bdi { overflow-wrap: anywhere; }
 .s-modal .s-review-submit { position: sticky; bottom: 0; z-index: 1; }
 .s-reel-inline-preview > .s-resolve-actions { order: 1; }
+
+.s-desk-header, .s-desk-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.s-desk-header { justify-content: space-between; margin-block: 4px 14px; }
+.s-desk-header h1 { font-size: 24px; margin: 0; }
+.s-desk-bar { padding-block-end: 12px; }
+.s-desk-bar .s-button[aria-pressed=true] { background: var(--s-tint); border-color: var(--s-purple); }
+.s-story-brief summary { cursor: pointer; padding: 8px; }
+.s-desk-hint { font-size: 14px; margin-block: 2px 12px; }
+.s-desk.s-show-results > :is(.s-filterbar,.s-day-chips,.s-browser-layout,.s-browser-count,.s-production-selection) { display: none; }
+.s-desk.s-show-results > .s-reel-batch.is-expanded { flex: 1; max-height: none; min-height: 0; }
+.s-desk .s-reel-batch-item { padding: 18px; gap: 12px; flex-wrap: wrap; }
+.s-desk .s-reel-batch-item > span { font-size: 16px; font-weight: 700; }
+.s-desk .s-reel-batch-item [role=status] { flex: 1 0 100%; }
+.s-desk-clips { display: flex; flex-wrap: wrap; gap: 6px; }
+.s-desk-clips bdi { padding: 4px 9px; border-radius: 7px; background: var(--s-tint); overflow-wrap: anywhere; font-size: 13px; }
+.s-story-content .s-story-grid fieldset { gap: 12px; padding: 16px; }
+.s-story-content .s-story-grid label { flex-wrap: wrap; }
+.s-story-content .s-story-grid select { min-height: 40px; max-width: 100%; }
+.s-story-content .s-story-grid input[type=number] { min-height: 40px; }
+.s-story-content .s-story-grid summary { cursor: pointer; }
+.s-story-content .s-story-grid fieldset > details { border-top: 1px solid var(--s-line); padding-block: 9px; }
+.s-recut-summary { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--s-tint); }
+.s-recut-summary > div { font-size: 13px; }
+
+.s-desk .s-production-selection { flex-wrap: wrap; gap: 8px; }
+.s-desk .s-production-selection .s-desk-clips { flex: 1; min-width: 12rem; max-height: 90px; overflow: auto; }
+.s-desk .s-desk-clips .s-button { padding: 4px 8px; min-height: 32px; }
+.s-desk .s-desk-clips .s-button bdi { padding: 0; background: transparent; }
+.s-recut-summary { line-height: 1.85; padding: 18px; margin-bottom: 12px; }
+.s-recut-summary strong { font-size: 18px; }
+.s-recut-summary summary { cursor: pointer; font-weight: 600; }
+.s-recut-summary details div { padding-block: 6px; border-top: 1px solid var(--s-line); }
+.s-story-actions:has(> button + button) { display: flex; gap: 10px; }
+.s-story-actions:has(> button + button) > button:first-child { width: auto; }

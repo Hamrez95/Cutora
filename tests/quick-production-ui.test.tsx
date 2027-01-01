@@ -49,9 +49,10 @@ afterEach(async()=>{ await act(async()=>root.unmount());host.remove();localStora
 it('starts from the real content desk, chooses one video, previews and exports only on approval',async()=>{
   await wait(()=>button('Content desk'));
   await click(button('Content desk'));
-  await wait(()=>button('Select video and start editing'));
-  expect(document.querySelector<HTMLDetailsElement>('.p-manual-planning')?.open).toBe(false);
-  await click(button('Select video and start editing'));
+  await wait(()=>button('Start creating content'));
+  expect(document.querySelector('.p-manual-planning')).toBeNull();
+  expect(document.querySelector('.s-desk')).toBeTruthy();
+  expect(button('Start creating content')?.disabled).toBe(true);
   await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
   await click(document.querySelector<HTMLInputElement>('[aria-label="Select first.mp4"]'));
   // Refreshes must not drop a valid selection (a common incidental job update).
@@ -69,6 +70,7 @@ it('starts from the real content desk, chooses one video, previews and exports o
   expect(send).not.toHaveBeenCalled();
   await click(button('Build preview',dialog));
   await wait(()=>button('Review preview & approve'));
+  expect(document.querySelector('.s-desk.s-show-results')).toBeTruthy();
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0].slice(0,3)).toEqual([[{folderId:'folder-a',assetId:'clip-a'}],undefined,'default']);
   expect(send.mock.calls[0][3][0].shots[0]).toMatchObject({source:0,offset:0,seconds:3});
@@ -271,4 +273,51 @@ it('selects Amber without a render and keeps Resolve actions beside the preview'
   await click(button('Copy Resolve command'));
   expect(resolveProject).toHaveBeenCalledWith('batch',0,'copy');
   expect(approve).not.toHaveBeenCalled();
+});
+
+it('recovers a last-frame request for all cuts and waits for explicit approval',async()=>{
+  const cuts = [0,1].map(source=>({source,start:0,length:2,frames:50,name:'fixture.mp4'}));
+  const batch = {...ready,canReopen:true,items:[{...ready.items[0],cuts}]};
+  const story: Story = {title:'Story',pace:'normal',motion:'cut',color:'natural',captions:false,
+    shots:cuts.map(({source})=>({source,part:'all',text:'',seconds:2}))};
+  const note = {frame:99,text:'کل ویدئو کات هاش خوب نبود دوباه درست کن'};
+  localStorage.setItem('cutora-reel-factory-batch',batch.id);
+  Object.assign(window.cutora,{
+    reelFactoryStatus:async()=>batch,
+    reopenStory:async()=>({files:[one,two],stories:[story],messages:[]}),
+    readStorySpeech:async()=>({title:'Story',frames:100,cues:[],hash:'fixture',notes:[note]})
+  });
+  await click(button('Content desk'));
+  await wait(()=>document.querySelector('video'));
+  await act(async()=>{document.querySelector('video')!.dispatchEvent(new Event('loadedmetadata'));});
+  await click(button('Comment on this moment'));
+  await wait(()=>document.querySelector('.s-timed-review'));
+  expect(document.querySelector('.s-timed-review')?.textContent).toContain(note.text);
+  await click(button('Suggest new cuts',document.querySelector('.s-timed-review')!));
+  await wait(()=>button('Approve cuts and build preview'));
+  expect(document.querySelectorAll('.s-recut-summary details > div')).toHaveLength(2);
+  expect(document.querySelector('.s-story-grid')).toBeNull();
+  await click(button('Adjust trims and style'));
+  expect(document.querySelector('.s-story-grid')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  await click(button('Cancel'));
+  expect(send).not.toHaveBeenCalled();
+  await click(button('Suggest new cuts'));
+  await wait(()=>button('Approve cuts and build preview'));
+  await click(button('Approve cuts and build preview'));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][3][0].shots).toEqual(story.shots.map(shot=>({...shot,avoidStart:0})));
+  expect(approve).not.toHaveBeenCalled();
+});
+
+it('hands the selected clip to the content desk without starting a render from the library',async()=>{
+  await wait(()=>button('Open library'));
+  await click(button('Open library'));
+  await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
+  await click(document.querySelector<HTMLElement>('[aria-label="Select first.mp4"]'));
+  expect(document.querySelector('.s-reel-batch')).toBeNull();
+  await click(button('Edit in content desk'));
+  await wait(()=>button('Build preview'));
+  expect(document.querySelector('.s-desk dialog[open]')?.textContent).toContain('first.mp4');
+  expect(send).not.toHaveBeenCalled();
 });

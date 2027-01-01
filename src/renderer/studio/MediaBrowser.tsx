@@ -28,12 +28,16 @@ import { LocalDirector } from './LocalDirector';
 import { TimedReview } from './TimedReview';
 import { StyleSamples } from './StyleSamples';
 import { ShotChecklist } from './ShotChecklist';
-import { maxFusionShots, parseFusionShots, parseStorySrt, proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
+import { maxFusionShots, proposeRecut, parseFusionShots, parseStorySrt, proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
 
 interface Props {
+  desk?: boolean;
+  initialSources?: {sources:FolderMedia[]; tags:string[]};
+  onEdit: (sources:FolderMedia[], tags?:string[])=>void;
+  onHandoff: ()=>void;
   tagMode?: boolean;
   folder: FolderLibrary | null;
   tags: string[];
@@ -89,6 +93,8 @@ function ReelPlayer({ url, cuts, onError, reviewing, onComment }: {
 }
 
 export function MediaBrowser({
+  desk = false,
+  onEdit, onHandoff, initialSources,
   tagMode = false,
   folder,
   tags,
@@ -125,7 +131,7 @@ export function MediaBrowser({
   const [sort, setSort] = useState<NonNullable<FolderQuery['sort']>>('newest');
   const [fromTime, setFromTime] = useState('');
   const [toTime, setToTime] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState(() => new Map<string,FolderMedia>());
   const [reelBatch, setReelBatch] = useState<ReelBatch | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -160,6 +166,7 @@ export function MediaBrowser({
       setHistoryOpen(false);
       setBatchExpanded(true);
       setReelPreviewIndex(null);
+      if (status.items.length===1) pendingPreview.current=status.id;
     } catch {
       setHistoryError(true);
     } finally {
@@ -168,10 +175,17 @@ export function MediaBrowser({
   };
   const [sendingReels, setSendingReels] = useState(false);
   useEffect(() => {
+    if (!desk) return;
     const id = localStorage.getItem('cutora-reel-factory-batch');
     let active = true;
     if (id) void window.cutora.reelFactoryStatus(id).then((status) => {
-      if (active) setReelBatch((current) => current ?? status);
+      if (active) {
+        setReelBatch((current) => current ?? status);
+        if (!initialSources) {
+          setBatchExpanded(true);
+          if (status.items.length===1) pendingPreview.current=status.id;
+        }
+      }
     }).catch(() => { if (active) setStatusUnavailable(true); });
     return () => { active = false; };
   }, []);
@@ -245,7 +259,7 @@ export function MediaBrowser({
     if (deleting) return;
     setDeleting(true);
     setPlayback(null);
-    try { if (await onDelete(asset)) { setInspected(null); setSelected(new Set()); } }
+    try { if (await onDelete(asset)) { setInspected(null); setSelected(new Map()); } }
     finally { setDeleting(false); }
   };
   const [menu, setMenu] = useState<FolderMedia | null>(null);
@@ -271,7 +285,7 @@ export function MediaBrowser({
     limit: 72,
   };
   const queryKey = JSON.stringify(query);
-  useEffect(() => { setSelected(new Set()); setInspected(null); setAssets([]); }, [queryKey]);
+  useEffect(() => { if (!desk) setSelected(new Map()); setInspected(null); setAssets([]); }, [queryKey,desk]);
   useEffect(() => {
     const id = ++request.current;
     setLoading(true);
@@ -350,10 +364,10 @@ export function MediaBrowser({
   };
   const toggle = (a: FolderMedia) =>
     setSelected((s) => {
-      const next = new Set(s);
+      const next = new Map(s);
       const key = `${a.folderId}:${a.assetId}`;
       if (next.has(key)) next.delete(key);
-      else next.add(key);
+      else next.set(key,a);
       return next;
     });
   const selectAll = async () => {
@@ -381,7 +395,7 @@ export function MediaBrowser({
       }
       if (request.current === queryRequest) {
         setAssets(all);
-        setSelected(new Set(all.map((a) => `${a.folderId}:${a.assetId}`)));
+        setSelected(new Map(all.map((a) => [`${a.folderId}:${a.assetId}`,a])));
       }
     } catch (e) {
       onError(errorText(e));
@@ -389,7 +403,7 @@ export function MediaBrowser({
       if (request.current === queryRequest) setLoading(false);
     }
   };
-  const picked = assets.filter((a) => selected.has(`${a.folderId}:${a.assetId}`));
+  const picked = desk ? [...selected.values()] : assets.filter((a) => selected.has(`${a.folderId}:${a.assetId}`));
   const pickedVideos = picked.filter((a) => a.mediaKind === 'video');
   const [models, setModels] = useState<{ slug: string; name: string }[]>([]);
   const [connecting, setConnecting] = useState(false);
@@ -569,6 +583,7 @@ export function MediaBrowser({
       setMessages(snapshot.messages);
       setSuggestion(undefined);
       setDraftSources(snapshot.files);
+      setRecut(undefined);
       setDrafts(snapshot.stories);
       setSaved({stories: snapshot.stories, messages: snapshot.messages});
       setSavedDrafts(undefined);
@@ -596,33 +611,53 @@ export function MediaBrowser({
       onError(errorText(error));
     } finally { enqueueLock.current = false; setSendingReels(false); }
   };
-  const reopen = async (id: string) => {
+  const [recut,setRecut] = useState<{index:number; from:number}[]>();
+  const [editRecut,setEditRecut] = useState(false);
+  const reopen = async (id: string, changeCuts?: {frame?:number}) => {
     if (enqueueLock.current) return;
     enqueueLock.current = true;
     setSendingReels(true);
     try {
-      const saved = reelBatch?.id === id && !reelBatch.canReopen && lastDraft?.batchId === id
+      const saved = !changeCuts && reelBatch?.id === id && !reelBatch.canReopen && lastDraft?.batchId === id
         ? { files: lastDraft.sources, stories: lastDraft.stories, messages: lastDraft.messages }
         : await window.cutora.reopenStory(id);
+      const cuts = selectedReel?.cuts;
+      const proposal = changeCuts && cuts && saved.stories.length===1
+        ? proposeRecut(saved.stories[0],saved.files,cuts,
+            changeCuts.frame===undefined ? undefined : storyShotAt(storyCueFrames(cuts),changeCuts.frame/25))
+        : undefined;
       setMessages(saved.messages);
       setSuggestion(undefined);
       setDraftSources(saved.files);
-      setDrafts(saved.stories);
+      setRecut(changeCuts ? proposal?.changes ?? [] : undefined);
+      setEditRecut(!proposal);
+      setReview(null);
+      setDrafts(proposal ? [proposal.story] : saved.stories);
     } catch (error) { onError(errorText(error)); }
     finally { enqueueLock.current = false; setSendingReels(false); }
   };
-  const startStory = (series: boolean, sources = pickedVideos) => {
+  const startStory = (series: boolean, sources = pickedVideos, storyTags=tags) => {
+    if (!desk) {
+      onEdit(sources,series ? storyTags : []);
+      return;
+    }
     try {
       if (sources.some(a => a.availability === 'offline')) throw Error(t('فایل آفلاین است؛ کتابخانه را دوباره وصل کن.', 'A file is offline; reconnect its library.'));
-      const next = proposeStories(sources, series, locale === 'fa', tags);
+      const next = proposeStories(sources, series, locale === 'fa', storyTags);
       setMessages([]);
       setDraftSources(sources);
       setSuggestion(undefined);
       setBrief('');
+      setRecut(undefined);
       setDrafts(next);
     }
     catch (error) { onError(errorText(error)); }
   };
+  useEffect(()=>{
+    if (!initialSources || !desk) return;
+    startStory(initialSources.tags.length===2,initialSources.sources,initialSources.tags);
+    onHandoff();
+  },[initialSources,desk]);
   const reelSendButton = (
     <details className="s-advanced-actions">
     <summary>{t('گزینه‌های پیشرفته', 'Advanced options')}</summary>
@@ -669,13 +704,46 @@ export function MediaBrowser({
   const start = Math.max(0, Math.floor(top / rowHeight) - 1);
   const end = Math.min(rows, start + Math.ceil(height / rowHeight) + 3);
   return (
-    <div className="s-browser">
+    <div className={`s-browser ${desk?'s-desk':''} ${desk && (historyOpen || savedDrafts || (reelBatch && batchExpanded))?'s-show-results':''}`}>
+      {desk && <div className="s-desk-bar">
+        {(historyOpen || savedDrafts || (batchExpanded && reelBatch)) ? <button className="s-button s-primary" onClick={()=>{
+          setHistoryOpen(false);
+          setSavedDrafts(undefined);
+          setBatchExpanded(false);
+          setReelPreviewIndex(null);
+        }}>{t('انتخاب ویدئو و شروع تدوین','Select video and start editing')}</button> :
+          <button className="s-button s-primary" disabled={loading || sendingReels || !pickedVideos.length} onClick={()=>startStory(false)}>
+            {t('شروع تولید محتوا','Start creating content')}
+          </button>}
+
+        {reelBatch && <button className="s-button" aria-pressed={batchExpanded} onClick={()=>{
+          if (reelBatch.items.length===1 && reelPreviewIndex===null) pendingPreview.current=reelBatch.id;
+          setHistoryOpen(false);
+          setSavedDrafts(undefined);
+          setBatchExpanded(true);
+        }}>{t('تدوین فعلی','Current edit')}{activeReelBatch && ' · '+t('در حال پردازش','Processing')}</button>}
+        <button className="s-button" aria-pressed={historyOpen} onClick={()=>{
+          setSavedDrafts(undefined);
+          setHistoryOpen(!historyOpen);
+          setBatchExpanded(false);
+          setReelPreviewIndex(null);
+          if (!historyOpen) void refreshHistory();
+        }}>{t('تاریخچهٔ تدوین','Edit history')}</button>
+        <button className="s-button" disabled={sendingReels} aria-pressed={!!savedDrafts} onClick={()=>{
+          setHistoryOpen(false);
+          setBatchExpanded(false);
+          setReelPreviewIndex(null);
+          if (savedDrafts) setSavedDrafts(undefined);
+          else void restoreDraft();
+        }}>{t('پیش‌نویس‌های ذخیره‌شده','Saved drafts')}</button>
+      </div>}
       {review && <Modal wide title={t('بازبینی پیش‌نمایش و کاور', 'Review preview and cover')}
         onClose={() => { if (!reviewBusy) setReview(null); }}>
-        <p>{t('نام‌ها و عددها را بررسی کن. برش‌ها ثابت می‌مانند و نسخهٔ قبلی در تاریخچه می‌ماند.',
-          'Check names and numbers. Cuts stay unchanged. The previous preview stays in history.')}</p>
+        {review.frame === undefined && <p>{t('نام‌ها و عددها را بررسی کن. پیش‌نمایش قبلی در تاریخچه می‌ماند.',
+          'Check names and numbers. The previous preview stays in history.')}</p>}
         {review.frame !== undefined && <TimedReview review={review} frame={review.frame}
-          cuts={storyCueFrames(selectedReel?.cuts??[])} disabled={reviewBusy} onError={onError}
+          recut={reelBatch?.items.length===1 && selectedReel?.cuts?.length ? frame=>void reopen(review.id,{frame}) : undefined}
+          cuts={storyCueFrames(selectedReel?.cuts??[])} disabled={reviewBusy||sendingReels} onError={onError}
           update={patch=>setReview(current=>current?.hash===review.hash ? {...current,...patch} : current)}/>}
         {review.fusion && review.cues.length > 0 && <details>
           <summary>{t('جایگزینی زیرنویس با SRT','Replace captions from SRT')}</summary>
@@ -797,12 +865,37 @@ export function MediaBrowser({
             : t('ساخت پیش‌نمایش اصلاح‌شده', 'Create revised preview')}
         </button>
       </Modal>}
-      {drafts && <Modal wide title={t('آماده‌سازی محتوا', 'Prepare content')} onClose={() => { if (!sendingReels) setDrafts(null); }}>
+      {drafts && <Modal wide title={recut ? t('بازبینی برش‌ها','Review cuts') : t('آماده‌سازی محتوا', 'Prepare content')} onClose={() => { if (!sendingReels) setDrafts(null); }}>
         <div className="s-story-content">
-        <p>{drafts.length === 3
+        {recut && <section className="s-recut-summary">
+          <strong dir="auto">{drafts[0].title}</strong>
+          {!editRecut && <div>{number(recut.length)} {t('نما برای برش دوباره','shots to recut')} · {number(drafts[0].shots.length)} {t('نما در کل','total shots')}
+            {' · '}<bdi>{storyDuration(drafts[0],draftSources)?.total}</bdi> {t('ثانیه','s')}</div>}
+          {(!editRecut || !recut.length) && <small>{recut.length ? t('کاتورا برای نماهای مشخص‌شده، بخش تازه‌ای را با بررسی نور، جزئیات و حرکت انتخاب می‌کند. مدت و ترتیب فعلی حفظ می‌شود.',
+            'Cutora picks new segments using light, detail and motion. The current duration and order are preserved.')
+            : t('بازهٔ آزاد برای این برش پیدا نشد. در تنظیمات برش، شروع یا مدت نما را تغییر بده.',
+              'No alternative range found. Adjust the start or duration under trims.')}</small>}
+          {recut.length>0 && !editRecut && <details>
+            <summary>{t('نماهای انتخاب‌شده','Selected shots')}</summary>
+            {recut.map(c=><div key={c.index}>
+              {t('نما','Shot')} {number(c.index+1)} · <bdi>{draftSources[drafts[0].shots[c.index]?.source]?.fileName}</bdi>
+              {' · '}{t('شروع قبلی','Previous start')} <bdi>{c.from.toFixed(2)} s</bdi>
+            </div>)}
+          </details>}
+          <small>{t('با تأیید، یک پیش‌نمایش جدا ساخته می‌شود. اگر زیرنویس گفتاری فعال باشد، متن از صدای تازه گرفته می‌شود.',
+            'Approval builds a separate preview. Speech captions are regenerated from the new audio.')}</small>
+        </section>}
+        {!recut && <p>{drafts.length === 3
           ? t('دو روایت اول از نیمهٔ اول ویدیوها ساخته می‌شوند. جمع‌بندی از نیمهٔ دوم استفاده می‌کند.',
               'The first two stories use the first halves. The recap uses the second halves.')
-          : t('صدای اصلی حفظ می‌شود. هر نما تا ۱۵ ثانیه است.', 'Original audio is retained. Each shot is up to 15 seconds.')}</p>
+          : t('صدای اصلی حفظ می‌شود. هر نما تا ۱۵ ثانیه است.', 'Original audio is retained. Each shot is up to 15 seconds.')}</p>}
+        {recut && !editRecut && drafts[0].speechEngine && hasTinyAsr===false && <p role="alert">
+          {t('مدل تلگرام در دسترس نیست. در تنظیمات دستی زیرنویس، Whisper را انتخاب کن.','TinyASR is unavailable. Choose Whisper in manual caption settings.')}
+        </p>}
+        {recut && !editRecut && <button className="s-button" onClick={()=>setEditRecut(true)}>
+          {t('تنظیم دستی برش‌ها و سبک','Adjust trims and style')}
+        </button>}
+        {(!recut || editRecut) && <>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
             const duration = storyDuration(draft, draftSources);
@@ -812,7 +905,9 @@ export function MediaBrowser({
             };
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
-              <bdi>{draft.shots.map(s => draftSources[s.source]?.fileName).join(' · ')}</bdi>
+              <div className="s-desk-clips">
+                {draft.shots.map((s,n)=><bdi key={n}>{draftSources[s.source]?.fileName}</bdi>)}
+              </div>
               {duration && <div className="s-story-duration">
                 <label>{t('مدت کل (ثانیه)', 'Total seconds')}
                   <input type="number" min={duration.min} max={duration.max} step="0.04"
@@ -828,7 +923,8 @@ export function MediaBrowser({
                 <small>{t('از','From')} {duration.min} {t('تا','to')} {duration.max} {t('ثانیه · مدت نماها دوباره تقسیم می‌شود.','seconds · redistributes shot lengths.')}</small>
               </div>}
               {drafts.length === 1 && draft.shots.length >= 3 && draft.shots.length === draftSources.length && draft.audioSource === undefined &&
-                <section className="s-outline">
+                <details className="s-outline s-story-brief">
+                  <summary>{t('پیشنهاد داستان و کاور','Story and cover suggestions')}</summary>
                   <label>{t('داستان ویدیو','Story brief')}
                     <input maxLength={300} disabled={sendingReels} value={brief}
                       placeholder={t('مثلاً از انتخاب کاشی تا برگشت به خانه','From choosing tiles to returning home')}
@@ -857,7 +953,7 @@ export function MediaBrowser({
                       })}/>
                     </label>))}
                   </details>}
-                </section>}
+                </details>}
               {drafts.length === 1 && <label>
                 {t('خروجی تدوین','Editing output')}
                 <select value={draft.fusion?'resolve':'local'} onChange={event=>{
@@ -903,8 +999,8 @@ export function MediaBrowser({
                         const shots = [...draft.shots];
                         const start = shot.offset ?? 0;
                         const length = shot.seconds ?? 4;
-                        shots[j] = {...shot,offset:start,seconds:length};
-                        shots.splice(j+1,0,{...shot,text:'',offset:Math.round((start+length)*25)/25,seconds:2});
+                        shots[j] = {...shot,avoidStart:undefined,offset:start,seconds:length};
+                        shots.splice(j+1,0,{...shot,avoidStart:undefined,text:'',offset:Math.round((start+length)*25)/25,seconds:2});
                         change({shots});
                       }}>{t('برش دیگر','Another cut')}</button>
                     {draft.shots.filter(s=>s.source===shot.source).length>1 && <button className="s-button"
@@ -956,7 +1052,7 @@ export function MediaBrowser({
                 {t('مدل تلگرام نصب نیست. برای ادامه، Whisper را انتخاب کن.', 'Install TinyASR or choose Whisper to continue.')}
               </small>}
               {draft.speech && <small>{t('متن آزمایشی را پیش از خروجی بازبینی کن.', 'Review the experimental transcript before exporting.')}</small>}
-              <details className="s-story-advanced">
+              <details className="s-story-advanced" open={!!recut || undefined}>
                 <summary>{t('عنوان، برش، رنگ و موشن', 'Title, trims, color and motion')}</summary>
               {!draft.fusion && <label>{t('عنوان روایت', 'Story title')}
                 <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
@@ -1000,7 +1096,7 @@ export function MediaBrowser({
               </label>}
               <div className="s-story-pick">
                 <label>{t('انتخاب تصویری نما', 'Visual selection')}
-                  <input type="checkbox" checked={!!draft.smart} onChange={e => change({smart:e.target.checked})}/>
+                  <input type="checkbox" checked={!!draft.smart} onChange={e => change({smart:e.target.checked, shots:draft.shots.map(s=>({...s,avoidStart:undefined}))})}/>
                 </label>
                 <small>{draft.smart
                   ? t('نور، جزئیات و حرکت روی دستگاه بررسی می‌شود. شروع دستی اولویت دارد.',
@@ -1027,7 +1123,7 @@ export function MediaBrowser({
                     <input type="number" step="0.04" min={field === 'offset' ? 0 : 1.52} max={field === 'offset' ? 86400 : 15}
                       placeholder={field === 'offset' && draft.smart ? t('تصویری', 'Visual') : t('خودکار', 'Auto')} value={shot[field] ?? ''}
                       onChange={event => change({shots:draft.shots.map((s,k) => k === j ?
-                        {...s, [field]:event.target.value === '' ? undefined : event.target.valueAsNumber} : s)})} />
+                        {...s, avoidStart:field==='offset' ? undefined : s.avoidStart, [field]:event.target.value === '' ? undefined : event.target.valueAsNumber} : s)})} />
                   </label>)}
                   {warning && <small role="status" className="s-story-warning">{warning === 'short'
                     ? t('این بخش احتمالاً کوتاه است. شروع یا مدت را کمتر کن.', 'This section may be too short. Reduce the start or length.')
@@ -1064,16 +1160,22 @@ export function MediaBrowser({
             <ShotChecklist files={draftSources} drafts={drafts} onChange={setDrafts}/>
           </>}
         </details>
+        </>}
         </div>
         <div className="s-story-actions">
+          {recut && <button className="s-button" disabled={sendingReels} onClick={()=>setDrafts(null)}>{t('انصراف','Cancel')}</button>}
           <button className="s-button s-primary"
             disabled={sendingReels || drafts.some(d => [...d.chapters??[], ...d.covers??[]].some(text=>!text.trim()) || (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
             onClick={() => void sendReels(drafts, draftSources)}>
             {sendingReels ? t('در حال ثبت…', 'Queueing…') : drafts.length === 1
-              ? t('ساخت پیش‌نمایش', 'Build preview') : t('ساخت سه پیش‌نمایش', 'Build three previews')}
+              ? recut ? t('تأیید برش‌ها و ساخت پیش‌نمایش','Approve cuts and build preview') : t('ساخت پیش‌نمایش', 'Build preview') : t('ساخت سه پیش‌نمایش', 'Build three previews')}
           </button>
         </div>
       </Modal>}
+      {desk && !batchExpanded && !historyOpen && !savedDrafts && <div className="s-desk-hint">
+        {pickedVideos.length ? t('ویدیوها به ترتیب انتخابت چیده شده‌اند. برای تنظیم مدت و سبک، شروع تولید محتوا را بزن.','Clips follow selection order. Start creating content to choose duration and style.')
+          : t('یک یا چند ویدیو انتخاب کن. برای تدوین یک ویدیو، دکمهٔ زیر آن را بزن.','Select clips or edit one video using its button.')}
+      </div>}
       <div className="s-filterbar">
         <div className="s-date-filter">
           <CalendarDays size={18} />
@@ -1168,12 +1270,12 @@ export function MediaBrowser({
             {number(total)} {t('ویدئو و تصویر', 'media items')}
           </small>
         </span>
-        <span>
+        {!desk && <span>
           {t(
             'روز و ساعت از زمان ضبط خوانده می‌شه؛ اگر نباشه، از تاریخ فایل استفاده می‌کنیم.',
             'Sorted by recording time; unknown times show the file date.',
           )}
-        </span>
+        </span>}
       </div>
       <div className={`s-browser-layout ${inspected ? 'has-inspector' : ''}`}>
         <div
@@ -1237,7 +1339,7 @@ export function MediaBrowser({
                         checked={selected.has(`${a.folderId}:${a.assetId}`)}
                         onChange={() => toggle(a)}
                       />
-                      {a.mediaKind === 'video' && <button className="s-card-edit" type="button"
+                      {desk && a.mediaKind === 'video' && <button className="s-card-edit" type="button"
                         disabled={loading || sendingReels || a.availability === 'offline'}
                         aria-label={`${t('تدوین', 'Edit')} ${a.fileName}`} onClick={() => startStory(false, [a])}>
                         <Film size={15}/> {t('تدوین این ویدئو', 'Edit this video')}
@@ -1402,59 +1504,31 @@ export function MediaBrowser({
             </div>
           </aside>
         )}
-        {tagMode && !inspected && (
-          <aside className="s-inspector s-export-panel">
-            <h2>{t('تولید محتوا', 'Create content')}</h2>
-            <p>
-              {number(pickedVideos.length)} {t('ویدئو انتخاب شده', 'selected videos')}
-            </p>
-            {picked.length ? (
-              <div className="s-export-thumbnails">
-                {picked.slice(0, 6).map((a) => (
-                  <MediaThumb asset={a} playable={false} key={a.folderId + a.assetId} />
-                ))}
-              </div>
-            ) : (
-              <div className="s-empty">
-                <Folder size={40} />
-                <p>{t('ویدئوهایی که لازم داری رو تیک بزن.', 'Select the videos you need.')}</p>
-              </div>
-            )}
-            <button className="s-button s-primary" disabled={loading || sendingReels || !pickedVideos.length} onClick={() => startStory(false)}><Film size={18}/>{t('شروع تولید محتوا', 'Start creating content')}</button>
-            <p>{t('ابتدا پیش‌نمایش؛ بعد از تأیید تو خروجی نهایی ساخته می‌شود.', 'Preview first; export only after you approve.')}</p>
-            <button
-              className="s-button"
-              disabled={!picked.length}
-              onClick={() => onTransfer(picked, 'export')}
-            >
-              <Copy size={18} />
-              {t('کپی در پوشه خروجی', 'Copy to an output folder')}
-            </button>
-            {reelSendButton}
-            {picked.length > 0 && (
-              <button className="s-button s-quiet" onClick={() => setSelected(new Set())}>
-                {t('برداشتن انتخاب‌ها', 'Clear selection')}
-              </button>
-            )}
-          </aside>
-        )}
       </div>
-      {picked.length > 0 && (!tagMode || !!inspected) && (
+      {picked.length > 0 && (
         <div className="s-selection s-production-selection">
           <button
             className="s-icon"
             aria-label={t('برداشتن انتخاب‌ها', 'Clear selection')}
-            onClick={() => setSelected(new Set())}
+            onClick={() => setSelected(new Map())}
           >
             <X size={18} />
           </button>
           <strong>
             {number(picked.length)} {t('فایل انتخاب شده', 'files selected')}
           </strong>
+          {desk && <div className="s-desk-clips">
+            {picked.map(a=><button className="s-button" key={a.folderId+':'+a.assetId} onClick={()=>toggle(a)}
+              aria-label={t('حذف از انتخاب','Remove from selection')+' '+a.fileName}>
+              <bdi>{a.fileName}</bdi><X size={14}/>
+            </button>)}
+          </div>}
           <span className="s-spacer" />
-          <button className="s-button s-primary" disabled={loading || sendingReels || !pickedVideos.length} onClick={() => startStory(false)}><Film size={18}/>{t('شروع تولید محتوا', 'Start creating content')}</button>
+          {!desk && <button className="s-button s-primary" disabled={loading || sendingReels || !pickedVideos.length} onClick={() => startStory(false)}><Film size={18}/>{t('تدوین در میز محتوا', 'Edit in content desk')}</button>}
           {!pickedVideos.length && <small>{t('برای تدوین، حداقل یک ویدئو انتخاب کن.', 'Select at least one video to edit.')}</small>}
-          {reelSendButton}
+          {desk ? <>{reelSendButton}<CreativeShelf /></> : <>
+          {tagMode && tags.length===2 && <button className="s-button" disabled={pickedVideos.length<2} onClick={()=>startStory(true)}>
+            {t('سه روایت از دو تگ','Three stories from two tags')}</button>}
           <button className="s-button" onClick={() => onTransfer(picked, 'move')}>
             <FolderInput size={17} />
             {t('انتقال به کتابخانه…', 'Move to library…')}
@@ -1462,31 +1536,13 @@ export function MediaBrowser({
           <button className="s-button" onClick={() => onTransfer(picked, 'export')}>
             <Copy size={18} />
             {t('کپی در یک پوشه…', 'Copy to a folder…')}
-          </button>
+          </button></>}
         </div>
       )}
-      <section className={`s-reel-batch ${batchExpanded || historyOpen || savedDrafts ? 'is-expanded' : ''}`}>
-        <div className="s-selection">
-          <button className="s-button" aria-expanded={batchExpanded} onClick={() => { setSavedDrafts(undefined); setBatchExpanded(!batchExpanded); setHistoryOpen(false); }}>
-            {t('پیش‌نمایش‌ها و خروجی‌ها', 'Previews & exports')}{reelBatch ? ` · ${number(reelBatch.items.filter(r => r.state === 'preview-ready').length)} ${t('آماده', 'ready')}` : ''}
-          </button>
-          <CreativeShelf />
-          <button type="button" className="s-button" disabled={sendingReels} aria-expanded={!!savedDrafts} onClick={() => {
-            if (savedDrafts) return setSavedDrafts(undefined);
-            setHistoryOpen(false);
-            setBatchExpanded(false);
-            void restoreDraft();
-          }}>{t('پیش‌نویس‌های ذخیره‌شده', 'Saved drafts')}</button>
-          <button type="button" className="s-button" aria-expanded={historyOpen} aria-controls="reel-history-list" onClick={() => {
-            setSavedDrafts(undefined);
-            setHistoryOpen(!historyOpen);
-            setBatchExpanded(false);
-            if (!historyOpen && !historyLoading) void refreshHistory();
-          }}>{t('تاریخچهٔ ریل فکتوری', 'Reel Factory history')}</button>
-          {historyOpen && <button type="button" className="s-button" disabled={historyLoading || switchingBatch} onClick={() => void refreshHistory()}>
-            {t('به‌روزرسانی', 'Refresh')}
-          </button>}
-        </div>
+      {desk && (historyOpen || savedDrafts || batchExpanded || statusUnavailable) && <section className={`s-reel-batch ${batchExpanded || historyOpen || savedDrafts ? 'is-expanded' : ''}`}>
+        {historyOpen && <button type="button" className="s-button" disabled={historyLoading || switchingBatch} onClick={() => void refreshHistory()}>
+          {t('به‌روزرسانی', 'Refresh')}
+        </button>}
         {savedDrafts && <div className="s-advanced-controls">
           {savedDrafts.unreadable > 0 && <small role="alert">{number(savedDrafts.unreadable)} {t('پیش‌نویس خوانده نشد.', 'drafts could not be read.')}</small>}
           {savedDrafts.drafts.length === 0 && !savedDrafts.unreadable && <small role="status">{t('در این پروژه پیش‌نویسی ذخیره نشده است.', 'No saved drafts in this project.')}</small>}
@@ -1525,9 +1581,9 @@ export function MediaBrowser({
         <div>
           <div className="s-selection">
           <strong>{t('تدوین و خروجی', 'Editing & export')} · {reelBatch.items[0]?.engine === 'local-story' ? t('روایت محلی', 'Local story') : reelBatch.chatgptModel || 'Qwen'}</strong>
-          <small>{t('تلاش مدل در این دسته', 'Model attempts in this batch')}: {usageLabel(reelUsage(reelBatch.items))}</small>
+          {reelBatch.chatgptModel && <small>{t('تلاش مدل در این دسته', 'Model attempts in this batch')}: {usageLabel(reelUsage(reelBatch.items))}</small>}
           {reelBatch.captionStyle && reelBatch.captionStyle !== 'default' && <small>{captionChoices[reelBatch.captionStyle]}</small>}
-          <span>
+          {reelBatch.items.length > 1 && <span>
             {reelBatch.items.some(item => item.state === 'resolve-ready') &&
               <>{number(reelBatch.items.filter(item => item.state === 'resolve-ready').length)} {t('بستهٔ داوینچی', 'Resolve packages')} · </>}
             {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
@@ -1536,7 +1592,7 @@ export function MediaBrowser({
             {' · '}
             {number(reelBatch.items.filter(({ state }) => state === 'needs-review' || state === 'failed').length)} {t('نیاز به بررسی', 'need attention')}
             {activeReelBatch && ` · ${t('در حال پردازش', 'Processing')}`}
-          </span>
+          </span>}
           {!reelBatch.chatgptModel && reelBatch.items.some(r => r.state === 'queued' || r.state === 'paused') &&
             (['pause', 'resume', 'cancel'] as const).map(command => {
               const paused = reelBatch.items.some(r => r.state === 'paused');
@@ -1563,8 +1619,8 @@ export function MediaBrowser({
           {reelBatch.items.map((item, index) => (
             <div className="s-reel-batch-item" key={index}>
               <span dir="auto">{item.name}</span>
-              <small>{t('تلاش مدل', 'Model attempts')}: {reelRequestCount(item.modelRequests) === undefined
-                ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>
+              {item.engine !== 'local-story' && <small>{t('تلاش مدل', 'Model attempts')}: {reelRequestCount(item.modelRequests) === undefined
+                ? t('نامشخص', 'Unknown') : number(item.modelRequests!)}</small>}
               {item.reason === 'master-silent' && <small>{t('فایل انتخابی صدا ندارد. برای چیدمان هم‌زمان یک فایل صدادار انتخاب کن.', 'Select a row with an audio track.')}</small>}
               {item.reason === 'asset-missing' && <small>{t('فایل المان موجود نیست یا تغییر کرده. پوشهٔ دارایی‌ها را بررسی کن.', 'Check the local motion files.')}</small>}
               {item.reason === 'tinyasr-unavailable' && <small role="alert">{t('تشخیص گفتار با TinyASR انجام نشد. نصب مدل و Node را بررسی کن یا در ویرایش از Whisper استفاده کن.', 'TinyASR failed. Check the model and Node installation or choose Whisper when editing.')}</small>}
@@ -1587,7 +1643,7 @@ export function MediaBrowser({
               {item.state === 'preparing' && <small>{t('آماده‌سازی محلی', 'Preparing locally')}</small>}
               {item.state === 'transcribing' && <small>{t('تشخیص گفتار روی رایانه', 'Transcribing locally')}</small>}
               {item.state === 'planning' && <small>{t('انتخاب برش‌ها با', 'Selecting cuts with')} {reelBatch.chatgptModel || 'Qwen'}</small>}
-              {item.state === 'rendering' && <small>{t('ساخت پیش‌نمایش', 'Rendering preview')}</small>}
+              {item.state === 'rendering' && <small role="status">{t('در حال ساخت پیش‌نمایش… پس از آماده شدن، ویدیو اینجا باز می‌شود.', 'Building preview… The video will open here when ready.')}</small>}
               {item.reason === 'chatgpt-auth' && <small>{t('ورود به ChatGPT را تکرار کنید', 'Sign in to ChatGPT again')}</small>}
               {item.reason === 'chatgpt-limit' && <button className="s-button" onClick={() => void window.cutora.chatGPTUsage()}>
                 {t('محدودیت درخواست یا سهمیه · مدیریت مصرف', 'Request or usage limit · Manage usage')}</button>}
@@ -1627,6 +1683,10 @@ export function MediaBrowser({
                 type="button" className="s-button s-primary" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)))}>
                 {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
               </button>}
+              {reelPreview && selectedReel?.engine==='local-story' && reelBatch.items.length===1 && selectedReel.cuts?.length &&
+                <button className="s-button" disabled={sendingReels} onClick={()=>void reopen(reelBatch.id,{})}>
+                  {t('پیشنهاد برش تازه','Suggest new cuts')}
+                </button>}
               {reelPreview && selectedReel?.engine === 'local-story' &&
                 <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
                   {selectedReel.hasSpeech ? t('ویرایش زیرنویس و کاور', 'Edit captions and cover') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
@@ -1698,7 +1758,7 @@ export function MediaBrowser({
           )}
         </div>
       )}
-      </section>
+      </section>}
       {menu && (
         <div
           className="s-menu-overlay"

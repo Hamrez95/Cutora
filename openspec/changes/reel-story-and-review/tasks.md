@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Content desk and recut](../../evidence/content-desk-windows.md). Partial PASS RF08. Recover a saved note and propose new ranges after explicit confirmation. Manual desktop and multi-clip creative acceptance remain open.
+
 [Timed review and audio](../../evidence/resolve-story-windows.md). Partial PASS RF08/RF09/S05: timed comments, scoped Persian suggestions, approval, separate A2 effect, three decoded derivatives. Native multi-aspect timeline acceptance remains open.
 
 [Local visual story](../../evidence/tinyasr-edit-flow.md). Partial PASS Windows portrait with ten clips, three headline designs and a 60 s native delivery. Raw speech errors and creative acceptance remain open.

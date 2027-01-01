@@ -66,6 +66,22 @@ class StorySelectionTests(unittest.TestCase):
                 manual = worker.story_plan(inputs, spec)["cuts"][0]
                 self.assertEqual((manual["start"], manual["pick"]), (8, "manual"))
             self.assertTrue(worker.visual_window(file)["samples"] > 0)
+            spec["shots"] = [dict(source=0, part="all", seconds=2, text="", avoidStart=0)]
+            recut = worker.story_plan(inputs, spec)
+            self.assertGreaterEqual(recut["cuts"][0]["start"], 13)
+            self.assertEqual(recut["cuts"][0]["length"], 2)
+            with patch.object(worker, "visual_scores", side_effect=AssertionError("reranked")):
+                self.assertEqual(worker.story_plan(inputs, spec, recut["cuts"]), recut)
+                with self.assertRaisesRegex(worker.NeedsReview, "plan-changed"):
+                    worker.story_plan(inputs, spec, [dict(recut["cuts"][0], start=0)])
+
+    def test_recut_skips_the_old_window_and_uses_visual_scores(self):
+        with patch.object(worker, "visual_scores", return_value=(2, [40] * 4 + [0] * 4 + [20] * 4 + [0] * 4)):
+            self.assertEqual(worker.choose_story_start(None, 0, 200, 50, avoid=0), (100, "visual"))
+        with patch.object(worker, "visual_scores", side_effect=OSError):
+            self.assertEqual(worker.choose_story_start(None, 0, 200, 50, avoid=100), (0, "unavailable"))
+        with self.assertRaises(worker.NeedsReview):
+            worker.choose_story_start(None, 0, 55, 50, avoid=0)
 
     def test_fallback_is_explicit_and_bounded(self):
         with patch.object(worker, "visual_scores", return_value=(2, [0] * 16)) as score:

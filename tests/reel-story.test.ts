@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { checkedProposal } from '../src/shared/story-proposal';
 import type { FolderMedia } from '../src/shared/studio';
-import { parseStorySrt, parseFusionShots, proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
+import { proposeRecut, parseStorySrt, parseFusionShots, proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
 
 const tags = ['خرید کاشی','کاشی‌کاری'];
 const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
@@ -130,4 +130,17 @@ it('validates pasted Persian SRT times and rejects overlapping and unsafe captio
   expect(()=>parseStorySrt(raw,49)).toThrow();
   expect(()=>parseStorySrt(raw.replace('01,120 -->','01,080 -->'),50)).toThrow();
   expect(()=>parseStorySrt(raw.replace('خرید','<b>'),50)).toThrow();
+});
+
+it('offers a different range only for the requested shot and retains total duration and grade',()=>{
+  const story=proposeStories(files,false,true)[0];
+  const cuts=files.map((_,source)=>({source,start:2,length:4}));
+  const proposal=proposeRecut(story,files.map(()=>({duration:12})),cuts,2)!;
+  expect(proposal.changes).toHaveLength(1);
+  expect(proposal.story.shots[2]).toMatchObject({avoidStart:2,seconds:4});
+  expect(proposal.story.shots[0]).toMatchObject({offset:2,seconds:4});
+  expect(validateStories([proposal.story],4)[0].shots[2].avoidStart).toBe(2);
+  expect(()=>validateStories([{...proposal.story,smart:false}],4)).toThrow();
+  expect(story.shots[2].offset).toBeUndefined();
+  expect(proposeRecut(story,files.map(()=>({duration:4})),cuts.map(c=>({...c,start:0})))).toBeUndefined();
 });

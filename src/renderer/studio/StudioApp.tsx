@@ -54,6 +54,14 @@ export function StudioApp() {
     void Promise.all(waits).then(()=>setScreenState(next)).catch(e=>setError(String(e)));
   };
   const [folders, setFolders] = useState<FolderLibrary[]>([]);
+  const [planning,setPlanning] = useState(false);
+  const [handoff,setHandoff] = useState<{sources:FolderMedia[]; tags:string[]}>();
+  const openDesk = (sources?: FolderMedia[], storyTags:string[] = []) => {
+    setPlanning(false);
+    setHandoff(sources ? {sources, tags:storyTags} : undefined);
+    setSearch('');
+    setScreen('production');
+  };
   const [folder, setFolder] = useState<FolderLibrary | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -335,7 +343,7 @@ export function StudioApp() {
               {t('کپی و انتقال', 'Copies and transfers')}
               {active && <i className="s-dot" />}
             </button>
-            <button className={screen === 'production' ? 'selected' : ''} onClick={() => { setScreen('production'); setSearch(''); }}><Clapperboard size={24}/>{t('میز محتوا', 'Content desk')}</button>
+            <button className={screen === 'production' ? 'selected' : ''} onClick={() => openDesk()}><Clapperboard size={24}/>{t('میز محتوا', 'Content desk')}</button>
             <button className={screen === 'calendar' ? 'selected' : ''} onClick={() => { setScreen('calendar'); setSearch(''); }}><CalendarDays size={24}/>{t('تقویم انتشار', 'Release calendar')}</button>
           </nav>
           <button className="s-settings-link" onClick={() => setDialog('settings')}>
@@ -351,7 +359,7 @@ export function StudioApp() {
                 maxLength={120}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('توی کتابخانه‌ها بگرد…', 'Search your libraries…')}
+                placeholder={screen==='production' ? t('جست‌وجوی ویدیو برای تدوین…','Find a video to edit…') : t('توی کتابخانه‌ها بگرد…', 'Search your libraries…')}
                 aria-label={t('جست‌وجو', 'Search')}
               />
               {search && (
@@ -446,9 +454,17 @@ export function StudioApp() {
           )}
           <div
             key={screen}
-            className={`s-content ${screen === 'library' || screen === 'tags' ? 's-content--browser' : ''}`}
+            className={`s-content ${screen === 'library' || screen === 'tags' || (screen === 'production' && !planning) ? 's-content--browser' : ''}`}
           >
-            {(screen === 'production' || screen === 'calendar') && <Suspense fallback={<p>{t('در حال آماده‌شدن…','Loading…')}</p>}><ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch} onQuickStart={() => { setFolder(null); setTags([]); setSearch(''); setScreen('library'); }}/></Suspense>}
+            {screen === 'production' && <div className="s-desk-header">
+              <h1>{t('میز محتوا','Content desk')}</h1>
+              <button className="s-button" onClick={()=>{setHandoff(undefined);setPlanning(!planning);}}>
+                {planning ? t('بازگشت به تدوین','Back to editing') : t('برنامه‌ریزی پروژه‌ها','Project planning')}
+              </button>
+            </div>}
+            {((screen === 'production' && planning) || screen === 'calendar') && <Suspense fallback={<p>{t('در حال آماده‌شدن…','Loading…')}</p>}>
+              <ProductionStudio mode={screen === 'calendar' ? 'calendar' : 'desk'} search={debouncedSearch} onQuickStart={()=>openDesk()}/>
+            </Suspense>}
             {screen !== 'production' && screen !== 'calendar' && <header className="s-page-heading">
               <div>
                 {screen === 'library' && (
@@ -494,7 +510,7 @@ export function StudioApp() {
               <div>
                 {screen === 'home' ? (
                   <div className="s-home-actions">
-                    {folders.length > 0 && <button className="s-button s-primary" onClick={() => { setFolder(null); setSearch(''); setScreen('library'); }}><Clapperboard size={20}/>{t('شروع تولید محتوا', 'Start creating content')}</button>}
+                    {folders.length > 0 && <button className="s-button s-primary" onClick={() => openDesk()}><Clapperboard size={20}/>{t('شروع تولید محتوا', 'Start creating content')}</button>}
                     <button className="s-button" onClick={() => openCreate()}><Plus size={20}/>{t('کتابخانه جدید', 'New library')}</button>
                   </div>
                 ) : screen === 'tags' ? (
@@ -727,11 +743,15 @@ export function StudioApp() {
                 ))}
               </div>
             )}
-            {(screen === 'library' || screen === 'tags') && (
+            {(screen === 'library' || screen === 'tags' || (screen==='production' && !planning)) && (
               <MediaBrowser
                 key={screen + String(folder?.id)}
+                desk={screen==='production'}
+                initialSources={screen==='production' ? handoff : undefined}
+                onEdit={openDesk}
+                onHandoff={()=>setHandoff(undefined)}
                 tagMode={screen === 'tags'}
-                folder={folder}
+                folder={screen==='production' ? null : folder}
                 tags={screen === 'tags' ? tags : []}
                 search={debouncedSearch}
                 revision={revision}
