@@ -1,5 +1,9 @@
 """Cutora's local, versioned Resolve handoff. Only reviewed cuts and generated assets."""
 import base64
+import math
+import random
+import struct
+import wave
 import html
 import json
 import os
@@ -87,6 +91,30 @@ def artwork(plan, directory, package):
     return layers
 
 
+def tap():
+    # A short, dry mechanical transient. The remainder of the five frames is silent.
+    noise = random.Random(4)
+    result = bytearray()
+    for sample in range(9600):
+        t = sample / 48000
+        impact = .55 * noise.uniform(-1, 1) * math.exp(-t*210)
+        body = .45 * math.sin(2*math.pi*370*t) * math.exp(-t*85)
+        result.extend(struct.pack("<h", round(6553 * (impact + body))))
+    return bytes(result)
+
+
+def write_clicks(path, frames, positions):
+    effect = tap()
+    with wave.open(str(path), "wb") as stream:
+        stream.setparams((1, 2, 48000, 0, "NONE", ""))
+        at = 0
+        for frame in positions:
+            stream.writeframes(b"\0" * ((frame-at)*3840))
+            stream.writeframes(effect)
+            at = frame+5
+        stream.writeframes(b"\0" * ((frames-at)*3840))
+
+
 def compose_preview(plan, video):
     # Same assets and frame clocks as the native Fusion edit, at review resolution.
     with tempfile.TemporaryDirectory(prefix=".amber-", dir=video.parent) as tmp:
@@ -104,9 +132,17 @@ def compose_preview(plan, video):
             filters.append(f"{current}[art{i}]overlay=0:'{offset}{slide}':"
                            f"enable='between(n,{start},{start+length-1})'[v{i}]")
             current = f"[v{i}]"
+        audio = ["-map", "0:a", "-c:a", "copy"]
+        clicks = plan["spec"].get("clicks", [])
+        if clicks:
+            track = work/"Clicks.wav"
+            write_clicks(track, sum(c["frames"] for c in plan["cuts"]), clicks)
+            args += ["-i", str(track)]
+            filters.append(f"[0:a]volume=0.8[voice];[voice][{len(layers)+1}:a]amix=inputs=2:"
+                           "duration=first:normalize=0[mix]")
+            audio = ["-map", "[mix]", "-c:a", "aac", "-b:a", "192k"]
         output = work/"review.mp4"
-        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", current, "-map", "0:a",
-                                "-c:a", "copy", "-c:v", "libx264", "-preset", "veryfast",
+        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", current, *audio, "-c:v", "libx264", "-preset", "veryfast",
                                 "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)],
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=300, check=True)
         os.replace(output, video)
@@ -136,6 +172,10 @@ def build_package(plan, inputs, directory, render):
     def table(rows):
         return "{" + ",".join("{" + ",".join(json.dumps(v) for v in row) + "}" for row in rows) + "}"
     script = template.replace("@SHOTS@", table(shots)).replace("@LAYERS@", table(layers))
+    clicks = plan["spec"].get("clicks", [])
+    if clicks:
+        write_clicks(directory/"Tap.wav", 5, [0])
+    script = script.replace("@CLICKS@", json.dumps(clicks).replace("[", "{").replace("]", "}"))
     script = script.replace("@ID@", uuid.uuid4().hex[:12]).replace("@MOTION@", plan["spec"]["motion"])
     (directory/"Build.lua").write_text(script, encoding="utf8")
     return shots

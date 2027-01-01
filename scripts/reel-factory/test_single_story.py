@@ -19,6 +19,20 @@ def probe(file):
 
 
 class SingleStoryTest(unittest.TestCase):
+    def test_click_track_is_frame_aligned_and_bounded(self):
+        import wave
+        from resolve_edit import write_clicks
+        with tempfile.TemporaryDirectory() as tmp:
+            track = Path(tmp)/'tap.wav'
+            write_clicks(track, 100, [25, 80])
+            with wave.open(str(track), 'rb') as stream:
+                self.assertEqual(stream.getnframes(), 192000)
+                self.assertEqual(stream.getframerate(), 48000)
+                self.assertFalse(any(stream.readframes(25*1920)))
+                self.assertTrue(any(stream.readframes(1920)))
+                self.assertFalse(any(stream.readframes(54*1920)[4*3840:]))
+                self.assertTrue(any(stream.readframes(1920)))
+
     def test_resolve_story_requires_approval_and_keeps_sources_unchanged(self):
         with tempfile.TemporaryDirectory(prefix='cutora-amber-') as tmp:
             batch = Path(tmp).resolve()

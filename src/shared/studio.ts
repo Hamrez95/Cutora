@@ -57,7 +57,10 @@ export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'> | 'clean'
 export interface ReelSource { folderId: string; assetId: string }
 export const storyStyles = ['standard','box','lime','outline','cinema','pulse','clean'] as const;
 export type StoryStyle = typeof storyStyles[number];
+export interface ReviewNote { frame: number; text: string }
 export interface SpeechReview {
+  clicks?: number[];
+  notes?: ReviewNote[];
   fusion?: boolean;
   covers?: string[];
   coverDesign?: number;
@@ -119,7 +122,9 @@ export interface StudioApi {
   reopenStory(id: string): Promise<{ files: FolderMedia[]; stories: import('./reel-story').Story[]; messages: DirectorMessage[] }>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[] | SpeechReview['cues'], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string; coverDesign?: number }): Promise<ReelBatch>;
+  saveReviewNote(id: string, index: number, hash: string, note: ReviewNote): Promise<ReviewNote[]>;
+  exportResolveVersion(id: string, index: number, preset: 'square'|'landscape'|'vertical'): Promise<void>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[] | SpeechReview['cues'], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string; coverDesign?: number; clicks?: number[] }): Promise<ReelBatch | null>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;

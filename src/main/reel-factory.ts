@@ -9,9 +9,9 @@ import { maxFusionShots, presentation, validateStories, shotWarning, storyDurati
 import { createReadStream } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { FolderMedia, ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource, SpeechReview } from '../shared/studio';
+import type { FolderMedia, ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource, SpeechReview, ReviewNote } from '../shared/studio';
 import type { FolderStudio } from './folder-studio';
 import { assertNoReparsePath } from './library';
 import { resolveMediaLocation } from './media-location';
@@ -421,6 +421,43 @@ export class ReelFactory {
     return folder;
   }
 
+  async exportResolveVersion(id: unknown, index: unknown, preset: unknown, active: () => boolean) {
+    const sizes = { square:[1080,1080], landscape:[1920,1080], vertical:[720,1280] } as const;
+    if (typeof preset !== 'string' || !Object.hasOwn(sizes,preset)) throw Error('قاب خروجی معتبر نیست.');
+    const [width,height] = sizes[preset as keyof typeof sizes];
+    const folder = await this.resolveProject(id,index,'verify');
+    if (!active()) throw Error('کتابخانه تغییر کرد.');
+    const source = path.join(folder,'Resolve.mp4');
+    const dest = path.join(folder,preset+'-'+width+'x'+height+'.mp4');
+    const temp = path.join(folder,randomUUID()+'.partial.mp4');
+    const {ffmpegPath} = await getMediaToolsStatus(this.ffmpegPath);
+    if (!ffmpegPath) throw Error('ابزار خروجی آماده نیست.');
+    const original = await probeMediaFile(source,this.ffmpegPath);
+    if (await lstat(dest).catch(error=>{
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    })) throw Error('این نسخه قبلاً ساخته شده است. پوشهٔ خروجی را باز کن.');
+    const scale = `scale=${width}:${height}:force_original_aspect_ratio=decrease`;
+    const filter = `${scale},pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1`;
+    try {
+      await runAnalysisTool(ffmpegPath,['-v','error','-n','-i',source,'-map','0:v:0','-map','0:a:0',
+      '-vf',filter,'-c:v','libx264','-pix_fmt','yuv420p','-crf','19','-preset','fast','-c:a','copy',
+      '-movflags','+faststart',temp],AbortSignal.timeout(300_000));
+      const result = await probeMediaFile(temp,this.ffmpegPath);
+      if (!result.streams.some(s=>s.type==='video' && s.width===width && s.height===height) ||
+          !result.streams.some(s=>s.type==='audio') || result.durationSeconds === null || original.durationSeconds===null ||
+          Math.abs(result.durationSeconds-original.durationSeconds)>.09) throw Error('خروجی قابل تأیید نیست.');
+      await runAnalysisTool(ffmpegPath,['-v','error','-xerror','-i',temp,'-map','0:v:0','-map','0:a:0','-f','null','-'],
+        AbortSignal.timeout(180_000));
+      if (!active()) throw Error('کتابخانه تغییر کرد.');
+      await publishPartial(temp,dest);
+    } catch (error) {
+      await unlink(temp).catch(()=>{});
+      throw error;
+    }
+    return dest;
+  }
+
   async deliveryFolder(payload: unknown) {
     if (!payload || typeof payload !== 'object' || Object.keys(payload).length !== 2 ||
         !('id' in payload) || !('index' in payload)) throw Error('شناسهٔ خروجی معتبر نیست.');
@@ -550,15 +587,64 @@ export class ReelFactory {
     }
     if ((plan.spec.speech && !cues.length) || cues.length > 1024) return fail();
     const review: SpeechReview = {
-      fusion:plan.spec.fusion, covers:plan.spec.covers, coverDesign:plan.spec.coverDesign,
+      fusion:plan.spec.fusion, clicks:plan.spec.clicks, covers:plan.spec.covers, coverDesign:plan.spec.coverDesign,
       hash, cues, frames: plan.spec.audioSource === undefined ? offset / 40 : plan.cuts[0].frames, title: plan.spec.title, presentation: presentation(plan.spec),
       style: plan.spec.speech ? plan.spec.style ?? 'standard' : undefined,
     };
     return { review, plan, dir: item.dir };
   }
 
+  private async reviewNotes(dir: string, index: unknown, review: SpeechReview, note?: unknown) {
+    const folder = path.join(dir, 'notes-' + index + '-' + review.hash);
+    const check = (value: unknown): ReviewNote => {
+      if (!value || typeof value !== 'object' || Object.keys(value).length !== 2 ||
+          !('frame' in value) || !('text' in value) || typeof value.frame !== 'number' ||
+          !Number.isInteger(value.frame) || value.frame < 0 || value.frame >= review.frames ||
+          typeof value.text !== 'string' || !value.text.trim() || value.text.length > 400 ||
+          /[\x00-\x1f\u202a-\u202e]/.test(value.text)) throw Error('زمان یا متن نظر معتبر نیست.');
+      return {frame:value.frame, text:value.text.trim()};
+    };
+    await assertNoReparsePath(folder).catch(error=>{
+      if (error.code !== 'ENOENT') throw error;
+    });
+    const files = await readdir(folder).catch(error=>{
+      if (error.code !== 'ENOENT') throw error;
+      return [];
+    });
+    if (files.length > 100) throw Error('تعداد نظرها از حد مجاز بیشتر است.');
+    const notes: ReviewNote[] = [];
+    if (files.length) await assertNoReparsePath(folder);
+    for (const file of files.sort()) {
+      if (!/^\d{3}\.json$/.test(file)) continue;
+      const target = path.join(folder,file);
+      await assertNoReparsePath(target);
+      const info = await lstat(target);
+      if (!info.isFile() || info.nlink !== 1 || info.size > 4096) throw Error('فایل نظر معتبر نیست.');
+      notes.push(check(JSON.parse(await readFile(target,'utf8'))));
+    }
+    if (note !== undefined) {
+      const item = check(note);
+      if (notes.length >= 100) throw Error('حداکثر ۱۰۰ نظر برای هر نسخه مجاز است.');
+      if (notes.some(n=>n.frame===item.frame && n.text===item.text)) return notes;
+      await mkdir(folder,{recursive:true});
+      await assertNoReparsePath(folder);
+      const temp = path.join(folder,'.cutora-note.partial-'+randomUUID());
+      await writeFile(temp,JSON.stringify(item),{flag:'wx'});
+      await publishPartial(temp,path.join(folder,String(notes.length).padStart(3,'0')+'.json'));
+      notes.push(item);
+    }
+    return notes;
+  }
+
+  async saveReviewNote(id: unknown, index: unknown, hash: unknown, note: unknown) {
+    const {review,dir} = await this.storyReview(id,index);
+    if (review.hash !== hash || !note) throw Error('نسخهٔ پیش‌نمایش تغییر کرده است.');
+    return this.reviewNotes(dir,index,review,note);
+  }
+
   async readStorySpeech(id: unknown, index: unknown): Promise<SpeechReview> {
-    return (await this.storyReview(id, index)).review;
+    const {review,dir} = await this.storyReview(id, index);
+    return {...review, notes:await this.reviewNotes(dir,index,review)};
   }
 
   async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown, style?: unknown, edits?: unknown): Promise<ReelBatch> {
@@ -605,7 +691,7 @@ export class ReelFactory {
     }
     if (edits !== undefined) {
       if (!edits || typeof edits !== 'object' || Array.isArray(edits) ||
-          Object.keys(edits).some(k=>!['grade','captionPosition','social','title','coverDesign'].includes(k)))
+          Object.keys(edits).some(k=>!['grade','captionPosition','social','title','coverDesign','clicks'].includes(k)))
         throw Error('فقط تغییر ظاهر مجاز است.');
       const updated = {...plan.spec,...edits};
       if (typeof updated.title !== 'string' || !updated.title.trim() || updated.title.length > 90 ||
@@ -613,6 +699,13 @@ export class ReelFactory {
         throw Error('عنوان یا فریم کاور معتبر نیست.');
       if (updated.coverDesign !== undefined && (!plan.spec.covers || !Number.isInteger(updated.coverDesign) ||
           updated.coverDesign < 0 || updated.coverDesign > 2)) throw Error('طرح کاور معتبر نیست.');
+      if ('clicks' in edits) {
+        if (!review.fusion || !Array.isArray(updated.clicks) || updated.clicks.length > 64 ||
+            updated.clicks.some((frame: number,i: number)=>!Number.isInteger(frame) || frame < 0 ||
+              frame > review.frames-5 || (i && frame < updated.clicks[i-1]+5)))
+          throw Error('زمان افکت صوتی معتبر نیست.');
+        plan.spec.clicks = updated.clicks;
+      }
       Object.assign(plan.spec, presentation(updated), { title: updated.title,coverDesign:updated.coverDesign });
     }
     if (!review.cues.length && edits === undefined) throw Error('تغییری برای بازبینی ثبت نشده است.');
@@ -665,7 +758,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          'ed71142da2b0b9b17a497be354e12ed8ac08e599781623a5b7233b3aeeae06fe') {
+          '63b125988a676890dc5dcf95cc10e76a718a7201df1aa875c42d7c617aeaa779') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

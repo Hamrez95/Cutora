@@ -82,6 +82,27 @@ describe('Reel Factory history', () => {
     await expect(factory.reviseStorySpeech(id,0,hash,[{startMs:0,endMs:400,text:'<b>'}])).rejects.toThrow('زیرنویس');
   });
 
+  it('persists comments only on the matching preview without changing its hash', async()=>{
+    const dir = path.join(root,'batches',id);
+    await legacy(dir);
+    const story = JSON.stringify({kind:'story-v1',plan:{spec:{title:'نمونه',color:'natural',fusion:true},cuts:[{frames:50}]}});
+    const hash = createHash('sha256').update(story).digest('hex');
+    const file = path.join(dir,'project-01.json');
+    await writeFile(file,story);
+    await writeFile(path.join(dir,'status.json'),JSON.stringify({id,items:[
+      {state:'preview-ready',engine:'local-story',storyHash:hash}
+    ]}));
+    const engine = new ReelFactory(root,'ffmpeg');
+    const note = {frame:49,text:'اینجا صدای تق بذار'};
+    await expect(engine.saveReviewNote(id,0,'stale',note)).rejects.toThrow();
+    await expect(engine.saveReviewNote(id,0,hash,{...note,frame:50})).rejects.toThrow();
+    await expect(engine.saveReviewNote(id,0,hash,{...note,action:'export'})).rejects.toThrow();
+    await engine.saveReviewNote(id,0,hash,note);
+    await engine.saveReviewNote(id,0,hash,note);
+    expect((await new ReelFactory(root,'ffmpeg').readStorySpeech(id,0)).notes).toEqual([note]);
+    expect(await readFile(file,'utf8')).toEqual(story);
+  });
+
   it('requires reviewed speech and refuses changed Resolve commands or story timing', async () => {
     const dir = path.join(root, 'batches', id);
     await legacy(dir);
