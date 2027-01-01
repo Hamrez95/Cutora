@@ -1,6 +1,6 @@
 ## 1. Implementation and acceptance
 
-[Content desk and recut](../../evidence/content-desk-windows.md). Partial PASS RF08. Recover a saved note and propose new ranges after explicit confirmation. Manual desktop and multi-clip creative acceptance remain open.
+[Seven-shot 70-second preview](../../evidence/recut-70-second-windows.md). PASS original-app preview built after recovering the saved last-frame whole-video note. All seven starts changed, 70 seconds retained and FFmpeg decode passed. TinyASR transcription accuracy and timing remain unreviewed. Final Resolve delivery remains unapproved.
 
 [Timed review and audio](../../evidence/resolve-story-windows.md). Partial PASS RF08/RF09/S05: timed comments, scoped Persian suggestions, approval, separate A2 effect, three decoded derivatives. Native multi-aspect timeline acceptance remains open.
 
