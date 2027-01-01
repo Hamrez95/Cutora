@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile, readdir, readFile } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { suggestMoment } from '../src/shared/director-local';
 import { checkDirector } from '../src/main/codex-session';
 import { ReelApproval } from '../src/main/reel-approval';
 import { ReelFactory } from '../src/main/reel-factory';
@@ -139,4 +140,18 @@ it('stores a project draft without a job, restores after restart and rejects sta
   await writeFile(snapshot,'{}');
   expect(await restarted.listDrafts(root,id)).toEqual({drafts:[], unreadable:1});
   await expect(restarted.loadDraft(root,id,saved,locate)).rejects.toThrow();
+});
+
+it('limits Persian changes to the current phrase and stages clicks only on explicit requests',()=>{
+  const review = {fusion:true, title:'نمونه', hash:'test', frames:100, cues:[
+    {startMs:0,endMs:1000,text:'کاشی آبی'}, {startMs:1000,endMs:2000,text:'کاشی سفید'}
+  ]};
+  expect(suggestMoment('کاشی رو به سرامیک تغییر بده',25,review)).toEqual({cue:1,value:'سرامیک سفید'});
+  expect(suggestMoment('کاشی رو به سرامیک تغییر بده',50,review)).toBeUndefined();
+  expect(suggestMoment('تقریباً خوبه',25,review)).toBeUndefined();
+  expect(suggestMoment('اینجا صدای تق بذار',45,review)).toEqual({clicks:[45]});
+  expect(suggestMoment('تق بین همهٔ نماها',45,review,[0,50])).toEqual({clicks:[50]});
+  expect(suggestMoment('تق رو بردار',45,{...review,clicks:[45,50]})).toEqual({clicks:[50]});
+  expect(suggestMoment('تق بذار',98,review)).toBeUndefined();
+  expect(review.cues[1].text).toBe('کاشی سفید');
 });

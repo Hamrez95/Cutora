@@ -19,6 +19,20 @@ def probe(file):
 
 
 class SingleStoryTest(unittest.TestCase):
+    def test_click_track_is_frame_aligned_and_bounded(self):
+        import wave
+        from resolve_edit import write_clicks
+        with tempfile.TemporaryDirectory() as tmp:
+            track = Path(tmp)/'tap.wav'
+            write_clicks(track, 100, [25, 80])
+            with wave.open(str(track), 'rb') as stream:
+                self.assertEqual(stream.getnframes(), 192000)
+                self.assertEqual(stream.getframerate(), 48000)
+                self.assertFalse(any(stream.readframes(25*1920)))
+                self.assertTrue(any(stream.readframes(1920)))
+                self.assertFalse(any(stream.readframes(54*1920)[4*3840:]))
+                self.assertTrue(any(stream.readframes(1920)))
+
     def test_resolve_story_requires_approval_and_keeps_sources_unchanged(self):
         with tempfile.TemporaryDirectory(prefix='cutora-amber-') as tmp:
             batch = Path(tmp).resolve()
@@ -30,6 +44,7 @@ class SingleStoryTest(unittest.TestCase):
             spec = dict(title='داستان', aspect='portrait', pace='normal', color='natural', motion='push',
                         captions=True, fusion=True, shots=[dict(source=0, part='all', text='کاشی',
                                                                offset=0, seconds=2)])
+            spec['clicks'] = [20]
             spec['social'] = dict(coverFrame=42, caption='', hashtags='', description='')
             manifest = dict(inputs=[dict(file=str(source), sha256=sha, bytes=source.stat().st_size)], stories=[spec])
             status = dict(items=[dict(state='queued')])
@@ -41,6 +56,9 @@ class SingleStoryTest(unittest.TestCase):
             self.assertFalse(dest.exists())
             w.finalize_story(batch, manifest, 0, row)
             self.assertEqual(row['resolveFrames'], 50)
+            inventory = json.loads((dest / 'resolve-assets.json').read_text(encoding='utf8'))
+            self.assertIn('Tap.wav', [f['name'] for f in inventory['files']])
+            self.assertIn('local clicks={20}', (dest / 'Build.lua').read_text(encoding='utf8'))
             self.assertEqual(row['resolveScriptHash'], w.digest_file(dest / 'Build.lua'))
             self.assertEqual(probe(dest / 'Shot00.mov')['nb_read_frames'], '50')
             self.assertEqual(probe(dest / 'Title001.mov')['nb_read_frames'], '50')

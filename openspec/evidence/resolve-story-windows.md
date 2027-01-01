@@ -58,3 +58,25 @@ git diff --check
 ```
 
 PASS native Windows confirmation for the reviewed edit. Cutora generated the package, the copied command ran in Resolve Studio 21.1.2.10 via its internal Lua console, and the DRP and video were saved. V1 19, V2 1, V3 6, V4 18. Cutora verification decoded the output and recorded both SHA-256 digests. FFprobe confirmed 1080×1920 H.264 at 25 fps, 1500 frames, 60.000 seconds and AAC. Final camera PCM comparison also showed zero measured lag across 19 ranges, minimum correlation 0.999. All original and working-copy hashes matched after export. The delivery copy includes all 44 linked MOV files, HTML, subtitle sources and cover. NOT RUN separate DRP reimport, installer, full regression or horizontal/square exports.
+
+## Windows · Timed review and cut audio
+
+PASS original Electron with isolated profile and two synthetic clips. Paused at the first phrase, saved a timed note, saw the proposed replacement before staging it and selected a cut tap. Cancel preserved the proposed edits. Confirmation produced a separate revision. Resolve Studio 21 created a 400-frame DRP and MP4 with one A2 clip at frame 275. Verified both files and decoded square, landscape and reduced portrait copies via the main service. The copies retained the full frame and audio. After merging #105, reopened the synthetic revision in the rebuilt interface, reached the comment button without scrolling and verified the three output choices appeared after checking the package.
+
+PASS separate local audio comparison on a 60 s export using the same synthesized tap and FFmpeg mix. 18 of 18 boundaries matched, normalized sample peak 0.677. Original video hash matched. NOT RUN listening by ear, native rendering of the merged multi-aspect templates, live AI, full regression or installer. The assistant uses local phrase rules and stores other notes for manual review.
+
+```powershell
+npm.cmd run typecheck
+node node_modules/vitest/vitest.mjs run tests/quick-production-ui.test.tsx tests/reel-factory-history.test.ts tests/director-session.test.ts tests/edit-style.test.ts tests/reel-story.test.ts tests/resolve-assets.test.ts
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:CUTORA_REEL_ROOT=Join-Path $env:TEMP ('cutora-phrases-'+[guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:CUTORA_REEL_ROOT | Out-Null
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/rf-win -Destination $env:CUTORA_REEL_ROOT -Recurse
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/ghost-native -Destination $env:CUTORA_REEL_ROOT -Recurse
+$env:PATH=(Resolve-Path .tools/runtime/ffmpeg).Path+';'+$env:PATH
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_single_story.py
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_resolve_aspects.py
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+git diff --check
+```

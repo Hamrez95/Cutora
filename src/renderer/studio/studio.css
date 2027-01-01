@@ -1993,3 +1993,9 @@
 .s-ai-covers button:nth-child(2) strong { top:10%; bottom:auto; background:#d9ff54; color:#151515; }
 .s-ai-covers button:nth-child(3) strong { bottom:24%; background:#fbfaf7; color:#151515; }
 .s-ai-covers button[aria-pressed=true] { outline:3px solid var(--s-primary,#18846c); }
+
+.s-timed-review { display: grid; gap: 8px; margin-block: 12px; padding: 12px; border: 1px solid var(--s-line); border-radius: 12px; }
+.s-timed-review input, .s-timed-review select { width: 100%; min-width: 0; font: inherit; padding: 9px; border-radius: 8px; }
+.s-timed-review bdi { overflow-wrap: anywhere; }
+.s-modal .s-review-submit { position: sticky; bottom: 0; z-index: 1; }
+.s-reel-inline-preview > .s-resolve-actions { order: 1; }

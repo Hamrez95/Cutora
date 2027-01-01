@@ -428,11 +428,53 @@ function installIpcHandlers(): void {
       if (failure) throw new Error('پوشهٔ ریل فکتوری باز نشد.');
       return;
     }
+    if (action === 'save-review-note' || action === 'resolve-version') {
+      if (!payload || typeof payload !== 'object' || !('id' in payload) || !('index' in payload) || !studio)
+        throw Error('درخواست معتبر نیست.');
+      if (action === 'save-review-note') {
+        if (Object.keys(payload).length !== 4 || !('hash' in payload) || !('note' in payload))
+          throw Error('نظر معتبر نیست.');
+        return factory.saveReviewNote(payload.id,payload.index,payload.hash,payload.note);
+      }
+      if (Object.keys(payload).length !== 3 || !('preset' in payload) ||
+          (payload.preset !== 'square' && payload.preset !== 'landscape' && payload.preset !== 'vertical'))
+        throw Error('خروجی معتبر نیست.');
+      const active = studio;
+      const choice = await dialog.showMessageBox(mainWindow!, {
+        type:'question', message:'نسخهٔ جداگانه از خروجی داوینچی ساخته شود؟',
+        detail: {square:'مربع ۱:۱',landscape:'افقی ۱۶:۹',vertical:'عمودی کم‌حجم ۷۲۰p'}[payload.preset],
+        buttons:['بازگشت','ساخت خروجی'], defaultId:0, cancelId:0, noLink:true,
+      });
+      if (choice.response !== 1) return;
+      assertTrustedSender(event);
+      const file = await factory.exportResolveVersion(payload.id,payload.index,payload.preset,()=>active===studio && !closing);
+      shell.showItemInFolder(file);
+      return;
+    }
     if (action === 'read-speech' || action === 'revise-speech') {
       if (!payload || typeof payload !== 'object') throw Error('درخواست معتبر نیست.');
       const { id, index, hash, texts, style, edits } = payload as Record<string, unknown>;
-      return action === 'read-speech' ? factory.readStorySpeech(id, index)
-        : factory.reviseStorySpeech(id, index, hash, texts, style, edits);
+      if (action === 'read-speech') return factory.readStorySpeech(id,index);
+      const active = studio;
+      const review = await factory.readStorySpeech(id,index);
+      if (!active || review.hash !== hash) throw Error('نسخهٔ پیش‌نمایش تغییر کرده است.');
+      const changes = [review.title+' · '+review.hash.slice(0,12)];
+      if (Array.isArray(texts)) {
+        const count = texts.filter((text,i)=>typeof text !== 'string' || text !== review.cues[i]?.text).length;
+        if (count) changes.push('عبارت‌های زیرنویس برای بازبینی '+count);
+      }
+      if (edits && typeof edits==='object' && 'clicks' in edits && Array.isArray(edits.clicks))
+        changes.push('تعداد افکت‌های تق در نسخهٔ تازه '+edits.clicks.length);
+      changes.push('نسخهٔ فعلی در تاریخچه می‌ماند.');
+      const choice = await dialog.showMessageBox(mainWindow!, {
+        type:'question', message:'اصلاحات روی یک پیش‌نمایش تازه اعمال شوند؟',
+        detail:changes.join('\n'),
+        buttons:['بازگشت','تأیید اصلاحات'], defaultId:0, cancelId:0, noLink:true,
+      });
+      if (choice.response !== 1) return null;
+      assertTrustedSender(event);
+      if (studio !== active || closing) throw Error('کتابخانه تغییر کرد.');
+      return factory.reviseStorySpeech(id,index,hash,texts,style,edits);
     }
     if (action === 'compare-captions' || action === 'prepare-preview' || action === 'preview' || action === 'approve') {
       if (!payload || typeof payload !== 'object') throw new Error('درخواست معتبر نیست.');

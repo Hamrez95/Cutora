@@ -4,7 +4,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertNoReparsePath } from './library';
 
-const names = /^(?:Shot\d{2}\.mov|Title\d{3}\.(?:mov|png|html)|Build\.lua|story\.json|preview\.mp4|OFL\.txt|cover(?:-[123])?\.png|social\.json|captions\.(?:srt|vtt))$/;
+const names = /^(?:Shot\d{2}\.mov|Title\d{3}\.(?:mov|png|html)|Build\.lua|story\.json|preview\.mp4|Tap\.wav|OFL\.txt|cover(?:-[123])?\.png|social\.json|captions\.(?:srt|vtt))$/;
 const hash = /^[a-f0-9]{64}$/;
 const sizes: Record<string, [number, number]> = {portrait:[1080,1920],landscape:[1920,1080],square:[1080,1080]};
 const fail = (): never => { throw Error('فایل‌های همراه پروژهٔ داوینچی تغییر کرده‌اند یا ناقص‌اند.'); };

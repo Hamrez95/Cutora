@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · Timed review and cut effects
+
+[Evidence](evidence/resolve-story-windows.md). PASS timed notes, Persian local suggestions, cancel and confirm, separate Resolve A2 tap and three derivative sizes. PASS 47 Vitest, 8 Python, typecheck, Vite, 20 OpenSpec. Next verify the merged aspect templates in native Resolve and listen to the mix. NOT RUN full regression, installer or live AI.
+
 ## Windows · Amber multi-cut review
 
 [Evidence](evidence/resolve-story-windows.md). PASS Windows Cutora 60 s portrait, 8 sources, 19 disjoint cuts, horizontal framing, 18 reviewed captions, real confirmation, Resolve Fusion DRP and verified MP4. Added cut list and SRT paste, repeated cuts, contrast and hidden subprocess windows. PASS typecheck, 43 focused Vitest, 20 Python, 20 strict OpenSpec checks. NOT RUN listening by ear, installer, separate reimport or multi-aspect acceptance. Next verify T08 with five synthetic sources and the remaining aspect ratios.

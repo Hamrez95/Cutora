@@ -1,5 +1,7 @@
 ## 1. Implementation and acceptance
 
+[Timed review and audio](../../evidence/resolve-story-windows.md). Partial PASS RF08/RF09/S05: timed comments, scoped Persian suggestions, approval, separate A2 effect, three decoded derivatives. Native multi-aspect timeline acceptance remains open.
+
 [Local visual story](../../evidence/tinyasr-edit-flow.md). Partial PASS Windows portrait with ten clips, three headline designs and a 60 s native delivery. Raw speech errors and creative acceptance remain open.
 
 [Motion and duration](../../evidence/tinyasr-edit-flow.md). Partial Windows worker proof for animated phrases and zoom. Native UI, mixed-language review and full export remain open.

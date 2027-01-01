@@ -57,6 +57,19 @@ local function run()
   end
   assert(tl:GetEndFrame()-start==at)
   assert(pm:SaveProject())
+  local clicks=@CLICKS@
+  if #clicks>0 then
+    assert(tl:AddTrack("audio","mono"))
+    tl:SetTrackName("audio",2,"Cutora - Tap")
+    local sound=assert(pool:ImportMedia({base.."Tap.wav"})[1],"Tap")
+    for _,frame in ipairs(clicks) do
+      local clip=assert(pool:AppendToTimeline({{mediaPoolItem=sound,startFrame=0,endFrame=5,
+        recordFrame=start+frame,trackIndex=2,mediaType=2}})[1],"Tap")
+      assert(clip:GetStart()==start+frame and clip:GetDuration()==5,"Tap timing")
+    end
+    assert(#tl:GetItemsInTrack("audio",2)==#clicks,"Tap count")
+    note("A2 "..#clicks)
+  end
   local layers=@LAYERS@
   for i,v in ipairs(layers) do
     local name,first,duration,y,track=v[1],v[2],v[3],v[4],v[5]

@@ -48,6 +48,7 @@ export function parseStorySrt(raw: string, frames: number) {
 export interface Story {
   title: string;
   fusion?: boolean;
+  clicks?: number[];
   chapters?: string[];
   covers?: string[];
   coverDesign?: number;
@@ -199,6 +200,10 @@ export function validateStories(value: unknown, count: number): Story[] {
     if (story.fusion !== undefined && (typeof story.fusion !== 'boolean' ||
         (story.fusion && (value.length !== 1 || audioSource !== undefined ||
           story.layers?.length || story.overlay || motion === 'fade' || story.style === 'clean')))) return fail();
+    const { clicks } = story;
+    if (clicks !== undefined && (!story.fusion || !Array.isArray(clicks) || clicks.length > 64 ||
+        clicks.some((frame,i)=>!Number.isInteger(frame) || frame < 0 || frame > 4495 ||
+          (i > 0 && frame < clicks[i-1]+5)))) return fail();
     const {social, grade, captionPosition} = presentation(story);
     const {chapters, covers} = story;
     for (const labels of [chapters,covers]) {
@@ -206,7 +211,7 @@ export function validateStories(value: unknown, count: number): Story[] {
           labels.some(s=>typeof s !== 'string' || !s.trim() || s.length > 40 || /[{}<>\\\x00-\x1f\u202a-\u202e]/.test(s)))) return fail();
     }
     if (story.coverDesign !== undefined && (!covers || !Number.isInteger(story.coverDesign) || story.coverDesign < 0 || story.coverDesign > 2)) return fail();
-    return {title, fusion:story.fusion, chapters, covers, coverDesign:story.coverDesign, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, speechEngine:story.speechEngine, style:story.style, smart:story.smart, shots, aspect:story.aspect};
+    return {title, fusion:story.fusion, clicks, chapters, covers, coverDesign:story.coverDesign, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, speechEngine:story.speechEngine, style:story.style, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

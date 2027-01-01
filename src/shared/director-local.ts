@@ -57,3 +57,33 @@ export function applySuggestion(draft:Story, suggestion:ReturnType<typeof sugges
   }
   return suggestion.scene ? withConcept(updated,suggestion.scene) : updated;
 }
+
+export function suggestMoment(text: string, frame: number, review: import('./studio').SpeechReview, cuts: number[] = []) {
+  if (!Number.isInteger(frame) || frame < 0 || frame >= review.frames) return;
+  const cue = review.cues.findIndex(c=>c.startMs <= frame*40 && frame*40 < c.endMs);
+  const command = text.trim().replace(/[.،!؟]+$/,'');
+  if (review.fusion && /(?:^|\s)(?:تق|کلیک|click)(?=\s|$)/i.test(command)) {
+    const clicks = review.clicks ?? [];
+    const remove = /حذف|بردار|نذار|بدون|remove/i.test(command);
+    if (/همه|تمام/.test(command)) {
+      const next = remove ? [] : cuts.slice(1);
+      return next.join(',') !== clicks.join(',') ? {clicks:next} : undefined;
+    }
+    if (remove) return clicks.some(f=>Math.abs(f-frame)<5) ? {clicks:clicks.filter(f=>Math.abs(f-frame)>=5)} : undefined;
+    if (clicks.length < 64 && frame+5 <= review.frames && !clicks.some(f=>Math.abs(f-frame)<5))
+      return {clicks:[...clicks,frame].sort((a,b)=>a-b)};
+  }
+  if (cue < 0) return;
+  const phrase = review.cues[cue].text;
+  const match = /^(?:کلمه\s+)?(.+?)\s+(?:را|رو)\s+به\s+(.+?)(?:\s+(?:تغییر بده|اصلاح کن|عوض کن|تبدیل کن))?$/.exec(command);
+  const replacement = /^(?:زیرنویس|متن)\s*[:：]\s*(.+)$/.exec(command);
+  const unquote = (word:string) => word.replace(/^[«"']|[»"']$/g,'').trim();
+  let value = replacement?.[1];
+  if (match) {
+    const word = unquote(match[1]);
+    if (!word || !unquote(match[2]) || phrase.split(word).length !== 2) return;
+    value = phrase.replace(word,()=>unquote(match[2]));
+  }
+  if (value && value.length<=80 && value!==phrase && !/[{}<>\\\x00-\x1f]/.test(value))
+    return {cue, value};
+}

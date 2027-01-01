@@ -758,6 +758,12 @@ def story_plan(inputs, spec, locked=None):
             cuts[-1]["pick"] = reason
     if spec.get("fusion") and sum(c["frames"] for c in cuts) > 4500:
         raise NeedsReview("story-footage")
+    if "clicks" in spec:
+        clicks = spec["clicks"]
+        if (not spec.get("fusion") or not isinstance(clicks, list) or len(clicks) > 64 or
+                any(type(frame) is not int or not 0 <= frame <= sum(c["frames"] for c in cuts)-5 or
+                    (i and frame < clicks[i-1]+5) for i, frame in enumerate(clicks))):
+            raise NeedsReview("story-footage")
     master = spec.get("audioSource")
     if master is not None:
         if (type(master) is not int or len(cuts) not in (2,3) or spec.get("aspect","portrait")!="portrait"
@@ -1229,6 +1235,8 @@ def render_story(inputs, plan, target, height, editable=False):
                 continue
             audio_label = "a" if master is not None else f"a{n}"
             audio = f"[{n}:a:0]asetpts=PTS-STARTPTS,aresample=48000" if cut_info["audio"] else "anullsrc=r=48000:cl=stereo"
+            if editable and spec.get("clicks"):
+                audio += ",volume=0.8"
             filters.append(audio + f",aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length}[{audio_label}]")
         if master is not None:
             filters.append("".join(pairs) + f"vstack=inputs={count}:shortest=1{speech_filter}[v]")
