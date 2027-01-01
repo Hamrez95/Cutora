@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · Amber multi-cut review
+
+[Evidence](evidence/resolve-story-windows.md). PASS Windows Cutora 60 s portrait, 8 sources, 19 disjoint cuts, horizontal framing, 18 reviewed captions, real confirmation, Resolve Fusion DRP and verified MP4. Added cut list and SRT paste, repeated cuts, contrast and hidden subprocess windows. PASS typecheck, 43 focused Vitest, 20 Python, 20 strict OpenSpec checks. NOT RUN listening by ear, installer, separate reimport or multi-aspect acceptance. Next verify T08 with five synthetic sources and the remaining aspect ratios.
+
 ## Windows · Cutora → Resolve Studio / Fusion · Amber
 
 [Evidence and commands](evidence/resolve-story-windows.md). PASS native two-clip 16 s portrait edit, TinyASR correction, approval, manual Lua console handoff, editable DRP, H.264/AAC render, restart and verification receipt. PASS focused 40 Vitest, 19 Python and typecheck. Next test five shots and three ratios for T08. NOT RUN external automation, 60 s Amber acceptance, installer or CD14.

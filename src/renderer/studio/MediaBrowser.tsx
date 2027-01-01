@@ -27,7 +27,7 @@ import type { DirectorMessage } from '../../shared/director-local';
 import { LocalDirector } from './LocalDirector';
 import { StyleSamples } from './StyleSamples';
 import { ShotChecklist } from './ShotChecklist';
-import { proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
+import { maxFusionShots, parseFusionShots, parseStorySrt, proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
@@ -406,7 +406,7 @@ export function MediaBrowser({
     } catch (error) { onError(errorText(error)); }
     finally { setConnecting(false); }
   };
-  const [review, setReview] = useState<(SpeechReview & { edited?: boolean; initialStyle?: SpeechReview["style"]; id: string; index: number; texts: string[] }) | null>(null);
+  const [review, setReview] = useState<(SpeechReview & { edited?: boolean; imported?: boolean; initialStyle?: SpeechReview["style"]; id: string; index: number; texts: string[] }) | null>(null);
   const [resolveBusy,setResolveBusy] = useState(false);
   const [copied,setCopied] = useState<string>();
   const [verified,setVerified] = useState<string>();
@@ -447,6 +447,8 @@ export function MediaBrowser({
   );
   const [reviewBusy, setReviewBusy] = useState(false);
   const speechAudio = useRef<HTMLAudioElement>(null);
+  const subtitleInput = useRef<HTMLTextAreaElement>(null);
+  const cutList = useRef<HTMLTextAreaElement>(null);
   const [listening, setListening] = useState<number>();
   const [audioUnavailable, setAudioUnavailable] = useState(false);
   const reviewUrl = review && review.id === reelBatchId && review.index === reelPreviewIndex && !audioUnavailable
@@ -470,7 +472,9 @@ export function MediaBrowser({
     if (!review || reviewBusy) return;
     setReviewBusy(true);
     try {
-      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title, coverDesign:review.coverDesign } : undefined);
+      const texts = review.imported ? review.cues.map((cue,i)=>({...cue,text:review.texts[i]})) : review.texts;
+      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, texts, review.style,
+        review.edited ? { ...review.presentation, title: review.title, coverDesign:review.coverDesign } : undefined);
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       pendingPreview.current = batch.id;
       setReelBatch(batch);
@@ -650,6 +654,20 @@ export function MediaBrowser({
         onClose={() => { if (!reviewBusy) setReview(null); }}>
         <p>{t('نام‌ها و عددها را بررسی کن. برش و صدا ثابت می‌مانند و نسخهٔ قبلی در تاریخچه می‌ماند.',
           'Check names and numbers. Cuts and audio stay unchanged. The previous preview stays in history.')}</p>
+        {review.fusion && review.cues.length > 0 && <details>
+          <summary>{t('جایگزینی زیرنویس با SRT','Replace captions from SRT')}</summary>
+          <label>{t('متن SRT را اینجا بچسبان. هر عبارت باید داخل یک نما باشد.','Paste SRT here. Each cue must fit within one shot.')}
+            <textarea dir="auto" maxLength={65536} rows={4} disabled={reviewBusy} ref={subtitleInput}/>
+          </label>
+          <button className="s-button" disabled={reviewBusy} onClick={()=>{
+            try {
+              const cues = parseStorySrt(subtitleInput.current?.value ?? '', review.frames);
+              setReview({...review, imported:true, edited:true, cues, texts:cues.map(cue=>cue.text)});
+              setListening(undefined);
+              speechAudio.current?.pause();
+            } catch(error) { onError(errorText(error)); }
+          }}>{t('اعمال زیرنویس','Apply captions')}</button>
+        </details>}
         {review.cues.length > 0 && <div className="s-speech-review">
           {review.cues.map((cue, i) => <div key={i}>
             {reviewUrl &&
@@ -786,7 +804,7 @@ export function MediaBrowser({
                 </label>
                 <small>{t('از','From')} {duration.min} {t('تا','to')} {duration.max} {t('ثانیه · مدت نماها دوباره تقسیم می‌شود.','seconds · redistributes shot lengths.')}</small>
               </div>}
-              {drafts.length === 1 && draft.shots.length >= 3 && draft.audioSource === undefined &&
+              {drafts.length === 1 && draft.shots.length >= 3 && draft.shots.length === draftSources.length && draft.audioSource === undefined &&
                 <section className="s-outline">
                   <label>{t('داستان ویدیو','Story brief')}
                     <input maxLength={300} disabled={sendingReels} value={brief}
@@ -824,7 +842,7 @@ export function MediaBrowser({
                   change(fusion ? {fusion,aspect:'portrait',motion:'push',
                     style:draft.speech?'pulse':undefined} : {fusion:undefined});
                 }}>
-                  <option value="local">{t('ویدیوی کاتورا','Cutora video')}</option>
+                  <option value="local" disabled={draft.shots.length !== draftSources.length}>{t('ویدیوی کاتورا','Cutora video')}</option>
                   <option value="resolve" disabled={!!draft.layers?.length || !!draft.overlay || draft.audioSource !== undefined}>
                     {t('داوینچی و فیوژن · کهربایی','Resolve and Fusion · Amber')}
                   </option>
@@ -841,9 +859,34 @@ export function MediaBrowser({
                 <small>{t('عمودی ۹:۱۶ · نوشته‌ها و موشن روی لایه‌های جدا · اجرای نهایی در داوینچی','Portrait 9:16 · separate motion and title layers · finish in Resolve')}</small>
                 <details>
                   <summary>{t('ترتیب نماها و تیتر هر نما','Shot order and headings')}</summary>
-                  {draft.shots.map((shot,j)=><div key={shot.source} className="cd-row">
+                  <details>
+                    <summary>{t('چسباندن فهرست برش‌ها','Paste cut list')}</summary>
+                    <label>{t('هر سطر با تب جدا شود. نام فایل، شروع و مدت به ثانیه، کادر از صفر تا صد، تیتر اختیاری',
+                      'Tab-separated rows. File, start and duration in seconds, framing 0–100, optional heading')}
+                      <textarea dir="ltr" rows={5} ref={cutList} maxLength={8192}
+                        placeholder={draftSources[0]?.fileName+'\t0\t4\t50'}/>
+                    </label>
+                    <button className="s-button" onClick={()=>{
+                      try { change({shots:parseFusionShots(cutList.current?.value ?? '',draftSources)}); }
+                      catch(error) { onError(errorText(error)); }
+                    }}>{t('اعمال برش‌ها','Apply cuts')}</button>
+                  </details>
+                  <small>{t('برای هر برش از یک فایل، زمان شروع و مدت جداگانه در تنظیمات برش وارد کن.',
+                    'Set separate, non-overlapping ranges for each cut in the trim settings.')}</small>
+                  {draft.shots.map((shot,j)=><div key={j} className="cd-row">
                     <bdi>{draftSources[shot.source]?.fileName}</bdi>
-                    <input aria-label={t('تیتر نما','Shot heading')+' '+number(j+1)} maxLength={80} value={shot.text}
+                    <button type="button" className="s-button" disabled={draft.shots.length >= maxFusionShots}
+                      onClick={()=>{
+                        const shots = [...draft.shots];
+                        const start = shot.offset ?? 0;
+                        const length = shot.seconds ?? 4;
+                        shots[j] = {...shot,offset:start,seconds:length};
+                        shots.splice(j+1,0,{...shot,text:'',offset:Math.round((start+length)*25)/25,seconds:2});
+                        change({shots});
+                      }}>{t('برش دیگر','Another cut')}</button>
+                    {draft.shots.filter(s=>s.source===shot.source).length>1 && <button className="s-button"
+                      onClick={()=>change({shots:draft.shots.filter((_,k)=>k!==j)})}>{t('حذف نما','Remove shot')}</button>}
+                    <input placeholder={t('تیتر نما','Shot heading')} aria-label={t('تیتر نما','Shot heading')+' '+number(j+1)} maxLength={80} value={shot.text}
                       onChange={event=>change({shots:draft.shots.map((s,k)=>j===k?{...s,text:event.target.value}:s)})}/>
                     {j>0 && <button className="s-button" onClick={()=>{
                       const shots=[...draft.shots];
@@ -945,8 +988,12 @@ export function MediaBrowser({
 
               {draft.shots.map((shot, j) => {
                 const warning = shotWarning(shot, draftSources[shot.source]?.duration);
-                return <div key={shot.source} className="s-story-shot">
+                return <div key={j} className="s-story-shot">
                   <strong><bdi>{draftSources[shot.source]?.fileName}</bdi></strong>
+                  {draft.fusion && <label>{t('کادر افقی','Horizontal framing')}
+                    <input type="range" min={0} max={1} step={.001} value={shot.focus ?? .5}
+                      onChange={event=>change({shots:draft.shots.map((s,k)=>j===k?{...s,focus:event.target.valueAsNumber}:s)})}/>
+                  </label>}
                   {draft.audioSource!==undefined && <label>{t('کانون عمودی قاب','Vertical crop focus')}
                     <input type="range" min="0" max="1" step="0.01" value={shot.focus??.5}
                       onChange={e=>change({shots:draft.shots.map((v,k)=>k===j?{...v,focus:Number(e.target.value)}:v)})}/>

@@ -66,6 +66,22 @@ describe('Reel Factory history', () => {
     expect(await response.text()).toBe('345');
   });
 
+  it('refuses pasted subtitles across cuts or on a silent cut before starting a revision', async () => {
+    const dir = path.join(root, 'batches', id);
+    await legacy(dir);
+    const factory = new ReelFactory(root, 'ffmpeg');
+    const story = JSON.stringify({kind:'story-v1',plan:{spec:{fusion:true,title:'داستان',color:'natural',speech:true},
+      cuts:[{frames:50,audio:true},{frames:50,audio:false}],speech:{0:[[0,1000,'سلام']]}}});
+    const hash = createHash('sha256').update(story).digest('hex');
+    await writeFile(path.join(dir,'project-01.json'),story);
+    await writeFile(path.join(dir,'status.json'),JSON.stringify({id,items:[
+      {state:'preview-ready',engine:'local-story',fusion:true,hasSpeech:true,storyHash:hash}
+    ]}));
+    for (const startMs of [1800,2100])
+      await expect(factory.reviseStorySpeech(id,0,hash,[{startMs,endMs:2600,text:'سلام'}])).rejects.toThrow('نمای دارای صدا');
+    await expect(factory.reviseStorySpeech(id,0,hash,[{startMs:0,endMs:400,text:'<b>'}])).rejects.toThrow('زیرنویس');
+  });
+
   it('requires reviewed speech and refuses changed Resolve commands or story timing', async () => {
     const dir = path.join(root, 'batches', id);
     await legacy(dir);

@@ -37,3 +37,24 @@ $env:OPENSPEC_TELEMETRY='0'
 & A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
 git diff --check
 ```
+
+## Windows · 60 s multi-cut Amber production
+
+PASS original Electron UI in an isolated local profile. Eight verified working copies matched camera originals by SHA-256. Selected footage, Amber, 19 non-overlapping ranges, horizontal framing, six headings and TinyASR, revised the last shot and applied timed SRT in the review dialog. 1500 frames at 25 fps. Selected a frame near the end for the cover. Two earlier short previews were left unapproved. No media or identifiers are included here. No uploads.
+
+PASS direct-source local Whisper and TinyASR comparison, plus comparison of all 19 preview audio ranges to camera PCM at 16 kHz. The preview had zero measured lag and minimum normalized correlation 0.999. Corrected obvious recognition errors and omitted uncertain fragments. NOT RUN direct human listening. Word-level accuracy remains unverified. Windows console flashes observed during initial renders. Added CREATE_NO_WINDOW for local probes and media subprocesses. The revised worker ran in the local UI. The last CSS changes need visual verification.
+
+PASS focused 43 Vitest and 20 Python tests. The new fixture initially failed typecheck on an incomplete media mock. Fixed the fixture and reran typecheck and focused tests. Added synthetic repeated-cut, overlap, framing, SRT timing and silent-shot rejection cases. T07 and T08 multi-aspect acceptance remain open.
+
+```powershell
+npm.cmd run typecheck
+node node_modules/vitest/vitest.mjs run tests/quick-production-ui.test.tsx tests/reel-factory-history.test.ts tests/director-session.test.ts tests/edit-style.test.ts tests/reel-story.test.ts
+# Use the isolated RF and FFmpeg setup above.
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_chatgpt.py
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_single_story.py
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+git diff --check
+```
+
+PASS native Windows confirmation for the reviewed edit. Cutora generated the package, the copied command ran in Resolve Studio 21.1.2.10 via its internal Lua console, and the DRP and video were saved. V1 19, V2 1, V3 6, V4 18. Cutora verification decoded the output and recorded both SHA-256 digests. FFprobe confirmed 1080×1920 H.264 at 25 fps, 1500 frames, 60.000 seconds and AAC. Final camera PCM comparison also showed zero measured lag across 19 ranges, minimum correlation 0.999. All original and working-copy hashes matched after export. The delivery copy includes all 44 linked MOV files, HTML, subtitle sources and cover. NOT RUN separate DRP reimport, installer, full regression or horizontal/square exports.
