@@ -712,9 +712,12 @@ export function MediaBrowser({
           setBatchExpanded(false);
           setReelPreviewIndex(null);
         }}>{t('انتخاب ویدئو و شروع تدوین','Select video and start editing')}</button> :
-          <button className="s-button s-primary" disabled={loading || sendingReels || !pickedVideos.length} onClick={()=>startStory(false)}>
+          <button className="s-button s-primary" disabled={loading || sendingReels || !pickedVideos.length} onClick={()=>onEdit(pickedVideos,[])}>
             {t('شروع تولید محتوا','Start creating content')}
           </button>}
+        {!historyOpen && !savedDrafts && !(batchExpanded && reelBatch) &&
+          <button className="s-button" disabled={loading || sendingReels || !pickedVideos.length}
+            onClick={()=>startStory(false)}>{t('پیش‌نمایش سریع محلی','Local quick preview')}</button>}
 
         {reelBatch && <button className="s-button" aria-pressed={batchExpanded} onClick={()=>{
           if (reelBatch.items.length===1 && reelPreviewIndex===null) pendingPreview.current=reelBatch.id;
