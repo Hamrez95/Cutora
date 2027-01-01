@@ -2,6 +2,7 @@
 
 - [x] Amber portrait slice, two synthetic clips on Windows, local speech review, native approval, manual console handoff, Fusion edit, DRP, render and receipt. [Evidence](../../evidence/resolve-story-windows.md). T07/T08 remain open.
 
+- [x] Windows 60 s portrait Amber production, disjoint source cuts, timed review, native confirmation and editable Fusion render. [Evidence](../../evidence/resolve-story-windows.md).
 - [ ] 1.1 T07: fresh read-only Resolve capability probe; document edition, version and supported API/adapter or fallback.
 - [ ] 1.2 T08: five synthetic clips, editable project, horizontal/vertical/square render, audio and final manifest.
 - [ ] 1.3 Local production: verify stable workflow and export metadata; no social automation, publishing, or private uploader.
