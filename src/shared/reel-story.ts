@@ -197,7 +197,7 @@ export function validateStories(value: unknown, count: number): Story[] {
     if (audioSource!==undefined && (shots.length<2 || shots.length>3 || (story.aspect??'portrait')!=='portrait' ||
         !shots.some(s=>s.source===audioSource))) return fail();
     if (story.fusion !== undefined && (typeof story.fusion !== 'boolean' ||
-        (story.fusion && (value.length !== 1 || (story.aspect ?? 'portrait') !== 'portrait' || audioSource !== undefined ||
+        (story.fusion && (value.length !== 1 || audioSource !== undefined ||
           story.layers?.length || story.overlay || motion === 'fade' || story.style === 'clean')))) return fail();
     const {social, grade, captionPosition} = presentation(story);
     const {chapters, covers} = story;

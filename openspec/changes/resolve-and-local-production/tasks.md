@@ -18,3 +18,5 @@
 
 ## D12 · Direct production bridge
 - [ ] T07/T08-C Use the separate project skill to produce a real reviewed local job without Electron (synthetic first, specific authorized creator material only afterward). Compare actual time-to-usable-output, editable manifest, no original changes, preview/approval, subtitles, cover and delivery. Feed nonprivate improvements into existing tasks. Skill/runbook authored; actual Windows editing job remains open.
+
+Partial implementation after #104: [aspect and linked-asset inventory evidence](../../evidence/resolve-aspects-linux.md). Landscape/square/portrait contracts and offline preview/package checks are implemented; independent native Resolve round-trip and human review remain open.

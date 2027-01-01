@@ -97,14 +97,16 @@ it('accepts only a full shot permutation and three safe cover designs', () => {
   expect(()=>validateStories([{...story,covers:proposal.covers,coverDesign:3}],4)).toThrow();
 });
 
-it('limits the Amber workflow to a portrait edit and preserves explicit starts and grades', () => {
+it('supports Amber aspects while preserving explicit starts and grades', () => {
   const draft = proposeStories(files, false, true)[0];
   const story = {...draft, fusion:true, motion:'push' as const,
     shots:draft.shots.map(s=>({...s,offset:1})), color:'warm' as const};
   const shots = storyDuration(story, files.map(()=>({duration:20})))!.resize(60)!;
   expect(validateStories([{...story,shots}],4)[0]).toMatchObject({fusion:true,color:'warm',shots});
   expect(shots.map(s=>s.seconds)).toEqual([15,15,15,15]);
-  for (const invalid of [{fusion:1},{aspect:'square'},{audioSource:0},{motion:'fade'}])
+  for (const aspect of ['portrait','landscape','square'] as const)
+    expect(validateStories([{...story,shots,aspect}],4)[0].aspect).toBe(aspect);
+  for (const invalid of [{fusion:1},{aspect:'invalid'},{audioSource:0},{motion:'fade'}])
     expect(()=>validateStories([{...story,...invalid}],4)).toThrow();
 });
 
