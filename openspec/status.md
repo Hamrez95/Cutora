@@ -1,5 +1,9 @@
 # Cutora: current implementation and handoff
 
+## Windows · Cutora → Resolve Studio / Fusion · Amber
+
+[Evidence and commands](evidence/resolve-story-windows.md). PASS native two-clip 16 s portrait edit, TinyASR correction, approval, manual Lua console handoff, editable DRP, H.264/AAC render, restart and verification receipt. PASS focused 40 Vitest, 19 Python and typecheck. Next test five shots and three ratios for T08. NOT RUN external automation, 60 s Amber acceptance, installer or CD14.
+
 ## Windows · local visual story and covers on #101
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS original Electron, local Qwen visual suggestion, 10 clips, editable order, chapters and cover titles, 60 s portrait, reviewed revision and native export. PASS 37 focused tests, 17 Python tests, typecheck, 20 OpenSpec checks, full decode, PCM and SHA. Raw ASR contains errors. Next improve speech review, chapter timing and cover frame selection. NOT RUN generative image synthesis, full RF10-C, CD14 or installer.

@@ -23,6 +23,7 @@ const api: CutoraApi = {
   revealProduction: (id) => ipcRenderer.invoke('cutora:production', 'reveal', { id }),
   openProductionResolve: () => ipcRenderer.invoke('cutora:production', 'open-resolve'),
   copyProductionDirectorRequest: (id,version) => ipcRenderer.invoke('cutora:production','copy-director-request',{id,version}),
+  resolveProject: (id,index,action) => ipcRenderer.invoke('cutora:reel-factory','resolve-project',{id,index,action}),
   openStoryDelivery: (id, index) => ipcRenderer.invoke('cutora:reel-factory', 'open-delivery', {id, index}),
   tinyAsrInstalled: () => ipcRenderer.invoke('cutora:reel-factory', 'tinyasr-installed'),
   checkDirector: () => ipcRenderer.invoke('cutora:reel-factory', 'director-check'),

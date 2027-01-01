@@ -239,3 +239,29 @@ it('shows the exact delivery folder only when the selected preview has been deli
   expect(openStoryDelivery).toHaveBeenCalledWith('batch',0);
   expect(approve).toHaveBeenCalledTimes(1);
 },10000);
+
+it('selects Amber without a render and keeps Resolve actions beside the preview', async()=>{
+  const batch: ReelBatch = {id:'batch',items:[{...ready.items[0],fusion:true,state:'resolve-ready'}]};
+  const resolveProject = vi.fn(async()=>{});
+  Object.assign(window.cutora,{reelFactoryStatus:async()=>batch, resolveProject});
+  send.mockResolvedValueOnce(batch);
+  await wait(()=>button('Start creating content'));
+  await click(button('Start creating content'));
+  await wait(()=>document.querySelector('[aria-label="Select first.mp4"]'));
+  await click(document.querySelector<HTMLElement>('[aria-label="Edit first.mp4"]'));
+  const dialog = document.querySelector('dialog[open]')!;
+  const select = dialog.querySelector<HTMLOptionElement>('option[value=resolve]')!.closest('select')!;
+  await act(async()=>{
+    select.value='resolve';
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  expect(send).not.toHaveBeenCalled();
+  await click(button('Build preview',dialog));
+  await wait(()=>button('Copy Resolve command'));
+  expect(send.mock.calls[0][3][0]).toMatchObject({fusion:true,motion:'push',aspect:'portrait'});
+  await click(button('View preview'));
+  await wait(()=>document.querySelector('.s-reel-inline-preview .s-resolve-actions'));
+  await click(button('Copy Resolve command'));
+  expect(resolveProject).toHaveBeenCalledWith('batch',0,'copy');
+  expect(approve).not.toHaveBeenCalled();
+});

@@ -1,6 +1,6 @@
 import { proposeLocalStory } from './local-vision';
 import { runAnalysisTool } from './media-analysis';
-import { getMediaToolsStatus } from './media-tools';
+import { getMediaToolsStatus, probeMediaFile } from './media-tools';
 import { publishPartial } from './publish-partial';
 import { localMessages } from '../shared/director-local';
 import { storyStyles } from '../shared/studio';
@@ -360,14 +360,75 @@ export class ReelFactory {
     return { files, stories, messages: localMessages(manifest.messages, stories.length) };
   }
 
+  async resolveProject(id: unknown, index: unknown, action: unknown) {
+    const item = await this.item(id,index);
+    const row = item.batch.items[item.index];
+    const fail = () => { throw Error('پروژه یا خروجی داوینچی هنوز آماده نیست یا تغییر کرده است.'); };
+    if (row.state !== 'resolve-ready' || row.engine !== 'local-story' || !row.fusion ||
+        !row.resolveFrames || !Number.isInteger(row.resolveFrames) || row.resolveFrames > 4500) return fail();
+    const folder = path.join(item.dir,'deliverable-'+String(item.index+1).padStart(2,'0'));
+    const verify = async (name: string) => {
+      const file = path.join(folder,name);
+      await assertNoReparsePath(file);
+      const info = await lstat(file);
+      if (!info.isFile() || info.nlink !== 1 || !info.size) return fail();
+      return file;
+    };
+    const script = await verify('Build.lua');
+    if ((await lstat(script)).size > 128*1024 ||
+        createHash('sha256').update(await readFile(script)).digest('hex') !== row.resolveScriptHash) return fail();
+    const story = await verify('story.json');
+    if ((await lstat(story)).size > 4*1024*1024) return fail();
+    const bytes = await readFile(story);
+    if (createHash('sha256').update(bytes).digest('hex') !== row.storyHash) return fail();
+    const { review } = await this.storyReview(id,index);
+    if (review.hash !== row.storyHash || !review.fusion || review.frames !== row.resolveFrames) return fail();
+    if (action === 'copy') return 'dofile(' + JSON.stringify(script.replaceAll('\\','/')) + ')';
+    if (action !== 'verify') return fail();
+    const project = await verify('Project.drp');
+    const file = await verify('Resolve.mp4');
+    const header = Buffer.alloc(4);
+    const handle = await open(project,'r');
+    try { await handle.read(header); } finally { await handle.close(); }
+    if (!header.equals(Buffer.from([80,75,3,4]))) return fail();
+    const media = await probeMediaFile(file,this.ffmpegPath);
+    if (!media.streams.some(s=>s.type==='video' && s.width===1080 && s.height===1920) ||
+        !media.streams.some(s=>s.type==='audio') || media.durationSeconds === null ||
+        Math.abs(media.durationSeconds-row.resolveFrames/25) > 0.09) return fail();
+    const {ffmpegPath} = await getMediaToolsStatus(this.ffmpegPath);
+    if (!ffmpegPath) return fail();
+    await runAnalysisTool(ffmpegPath,['-v','error','-xerror','-i',file,'-map','0:v:0','-map','0:a:0','-f','null','-'],
+      AbortSignal.timeout(180_000));
+    const digest = async (asset: string) => {
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(asset)) hash.update(chunk);
+      return hash.digest('hex');
+    };
+    const receipt = JSON.stringify({
+      schema: 1, batch: item.batch.id, index: item.index, storyHash: review.hash,
+      preset: 'amber-portrait', frames: review.frames, fps: 25,
+      project: {file:'Project.drp', sha256:await digest(project)},
+      video: {file:'Resolve.mp4', sha256:await digest(file)},
+    }, null, 2);
+    const target = path.join(folder, 'verified.json');
+    try {
+      await writeFile(target, receipt, {flag:'wx'});
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      await verify('verified.json');
+      if ((await lstat(target)).size > 4096 || await readFile(target,'utf8') !== receipt) return fail();
+    }
+    return folder;
+  }
+
   async deliveryFolder(payload: unknown) {
     if (!payload || typeof payload !== 'object' || Object.keys(payload).length !== 2 ||
         !('id' in payload) || !('index' in payload)) throw Error('شناسهٔ خروجی معتبر نیست.');
     const {dir, index, batch} = await this.item(payload.id, payload.index);
-    if (batch.items[index].state !== 'delivered' || batch.items[index].engine !== 'local-story')
+    if (!['delivered','resolve-ready'].includes(batch.items[index].state) || batch.items[index].engine !== 'local-story')
       throw Error('خروجی نهایی آماده نیست.');
     const folder = path.join(dir, 'deliverable-' + String(index + 1).padStart(2, '0'));
-    const file = path.join(folder, 'reel.mp4');
+    const file = path.join(folder, batch.items[index].state === 'resolve-ready' ? 'Build.lua' : 'reel.mp4');
     await assertNoReparsePath(file);
     const info = await lstat(file);
     if (!info.isFile() || info.nlink !== 1 || !info.size) throw Error('ویدیوی نهایی در دسترس نیست.');
@@ -376,7 +437,7 @@ export class ReelFactory {
 
   async preview(id: unknown, index: unknown, style?: unknown) {
     const item = await this.item(id, index);
-    if (!['preview-ready', 'finalizing', 'delivered'].includes(item.batch.items[item.index].state)) {
+    if (!['preview-ready', 'finalizing', 'resolve-ready', 'delivered'].includes(item.batch.items[item.index].state)) {
       throw new Error('پیش‌نمایش آماده نیست.');
     }
     const variant = style === undefined || style === 'clean' ? style : reelCaptionStyle(style);
@@ -451,6 +512,8 @@ export class ReelFactory {
       return this.launch(runtime, item.dir, undefined, item.batch.id,
         'export-comparison', String(item.index + 1), key, hash);
     }
+    const row = item.batch.items[item.index];
+    if (row.fusion && row.hasSpeech && !row.reviewed) throw Error('ابتدا زیرنویس را بازبینی کن.');
     if (item.batch.items[item.index].state !== 'preview-ready') throw new Error('پیش‌نمایش آمادهٔ تأیید نیست.');
     const runtime = await this.runtime();
     if (!stillActive()) throw Error('پیش‌نمایش دیگر فعال نیست.');
@@ -461,7 +524,7 @@ export class ReelFactory {
     const item = await this.item(id, index);
     const row = item.batch.items[item.index];
     const fail = () => { throw Error('متن یا زمان‌بندی این پیش‌نمایش قابل تأیید نیست.'); };
-    if (row.engine !== 'local-story' || !['preview-ready', 'delivered'].includes(row.state)) return fail();
+    if (row.engine !== 'local-story' || !['preview-ready', 'delivered', 'resolve-ready'].includes(row.state)) return fail();
     const file = path.join(item.dir, 'project-' + String(item.index + 1).padStart(2, '0') + '.json');
     await assertNoReparsePath(file);
     const details = await lstat(file);
@@ -487,7 +550,7 @@ export class ReelFactory {
     }
     if ((plan.spec.speech && !cues.length) || cues.length > 1024) return fail();
     const review: SpeechReview = {
-      covers:plan.spec.covers, coverDesign:plan.spec.coverDesign,
+      fusion:plan.spec.fusion, covers:plan.spec.covers, coverDesign:plan.spec.coverDesign,
       hash, cues, frames: plan.spec.audioSource === undefined ? offset / 40 : plan.cuts[0].frames, title: plan.spec.title, presentation: presentation(plan.spec),
       style: plan.spec.speech ? plan.spec.style ?? 'standard' : undefined,
     };
@@ -580,7 +643,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '556a79da28a3dc549eed547531222693def00e8d45df348c6e0920845b926e59') {
+          '6938067141c7b9f00b0ac435ec5a6f7c45c6af2ab27f129acbf20cb808b2473b') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

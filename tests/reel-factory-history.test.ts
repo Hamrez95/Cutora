@@ -66,6 +66,37 @@ describe('Reel Factory history', () => {
     expect(await response.text()).toBe('345');
   });
 
+  it('requires reviewed speech and refuses changed Resolve commands or story timing', async () => {
+    const dir = path.join(root, 'batches', id);
+    await legacy(dir);
+    const factory = new ReelFactory(root, 'ffmpeg');
+    const status = path.join(dir, 'status.json');
+    const row = {state:'preview-ready', engine:'local-story', fusion:true, hasSpeech:true};
+    await writeFile(status, JSON.stringify({id, items:[row]}));
+    await expect(factory.approve(id,0)).rejects.toThrow('بازبینی');
+    const folder = path.join(dir,'deliverable-01');
+    await mkdir(folder);
+    const script = 'return true';
+    const story = JSON.stringify({kind:'story-v1',plan:{spec:{fusion:true,title:'داستان',color:'natural'},
+      cuts:[{frames:75}]}});
+    const digest = (data:string) => createHash('sha256').update(data).digest('hex');
+    const approved = {...row, hasSpeech:false, state:'resolve-ready', resolveFrames:75,
+      resolveScriptHash:digest(script), storyHash:digest(story)};
+    await writeFile(status, JSON.stringify({id, items:[approved]}));
+    await writeFile(path.join(dir,'project-01.json'),story);
+    await writeFile(path.join(folder,'story.json'),story);
+    await writeFile(path.join(folder,'Build.lua'),script);
+    expect(await factory.resolveProject(id,0,'copy')).toBe('dofile(' +
+      JSON.stringify(path.join(folder,'Build.lua').replaceAll('\\','/')) + ')');
+    await expect(factory.resolveProject(id,0,'verify')).rejects.toThrow();
+    await expect(factory.resolveProject(id,0,'../')).rejects.toThrow();
+    await writeFile(status, JSON.stringify({id, items:[{...approved,resolveFrames:76}]}));
+    await expect(factory.resolveProject(id,0,'copy')).rejects.toThrow();
+    await writeFile(status, JSON.stringify({id, items:[approved]}));
+    await writeFile(path.join(folder,'Build.lua'),script+'\n');
+    await expect(factory.resolveProject(id,0,'copy')).rejects.toThrow();
+  });
+
   it('only accepts renderer and upstream-supported caption styles', () => {
     expect(reelCaptionStyle(undefined)).toBe('default');
     for (const style of ['plain', 'color', 'fill']) expect(reelCaptionStyle(style)).toBe(style);

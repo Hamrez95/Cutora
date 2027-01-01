@@ -4,6 +4,7 @@ import { storyStyles, type StoryStyle, type FolderMedia } from './studio';
 
 export interface Story {
   title: string;
+  fusion?: boolean;
   chapters?: string[];
   covers?: string[];
   coverDesign?: number;
@@ -133,6 +134,9 @@ export function validateStories(value: unknown, count: number): Story[] {
     const {audioSource}=story;
     if (audioSource!==undefined && (shots.length<2 || shots.length>3 || (story.aspect??'portrait')!=='portrait' ||
         !shots.some(s=>s.source===audioSource))) return fail();
+    if (story.fusion !== undefined && (typeof story.fusion !== 'boolean' ||
+        (story.fusion && ((story.aspect ?? 'portrait') !== 'portrait' || audioSource !== undefined ||
+          story.layers?.length || story.overlay || motion === 'fade' || story.style === 'clean')))) return fail();
     const {social, grade, captionPosition} = presentation(story);
     const {chapters, covers} = story;
     for (const labels of [chapters,covers]) {
@@ -140,7 +144,7 @@ export function validateStories(value: unknown, count: number): Story[] {
           labels.some(s=>typeof s !== 'string' || !s.trim() || s.length > 40 || /[{}<>\\\x00-\x1f\u202a-\u202e]/.test(s)))) return fail();
     }
     if (story.coverDesign !== undefined && (!covers || !Number.isInteger(story.coverDesign) || story.coverDesign < 0 || story.coverDesign > 2)) return fail();
-    return {title, chapters, covers, coverDesign:story.coverDesign, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, speechEngine:story.speechEngine, style:story.style, smart:story.smart, shots, aspect:story.aspect};
+    return {title, fusion:story.fusion, chapters, covers, coverDesign:story.coverDesign, pace, color, motion, captions, social, grade, captionPosition, audioSource, layers:story.layers?.map(validateOverlay), overlay:story.overlay === undefined ? undefined : validateOverlay(story.overlay), speech:story.speech, speechEngine:story.speechEngine, style:story.style, smart:story.smart, shots, aspect:story.aspect};
   });
   if (used.size !== count * (value.length === 1 ? 1 : 2)) return fail();
   return result;

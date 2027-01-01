@@ -355,6 +355,19 @@ function installIpcHandlers(): void {
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
     }
+    if (action === 'resolve-project') {
+      if (!payload || typeof payload !== 'object' || Object.keys(payload).length !== 3 ||
+          !('id' in payload) || !('index' in payload) || !('action' in payload) ||
+          (payload.action !== 'copy' && payload.action !== 'verify')) throw Error('درخواست داوینچی معتبر نیست.');
+      const active = studio;
+      if (!active) throw Error('کتابخانه در دسترس نیست.');
+      const result = await factory.resolveProject(payload.id,payload.index,payload.action);
+      assertTrustedSender(event);
+      if (active !== studio || closing) throw Error('کتابخانه تغییر کرد.');
+      if (payload.action === 'copy') clipboard.writeText(result);
+      else if (await shell.openPath(result)) throw Error('پوشهٔ خروجی باز نشد.');
+      return;
+    }
     if (action === 'open-delivery') {
       const delivery = await factory.deliveryFolder(payload);
       assertTrustedSender(event);
@@ -452,12 +465,14 @@ function installIpcHandlers(): void {
       const approval = entry.approval;
       approval.take(id, index, style, hash);
       const fa = locale !== 'en';
+      const fusion = (await factory.status(id)).items[Number(index)]?.fusion;
       const choice = await dialog.showMessageBox(mainWindow!, {
         type: 'question',
         detail: [approval.destination, approval.version.slice(0, 12), style === undefined ? (fa ? 'پیش‌نمایش انتخاب‌شده' : 'Selected preview') :
           (fa ? ({ clean: 'بدون زیرنویس با صدای اصلی', plain: 'عبارتی', color: 'تغییر رنگ کلمه', fill: 'پرشدن کلمه' } as Record<string, string>)[String(style)] : String(style))].join('\n'),
-        message: fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
-        buttons: fa ? ['بازگشت', 'تأیید و رندر'] : ['Back', 'Approve and render'],
+        message: fusion ? (fa ? 'از همین نسخه بستهٔ داوینچی ساخته شود؟' : 'Build the Resolve package from this version?')
+          : fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
+        buttons: fa ? ['بازگشت', fusion ? 'ساخت بسته' : 'تأیید و رندر'] : ['Back', 'Approve and render'],
         defaultId: 0, cancelId: 0, noLink: true,
       });
       if (choice.response !== 1) { approval.cancel(); return false; }

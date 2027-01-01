@@ -1764,6 +1764,7 @@
   border-top: 1px solid var(--s-line);
 }
 
+.s-reel-inline-preview > .s-resolve-actions { flex: 1 0 100%; }
 .s-reel-inline-preview video {
   display: block;
   width: 100%;
