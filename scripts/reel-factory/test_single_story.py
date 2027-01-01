@@ -51,6 +51,25 @@ class SingleStoryTest(unittest.TestCase):
             self.assertEqual(probe(dest / 'cover.png')['width'], 1080)
             self.assertEqual(json.loads((dest / 'social.json').read_text(encoding='utf8'))['coverFrame'], 42)
 
+    def test_amber_repeated_source_uses_disjoint_frames_and_distinct_framing(self):
+        with tempfile.TemporaryDirectory(prefix='cutora-amber-cuts-') as tmp:
+            batch = Path(tmp).resolve()
+            source = batch / 'wide.mp4'
+            ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=4',
+                   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', source)
+            inputs = [dict(file=str(source), sha256=w.digest_file(source), bytes=source.stat().st_size)]
+            shots = [dict(source=0, part='all', text='', offset=n*2, seconds=2, focus=n) for n in (1, 0)]
+            spec = dict(title='داستان', aspect='portrait', pace='normal', color='natural', motion='push',
+                        captions=False, fusion=True, shots=shots)
+            plan = w.story_plan(inputs, spec)
+            self.assertEqual([(s['start'],s['focus']) for s in plan['cuts']], [(2,1),(0,0)])
+            target = batch / 'preview.mp4'
+            w.render_story(inputs, plan, target, 640)
+            self.assertEqual(probe(target)['nb_read_frames'], '100')
+            shots[1]['offset'] = .04
+            with self.assertRaises(w.NeedsReview):
+                w.story_plan(inputs, spec)
+
     def test_preview_then_explicit_final_for_audio_and_silent_sources(self):
         with tempfile.TemporaryDirectory(prefix='cutora-single-story-') as tmp:
             for sound, graded in ((True, False), (False, False), (True, True)):

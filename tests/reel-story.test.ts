@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { checkedProposal } from '../src/shared/story-proposal';
 import type { FolderMedia } from '../src/shared/studio';
-import { proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
+import { parseStorySrt, parseFusionShots, proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
 
 const tags = ['خرید کاشی','کاشی‌کاری'];
 const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
@@ -106,4 +106,26 @@ it('limits the Amber workflow to a portrait edit and preserves explicit starts a
   expect(shots.map(s=>s.seconds)).toEqual([15,15,15,15]);
   for (const invalid of [{fusion:1},{aspect:'square'},{audioSource:0},{motion:'fade'}])
     expect(()=>validateStories([{...story,...invalid}],4)).toThrow();
+});
+
+it('accepts separated Amber cuts with horizontal crop and refuses overlap or unselected sources', () => {
+  const files = [{fileName:'clip.mp4',duration:10}];
+  const rows = 'clip.mp4\t5\t2\t20\tپایان\nclip.mp4\t0\t5\t80';
+  const shots = parseFusionShots(rows,files);
+  expect(shots.map(s=>[s.source,s.offset,s.seconds,s.focus])).toEqual([[0,5,2,.2],[0,0,5,.8]]);
+  const story = {...proposeStories([{...files[0],labels:[]} as unknown as FolderMedia],false,true)[0],fusion:true,shots};
+  const duration = storyDuration(story,files)!;
+  expect(duration.max).toBe(10);
+  expect(duration.resize(10)?.map(s=>s.seconds)).toEqual([5,5]);
+  expect(()=>parseFusionShots(rows.replace('\t0\t5','\t0\t5.04'),files)).toThrow();
+  expect(()=>parseFusionShots(rows.replace('clip.mp4','../clip.mp4'),files)).toThrow();
+  expect(()=>parseFusionShots(rows.replace('\t20','\t101'),files)).toThrow();
+});
+
+it('validates pasted Persian SRT times and rejects overlapping and unsafe captions',()=>{
+  const raw = '1\r\n00:00:00,320 --> 00:00:01,120\r\nما می‌خوایم\r\n\r\n2\r\n00:00:01,120 --> 00:00:02,000\r\nخرید کنیم';
+  expect(parseStorySrt(raw,50)[0]).toEqual({startMs:320,endMs:1120,text:'ما می‌خوایم'});
+  expect(()=>parseStorySrt(raw,49)).toThrow();
+  expect(()=>parseStorySrt(raw.replace('01,120 -->','01,080 -->'),50)).toThrow();
+  expect(()=>parseStorySrt(raw.replace('خرید','<b>'),50)).toThrow();
 });

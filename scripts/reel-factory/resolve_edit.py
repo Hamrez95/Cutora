@@ -52,9 +52,10 @@ def design(text, font):
 <style>@font-face{{font-family:Vazir;src:url(data:font/woff2;base64,{font})}}
 html,body{{margin:0;width:1080px;height:1920px}}body{{display:grid;place-items:center}}
 section{{width:86%;text-align:center;font:{size}px/1.55 Vazir,sans-serif;color:#fffbf1;
+-webkit-text-stroke:3px #1a1715;paint-order:stroke fill;
 text-shadow:0 4px 14px #161419c0,0 1px 4px #141315;overflow-wrap:anywhere}}
 b{{font-weight:inherit;display:inline-block;color:#241814;background:#ffc46c;border-radius:18px;
-padding:0 18px;text-shadow:none}}</style><body><section>{body}</section></body></html>"""
+padding:0 18px;text-shadow:none;-webkit-text-stroke:0}}</style><body><section>{body}</section></body></html>"""
 
 
 def artwork(plan, directory, package):
@@ -107,7 +108,7 @@ def compose_preview(plan, video):
         subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", current, "-map", "0:a",
                                 "-c:a", "copy", "-c:v", "libx264", "-preset", "veryfast",
                                 "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)],
-                       timeout=300, check=True)
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=300, check=True)
         os.replace(output, video)
 
 
@@ -126,7 +127,7 @@ def build_package(plan, inputs, directory, render):
     for name, start, length, y, track in layers:
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-n", "-loop", "1", "-framerate", "25",
                         "-i", str(directory/(name+".png")), "-frames:v", str(length), "-c:v", "qtrle",
-                        "-pix_fmt", "argb", str(directory/(name+".mov"))], check=True, timeout=60)
+                        "-pix_fmt", "argb", str(directory/(name+".mov"))], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=60)
     license_file = Path(__file__).with_name("OFL.txt")
     if not license_file.exists():
         license_file = Path(__file__).resolve().parents[2] / "src/renderer/assets/fonts/OFL.txt"

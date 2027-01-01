@@ -119,7 +119,7 @@ export interface StudioApi {
   reopenStory(id: string): Promise<{ files: FolderMedia[]; stories: import('./reel-story').Story[]; messages: DirectorMessage[] }>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string; coverDesign?: number }): Promise<ReelBatch>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[] | SpeechReview['cues'], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string; coverDesign?: number }): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;

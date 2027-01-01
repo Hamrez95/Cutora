@@ -16,6 +16,9 @@ import tempfile
 import time
 import wave
 
+# The detached Electron worker must not open a console for each media probe.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 ROOT = Path(os.environ.get('CUTORA_REEL_ROOT', Path(__file__).resolve().parent)).resolve()
 RF = ROOT / "rf-win"
 MODEL = ROOT / "models/hub/models--Systran--faster-whisper-small/snapshots/536b0662742c02347bc0e980a01041f333bce120"
@@ -63,7 +66,7 @@ def verify_source(item):
 def decode_video(file, audio_optional=False):
     subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-nostdin", "-i", str(file),
                     "-map", "0:v:0", "-map", "0:a:0?" if audio_optional else "0:a:0",
-                    "-f", "null", os.devnull], check=True, timeout=180)
+                    "-f", "null", os.devnull], check=True, creationflags=NO_WINDOW, timeout=180)
 
 
 def transcribe_local(project, model):
@@ -318,7 +321,7 @@ def prepare(item, slug, progress, model_factory, access=None, plan_cache=None, r
 def visual_window(source):
     raw = subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "format=duration:stream=duration", "-of", "json", str(source)], timeout=15)
+         "format=duration:stream=duration", "-of", "json", str(source)], creationflags=NO_WINDOW, timeout=15)
     probe = json.loads(raw)
     if not probe.get("streams"):
         raise NeedsReview("visual-unavailable")
@@ -344,7 +347,7 @@ def visual_scores(source, start, duration):
     samples = subprocess.check_output(
         ["ffmpeg", "-v", "error", "-nostdin", "-ss", str(start), "-t", str(duration), "-i", str(source), "-map", "0:v:0",
          "-vf", f"fps={fps:.8f},scale={width}:{height},format=gray", "-frames:v", "120",
-         "-an", "-threads", "1", "-f", "rawvideo", "pipe:1"], timeout=180)
+         "-an", "-threads", "1", "-f", "rawvideo", "pipe:1"], creationflags=NO_WINDOW, timeout=180)
     frames = [samples[i:i + stride] for i in range(0, len(samples) - stride + 1, stride)]
     if not frames:
         raise NeedsReview("visual-unavailable")
@@ -404,7 +407,7 @@ def render_visual(source, target, window, height):
                         "-i", str(source), "-t", str(window["length"]), "-map", "0:v:0",
                         "-map", "0:a:0?", "-vf", filters, "-c:v", "libx264", "-threads", "2",
                         "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                        "-movflags", "+faststart", str(output)], check=True, timeout=180)
+                        "-movflags", "+faststart", str(output)], check=True, creationflags=NO_WINDOW, timeout=180)
         decode_video(output, audio_optional=True)
         os.replace(output, target)
 
@@ -440,7 +443,7 @@ def finalize_visual(media, batch, index, stored):
         render_visual(source, output, window, height=1920)
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(output),
                         "-frames:v", "1", "-threads", "1", str(package / "cover.png")],
-                       check=True, timeout=30)
+                       check=True, creationflags=NO_WINDOW, timeout=30)
         save_json(str(package / "local-visual.json"), {"mode": "local-visual-v1", "window": window})
         verify_source(media)
         os.replace(package, destination)
@@ -672,7 +675,7 @@ def story_plan(inputs, spec, locked=None):
         raise NeedsReview("story-footage")
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
             or spec.get("motion") not in ("cut", "fade", "push") or type(spec.get("captions")) is not bool
-            or not 1 <= len(spec["shots"]) <= 12):
+            or not 1 <= len(spec["shots"]) <= (24 if spec.get("fusion") else 12)):
         raise NeedsReview("story-footage")
     if type(spec.get("smart", False)) is not bool:
         raise NeedsReview("story-footage")
@@ -686,7 +689,7 @@ def story_plan(inputs, spec, locked=None):
     used = set()
     for shot in spec["shots"]:
         i, part, label = shot["source"], shot["part"], shot["text"]
-        if (type(i) is not int or i in used or not 0 <= i < len(inputs) or part not in ("all", "first", "last")
+        if (type(i) is not int or (i in used and not spec.get("fusion")) or not 0 <= i < len(inputs) or part not in ("all", "first", "last")
                 or not isinstance(label, str) or len(label) > 80):
             raise NeedsReview("story-footage")
         used.add(i)
@@ -694,7 +697,7 @@ def story_plan(inputs, spec, locked=None):
         info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
             "stream=codec_type,duration,pix_fmt,color_transfer,color_space,color_range,color_primaries,"
             "field_order,sample_aspect_ratio:stream_tags=rotate:stream_side_data=rotation:format=duration",
-            "-of", "json", str(source)], timeout=15))
+            "-of", "json", str(source)], creationflags=NO_WINDOW, timeout=15))
         if "grade" in spec:
             check_grade_source(next((s for s in info["streams"] if s["codec_type"] == "video"), {}),
                                spec["grade"]["assumeSDR"])
@@ -734,12 +737,28 @@ def story_plan(inputs, spec, locked=None):
         elif spec.get("smart"):
             reason = "manual"
         start = base + first
+        if spec.get("fusion"):
+            if part != "all":
+                raise NeedsReview("story-footage")
+            for prior in cuts:
+                if prior["source"] != i:
+                    continue
+                previous = round(prior["start"] * 25)
+                if (offset is None or seconds is None or start < previous + prior["frames"] and previous < start + frames):
+                    raise NeedsReview("story-footage")
         cuts.append({"source": i, "sha256": inputs[i]["sha256"], "start": start / 25, "length": frames / 25,
                      "frames": frames, "text": label, "audio": any(s["codec_type"] == "audio" for s in info["streams"])})
+        if spec.get("fusion") and "focus" in shot:
+            focus = shot["focus"]
+            if type(focus) not in (int, float) or not 0 <= focus <= 1:
+                raise NeedsReview("story-footage")
+            cuts[-1]["focus"] = focus
         if "grade" in spec and video.get("color_range") == "pc":
             cuts[-1]["rangeConversion"] = "pc-to-tv"
         if reason:
             cuts[-1]["pick"] = reason
+    if spec.get("fusion") and sum(c["frames"] for c in cuts) > 4500:
+        raise NeedsReview("story-footage")
     master = spec.get("audioSource")
     if master is not None:
         if (type(master) is not int or len(cuts) not in (2,3) or spec.get("aspect","portrait")!="portrait"
@@ -895,7 +914,7 @@ def tinyasr_words(pcm, offset):
         raise NeedsReview("tinyasr-unavailable")
     env = {k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "WINDIR") if k in os.environ}
     result = subprocess.run([node, str(helper), str(models)], input=pcm, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, env=env, timeout=60, check=True)
+                            stderr=subprocess.DEVNULL, env=env, creationflags=NO_WINDOW, timeout=60, check=True)
     if len(result.stdout) > 256 * 1024:
         raise NeedsReview("tinyasr-unavailable")
     words = json.loads(result.stdout)
@@ -967,7 +986,7 @@ def story_speech(inputs, plan, cache, get_model, owner=None):
                 offset = max(0, round(shot["start"] * 1000) - 500)
                 pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(offset / 1000),
                     "-i", str(source), "-t", str(shot["length"] + 1), "-map", "0:a:0", "-ar", "16000",
-                    "-ac", "1", "-f", "f32le" if tiny else "s16le", "-"], timeout=45)
+                    "-ac", "1", "-f", "f32le" if tiny else "s16le", "-"], creationflags=NO_WINDOW, timeout=45)
                 if tiny:
                     cache[key] = tinyasr_words(pcm, offset)
                 else:
@@ -1034,7 +1053,7 @@ def story_covers(package, spec, frames, shots=None):
     if not covers:
         source, frame = source_at(social["coverFrame"] if social else 10)
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(frame/25), "-i", str(source),
-                        "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, timeout=30)
+                        "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, creationflags=NO_WINDOW, timeout=30)
         if not (package / "cover.png").is_file():
             raise NeedsReview("story-cover")
         return
@@ -1052,7 +1071,7 @@ def story_covers(package, spec, frames, shots=None):
             source, frame = source_at(frame)
             subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(frame/25), "-i", str(source),
                             "-vf", "setpts=PTS-STARTPTS,ass=title.ass", "-frames:v", "1", "-threads", "1", str(output)],
-                           cwd=temp, check=True, timeout=30)
+                           cwd=temp, check=True, creationflags=NO_WINDOW, timeout=30)
             if not output.is_file():
                 raise NeedsReview("story-cover")
     shutil.copyfile(package / f"cover-{selected+1}.png", package / "cover.png")
@@ -1140,7 +1159,7 @@ def render_story(inputs, plan, target, height, editable=False):
                     f"crop={width}:{row}:(iw-ow)/2:(ih-oh)*{cut_info['focus']},setsar=1,format=yuv420p")
             elif editable or spec.get("fusion"):
                 video += (f",scale={width}:{height}{levels}:force_original_aspect_ratio=increase:force_divisible_by=2,"
-                          f"crop={width}:{height},setsar=1,format=yuv420p")
+                          f"crop={width}:{height}:(iw-ow)*{cut_info.get('focus', .5)}:(ih-oh)/2,setsar=1,format=yuv420p")
             else:
                 video += (f",scale={width}:{height}{levels}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
                           f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
@@ -1247,17 +1266,17 @@ def render_story(inputs, plan, target, height, editable=False):
             "-r", "25", "-fps_mode", "cfr", *codec, "-threads", "2", "-ar", "48000",
             "-movflags", "+faststart", str(output)] + (
                 ["-map", "[comparison]", "-frames:v", "1", "-threads", "1", "comparison.jpg"]
-                if comparison else []), cwd=tmp, check=True, timeout=600)
+                if comparison else []), cwd=tmp, check=True, creationflags=NO_WINDOW, timeout=600)
         decode_video(output)
         durations = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
-            "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], timeout=20))["streams"]
+            "stream=duration,nb_frames,codec_type", "-of", "json", str(output)], creationflags=NO_WINDOW, timeout=20))["streams"]
         expected = planned / 25
         if (len(durations) != 2 or not any(s["codec_type"] == "video" and
                 s.get("nb_frames") == str(planned) and abs(float(s["duration"]) - expected) < .02 for s in durations)
                 or any(abs(float(s["duration"]) - expected) > .09 for s in durations)):
             raise NeedsReview("story-footage")
-        for cut_info in plan["cuts"]:
-            verify_source(inputs[cut_info["source"]])
+        for source in {cut["source"] for cut in plan["cuts"]}:
+            verify_source(inputs[source])
         if spec.get("fusion"):
             from resolve_edit import compose_preview
             compose_preview(plan, output)
@@ -1626,7 +1645,7 @@ def clean_reel(project, output, reference, preview=False):
     # The plate has extra held frames beyond the edited tail. Match the verified
     # preview, padding the voice with silence instead of extending the final shot.
     duration = float(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=duration", "-of", "csv=p=0", str(reference)], timeout=15))
+        "-show_entries", "stream=duration", "-of", "csv=p=0", str(reference)], creationflags=NO_WINDOW, timeout=15))
     if not 0 < duration <= 120:
         raise NeedsReview("plan-changed")
     filters = "tpad=stop_mode=clone:stop_duration=1" + (",scale=-2:640" if preview else "")
@@ -1636,7 +1655,7 @@ def clean_reel(project, output, reference, preview=False):
                     "-i", str(assets / "voice.wav"), "-map", "0:v:0", "-map", "1:a:0",
                     # The default AAC search stalled on 48 kHz mono Persian speech at 192 kb/s.
                     *video, "-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", "-movflags", "+faststart", str(output)],
-                   check=True, timeout=180)
+                   check=True, creationflags=NO_WINDOW, timeout=180)
 
 
 def restore_approved_preview(preview, master, approved_hash):

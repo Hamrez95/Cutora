@@ -5,7 +5,7 @@ import { publishPartial } from './publish-partial';
 import { localMessages } from '../shared/director-local';
 import { storyStyles } from '../shared/studio';
 import { reelUsage } from '../shared/reel-usage';
-import { presentation, validateStories, shotWarning, storyDuration } from '../shared/reel-story';
+import { maxFusionShots, presentation, validateStories, shotWarning, storyDuration } from '../shared/reel-story';
 import { createReadStream } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -533,7 +533,7 @@ export class ReelFactory {
     const hash = createHash('sha256').update(bytes).digest('hex');
     if (!('storyHash' in row) || hash !== row.storyHash) return fail();
     const { kind, plan } = JSON.parse(bytes.toString('utf8'));
-    if (kind !== 'story-v1' || !Array.isArray(plan?.cuts) || !plan.cuts.length || plan.cuts.length > 12 ||
+    if (kind !== 'story-v1' || !Array.isArray(plan?.cuts) || !plan.cuts.length || plan.cuts.length > (plan.spec?.fusion ? maxFusionShots : 12) ||
         !plan.spec || (plan.spec.speech && !plan.speech)) return fail();
     if (typeof plan.spec.title !== 'string' || plan.spec.title.length > 90 || !plan.spec.title.trim() ||
         (!plan.spec.speech && plan.speech !== undefined)) return fail();
@@ -564,10 +564,32 @@ export class ReelFactory {
   async reviseStorySpeech(id: unknown, index: unknown, hash: unknown, texts: unknown, style?: unknown, edits?: unknown): Promise<ReelBatch> {
     const { review, plan, dir } = await this.storyReview(id, index);
     if (style!==undefined) {
-      if (!plan.spec.speech || !storyStyles.some(value=>value===style)) throw Error('سبک زیرنویس معتبر نیست.');
+      if (!plan.spec.speech || (review.fusion && style === 'clean') || !storyStyles.some(value=>value===style)) throw Error('سبک زیرنویس معتبر نیست.');
       plan.spec.style=style;
     }
-    if (hash !== review.hash || !Array.isArray(texts) || texts.length !== review.cues.length ||
+    if (hash !== review.hash || !Array.isArray(texts)) throw Error('پیش‌نمایش تغییر کرده است.');
+    const timed = review.fusion && review.cues.length > 0 && typeof texts[0] === 'object';
+    if (timed) {
+      if (texts.length > 240) throw Error('تعداد زیرنویس‌ها زیاد است.');
+      let last = 0;
+      plan.speech = {};
+      for (const cue of texts) {
+        if (!cue || Object.keys(cue).length !== 3 || !Number.isInteger(cue.startMs) || !Number.isInteger(cue.endMs) ||
+            cue.startMs < last || cue.endMs - cue.startMs < 160 || cue.endMs > review.frames*40 ||
+            typeof cue.text !== 'string' || !cue.text.trim() || cue.text.length > 80 ||
+            /[{}<>\\\x00-\x1f\u202a-\u202e]/.test(cue.text)) throw Error('زمان یا متن زیرنویس معتبر نیست.');
+        let offset = 0;
+        const index = plan.cuts.findIndex((cut: {frames:number}) => {
+          if (cue.startMs < offset + cut.frames * 40) return true;
+          offset += cut.frames * 40;
+          return false;
+        });
+        if (!plan.cuts[index]?.audio || cue.endMs > offset + plan.cuts[index].frames*40)
+          throw Error('هر عبارت باید داخل یک نمای دارای صدا باشد.');
+        (plan.speech[index] ??= []).push([cue.startMs-offset, cue.endMs-offset, cue.text.trim()]);
+        last = cue.endMs;
+      }
+    } else if (texts.length !== review.cues.length ||
         !review.cues.every((_, i) => typeof texts[i] === 'string' && texts[i].trim() &&
           texts[i].length <= 80 && !/[{}<>\\\x00-\x1f]/.test(texts[i])))
       throw Error('متن معتبر نیست یا پیش‌نمایش تغییر کرده است.');
@@ -578,7 +600,7 @@ export class ReelFactory {
         original.project?.id !== this.owner)
       throw Error('پروژهٔ مبدأ قابل تأیید نیست.');
     let n = 0;
-    for (let i = 0; i < plan.cuts.length; i++) {
+    for (let i = 0; !timed && i < plan.cuts.length; i++) {
       for (const cue of plan.speech?.[i] ?? []) cue[2] = texts[n++].trim();
     }
     if (edits !== undefined) {
@@ -643,7 +665,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          '6938067141c7b9f00b0ac435ec5a6f7c45c6af2ab27f129acbf20cb808b2473b') {
+          'ed71142da2b0b9b17a497be354e12ed8ac08e599781623a5b7233b3aeeae06fe') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }
