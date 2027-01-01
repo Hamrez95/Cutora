@@ -15,6 +15,7 @@ import type { FolderMedia, ReelBatch, ReelCaptionStyle, ReelHistory, ReelSource,
 import type { FolderStudio } from './folder-studio';
 import { assertNoReparsePath } from './library';
 import { resolveMediaLocation } from './media-location';
+import { verifyResolveAssets } from './resolve-assets';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
@@ -381,8 +382,13 @@ export class ReelFactory {
     if ((await lstat(story)).size > 4*1024*1024) return fail();
     const bytes = await readFile(story);
     if (createHash('sha256').update(bytes).digest('hex') !== row.storyHash) return fail();
-    const { review } = await this.storyReview(id,index);
+    const { review, plan } = await this.storyReview(id,index);
     if (review.hash !== row.storyHash || !review.fusion || review.frames !== row.resolveFrames) return fail();
+    const aspect = plan.spec.aspect ?? 'portrait';
+    const sizes: Record<string, [number, number]> = {portrait:[1080,1920],landscape:[1920,1080],square:[1080,1080]};
+    if (typeof aspect !== 'string' || !Object.hasOwn(sizes,aspect)) return fail();
+    const [width,height] = sizes[aspect];
+    if (row.resolveAssetsHash) await verifyResolveAssets(folder,row.resolveAssetsHash,aspect,review.frames);
     if (action === 'copy') return 'dofile(' + JSON.stringify(script.replaceAll('\\','/')) + ')';
     if (action !== 'verify') return fail();
     const project = await verify('Project.drp');
@@ -392,7 +398,7 @@ export class ReelFactory {
     try { await handle.read(header); } finally { await handle.close(); }
     if (!header.equals(Buffer.from([80,75,3,4]))) return fail();
     const media = await probeMediaFile(file,this.ffmpegPath);
-    if (!media.streams.some(s=>s.type==='video' && s.width===1080 && s.height===1920) ||
+    if (!media.streams.some(s=>s.type==='video' && s.width===width && s.height===height) ||
         !media.streams.some(s=>s.type==='audio') || media.durationSeconds === null ||
         Math.abs(media.durationSeconds-row.resolveFrames/25) > 0.09) return fail();
     const {ffmpegPath} = await getMediaToolsStatus(this.ffmpegPath);
@@ -406,7 +412,8 @@ export class ReelFactory {
     };
     const receipt = JSON.stringify({
       schema: 1, batch: item.batch.id, index: item.index, storyHash: review.hash,
-      preset: 'amber-portrait', frames: review.frames, fps: 25,
+      preset: 'amber-' + aspect, frames: review.frames, fps: 25,
+      ...(row.resolveAssetsHash ? {assets:{file:'resolve-assets.json',sha256:row.resolveAssetsHash}} : {}),
       project: {file:'Project.drp', sha256:await digest(project)},
       video: {file:'Resolve.mp4', sha256:await digest(file)},
     }, null, 2);
@@ -665,7 +672,7 @@ export class ReelFactory {
     if (authorize) {
       const code = (await readFile(runtime.worker, 'utf8')).replace(/\r\n/g, '\n');
       if (createHash('sha256').update(code).digest('hex') !==
-          'ed71142da2b0b9b17a497be354e12ed8ac08e599781623a5b7233b3aeeae06fe') {
+          '49800240a0ad46f51f615cea4f2c245570c64f72e5609f65214554f41ee7828f') {
         throw new Error('نسخهٔ پردازشگر با اتصال ChatGPT سازگار نیست. پردازشگر کاتورا را به‌روز کنید.');
       }
     }

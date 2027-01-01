@@ -669,8 +669,7 @@ def story_plan(inputs, spec, locked=None):
     """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
     grade_filter(spec)
     if "fusion" in spec and (type(spec["fusion"]) is not bool or
-            (spec["fusion"] and (spec.get("aspect", "portrait") != "portrait" or
-             spec.get("audioSource") is not None or spec.get("layers") or spec.get("overlay") or
+            (spec["fusion"] and (spec.get("audioSource") is not None or spec.get("layers") or spec.get("overlay") or
              spec.get("motion") == "fade" or spec.get("style") == "clean"))):
         raise NeedsReview("story-footage")
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
@@ -1060,7 +1059,8 @@ def story_covers(package, spec, frames, shots=None):
     selected = spec.get("coverDesign", 0)
     if type(selected) is not int or not 0 <= selected < 3 or len(covers) != 3:
         raise NeedsReview("story-cover")
-    width, height = {"portrait": (1080, 1920), "landscape": (1920, 1080), "square": (1920, 1920)}[spec.get("aspect", "portrait")]
+    square = (1080, 1080) if spec.get("fusion") else (1920, 1920)
+    width, height = {"portrait": (1080, 1920), "landscape": (1920, 1080), "square": square}[spec.get("aspect", "portrait")]
     for i, text in enumerate(covers):
         frame = int(frames * [.72, .48, .96][i])
         if i == selected and spec.get("social"):
@@ -1417,7 +1417,7 @@ def finalize_story(batch, manifest, index, row):
         if spec.get("fusion"):
             if spec.get("speech") and "revision" not in manifest:
                 raise NeedsReview("plan-changed")
-            from resolve_edit import build_package
+            from resolve_edit import build_package, write_asset_manifest
             shots = build_package(stored["plan"], manifest["inputs"], package, render_story)
             row["resolveFrames"] = sum(count for _, count in shots)
             story_covers(package, spec, row["resolveFrames"], shots)
@@ -1425,6 +1425,8 @@ def finalize_story(batch, manifest, index, row):
             if spec.get("speech"):
                 export_reviewed_speech(package, stored["plan"])
             shutil.copyfile(batch / f"preview-{index+1:02}.mp4", package / "preview.mp4")
+            write_asset_manifest(package, spec, row["resolveFrames"])
+            row["resolveAssetsHash"] = digest_file(package / "resolve-assets.json")
             os.rename(package, dest)
             return
         render_story(manifest["inputs"], stored["plan"], package / "reel.mp4", 1920)
