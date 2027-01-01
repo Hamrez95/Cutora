@@ -46,6 +46,7 @@ const proxyJobs = new Map<string, AbortController>();
 if (!hasLock) app.quit();
 
 let studio: FolderStudio | null = null;
+let storyRequest: AbortController | undefined;
 let production: ProductionService | null = null;
 let analysis: MediaAnalysisService | null = null;
 let productionWork = 0;
@@ -329,12 +330,43 @@ function installIpcHandlers(): void {
     const factory = new ReelFactory(path.join(process.env.LOCALAPPDATA, 'Cutora-ReelFactory'), settings.ffprobePath ?? 'ffprobe',
       app.isPackaged ? path.join(process.resourcesPath, 'worker.py') :
         path.join(app.getAppPath(), 'scripts', 'reel-factory', 'worker.py'));
+    if (action === 'suggest-story') {
+      const active = studio;
+      if (!active || storyRequest) throw Error('درخواست دیگری در حال اجراست یا کتابخانه در دسترس نیست.');
+      const control = new AbortController();
+      storyRequest = control;
+      const signal = AbortSignal.any([control.signal,AbortSignal.timeout(200_000)]);
+      const cancel = () => control.abort();
+      event.sender.once('destroyed',cancel);
+      try {
+        const suggestion = await factory.suggestStory(payload,active.location.bind(active),signal);
+        assertTrustedSender(event);
+        if (active !== studio || closing || signal.aborted) throw Error('کتابخانه تغییر کرده است.');
+        return suggestion;
+      } finally {
+        event.sender.removeListener('destroyed',cancel);
+        storyRequest = undefined;
+      }
+    }
     if (action === 'creative-asset' || action === 'motion-thumb') {
       const library = process.env.CUTORA_ASSETS || path.join(process.env.LOCALAPPDATA,'Cutora-ReelFactory','assets');
       if (action === "motion-thumb") return motionThumbnail(library,payload);
       const asset = await resolveCreative(path.join(library,'Cutora-CAL-01'),payload);
       if (asset.reveal) { shell.showItemInFolder(asset.path); return null; }
       return asset.bytes;
+    }
+    if (action === 'resolve-project') {
+      if (!payload || typeof payload !== 'object' || Object.keys(payload).length !== 3 ||
+          !('id' in payload) || !('index' in payload) || !('action' in payload) ||
+          (payload.action !== 'copy' && payload.action !== 'verify')) throw Error('درخواست داوینچی معتبر نیست.');
+      const active = studio;
+      if (!active) throw Error('کتابخانه در دسترس نیست.');
+      const result = await factory.resolveProject(payload.id,payload.index,payload.action);
+      assertTrustedSender(event);
+      if (active !== studio || closing) throw Error('کتابخانه تغییر کرد.');
+      if (payload.action === 'copy') clipboard.writeText(result);
+      else if (await shell.openPath(result)) throw Error('پوشهٔ خروجی باز نشد.');
+      return;
     }
     if (action === 'open-delivery') {
       const delivery = await factory.deliveryFolder(payload);
@@ -433,12 +465,14 @@ function installIpcHandlers(): void {
       const approval = entry.approval;
       approval.take(id, index, style, hash);
       const fa = locale !== 'en';
+      const fusion = (await factory.status(id)).items[Number(index)]?.fusion;
       const choice = await dialog.showMessageBox(mainWindow!, {
         type: 'question',
         detail: [approval.destination, approval.version.slice(0, 12), style === undefined ? (fa ? 'پیش‌نمایش انتخاب‌شده' : 'Selected preview') :
           (fa ? ({ clean: 'بدون زیرنویس با صدای اصلی', plain: 'عبارتی', color: 'تغییر رنگ کلمه', fill: 'پرشدن کلمه' } as Record<string, string>)[String(style)] : String(style))].join('\n'),
-        message: fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
-        buttons: fa ? ['بازگشت', 'تأیید و رندر'] : ['Back', 'Approve and render'],
+        message: fusion ? (fa ? 'از همین نسخه بستهٔ داوینچی ساخته شود؟' : 'Build the Resolve package from this version?')
+          : fa ? 'پیش‌نمایش را تأیید می‌کنی تا ریل فکتوری خروجی نهایی را بسازد؟' : 'Approve this preview and render the final reel?',
+        buttons: fa ? ['بازگشت', fusion ? 'ساخت بسته' : 'تأیید و رندر'] : ['Back', 'Approve and render'],
         defaultId: 0, cancelId: 0, noLink: true,
       });
       if (choice.response !== 1) { approval.cancel(); return false; }
@@ -1300,6 +1334,7 @@ if (hasLock) {
   });
 
   app.on('before-quit', (event) => {
+    storyRequest?.abort();
     directorService.revoke();
     if (closing) return;
     if (importJobs.size > 0 || backupJobs.size > 0 || externalIndexJobs.size > 0 || transferJobs.size > 0 || proxyJobs.size > 0 || productionWork > 0 || studio?.busy) {

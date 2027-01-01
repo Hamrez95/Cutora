@@ -19,10 +19,42 @@ def probe(file):
 
 
 class SingleStoryTest(unittest.TestCase):
+    def test_resolve_story_requires_approval_and_keeps_sources_unchanged(self):
+        with tempfile.TemporaryDirectory(prefix='cutora-amber-') as tmp:
+            batch = Path(tmp).resolve()
+            source = batch / 'original.mp4'
+            ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=3',
+                   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-color_range', 'tv',
+                   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', source)
+            sha = w.digest_file(source)
+            spec = dict(title='داستان', aspect='portrait', pace='normal', color='natural', motion='push',
+                        captions=True, fusion=True, shots=[dict(source=0, part='all', text='کاشی',
+                                                               offset=0, seconds=2)])
+            spec['social'] = dict(coverFrame=42, caption='', hashtags='', description='')
+            manifest = dict(inputs=[dict(file=str(source), sha256=sha, bytes=source.stat().st_size)], stories=[spec])
+            status = dict(items=[dict(state='queued')])
+            w.prepare_story(batch, manifest, status, batch / 'status.json')
+            row = status['items'][0]
+            self.assertEqual(row['state'], 'preview-ready', row)
+            self.assertEqual(probe(batch / 'preview-01.mp4')['nb_read_frames'], '50')
+            dest = batch / 'deliverable-01'
+            self.assertFalse(dest.exists())
+            w.finalize_story(batch, manifest, 0, row)
+            self.assertEqual(row['resolveFrames'], 50)
+            self.assertEqual(row['resolveScriptHash'], w.digest_file(dest / 'Build.lua'))
+            self.assertEqual(probe(dest / 'Shot00.mov')['nb_read_frames'], '50')
+            self.assertEqual(probe(dest / 'Title001.mov')['nb_read_frames'], '50')
+            self.assertIn('کاشی', (dest / 'Title001.html').read_text(encoding='utf8'))
+            self.assertNotIn('کاشی', (dest / 'Build.lua').read_text(encoding='utf8'))
+            self.assertEqual(w.digest_file(source), sha)
+            self.assertFalse((dest / 'Project.drp').exists())
+            self.assertEqual(probe(dest / 'cover.png')['width'], 1080)
+            self.assertEqual(json.loads((dest / 'social.json').read_text(encoding='utf8'))['coverFrame'], 42)
+
     def test_preview_then_explicit_final_for_audio_and_silent_sources(self):
         with tempfile.TemporaryDirectory(prefix='cutora-single-story-') as tmp:
             for sound, graded in ((True, False), (False, False), (True, True)):
-                batch = Path(tmp) / f"{sound}-{graded}"
+                batch = Path(tmp).resolve() / f"{sound}-{graded}"
                 batch.mkdir()
                 source = batch / 'original.mp4'
                 audio = ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=3'] if sound else []

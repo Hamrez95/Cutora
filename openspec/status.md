@@ -1,5 +1,17 @@
 # Cutora: current implementation and handoff
 
+## Windows · Cutora → Resolve Studio / Fusion · Amber
+
+[Evidence and commands](evidence/resolve-story-windows.md). PASS native two-clip 16 s portrait edit, TinyASR correction, approval, manual Lua console handoff, editable DRP, H.264/AAC render, restart and verification receipt. PASS focused 40 Vitest, 19 Python and typecheck. Next test five shots and three ratios for T08. NOT RUN external automation, 60 s Amber acceptance, installer or CD14.
+
+## Windows · local visual story and covers on #101
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS original Electron, local Qwen visual suggestion, 10 clips, editable order, chapters and cover titles, 60 s portrait, reviewed revision and native export. PASS 37 focused tests, 17 Python tests, typecheck, 20 OpenSpec checks, full decode, PCM and SHA. Raw ASR contains errors. Next improve speech review, chapter timing and cover frame selection. NOT RUN generative image synthesis, full RF10-C, CD14 or installer.
+
+## Windows · motion and caption review after #100
+
+[Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 36 focused tests, typecheck, 16 Python tests, OpenSpec 20/20 and Windows landscape preview with zoom, animated RTL phrase styling and optional grade. Added total duration control, direct caption editing and explicit brightness and sharpening. NOT RUN native UI, portrait and 1080p acceptance of the new effects. Next verify mixed Persian/Latin captions, longer narration and cover options. AI cover generation and story-based shot planning remain open.
+
 ## Windows · short caption timing after #99
 
 [Evidence and commands](evidence/tinyasr-edit-flow.md). PASS 16 Python tests and an authorized local three-shot desktop edit with mixed frame rates, cinematic grade, Persian TinyASR, a revised cover and outlined captions, native approval and 1080p delivery. Fixed the 40 ms prefix flash and normalized Windows test fixture roots. Verified decoding, PCM, source integrity and subtitle timestamps. NOT RUN word accuracy, full RF10-C, CD14, broad regression or installer. Next compare TinyASR with Whisper on the same timed synthetic speech.

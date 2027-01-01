@@ -1,0 +1,140 @@
+"""Cutora's local, versioned Resolve handoff. Only reviewed cuts and generated assets."""
+import base64
+import html
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+
+def cards(plan):
+    spec = plan["spec"]
+    items = []
+    cursor = 0
+    cuts = plan["cuts"]
+    chapters = spec.get("chapters", [])
+    for n, cut in enumerate(cuts):
+        frames = cut["frames"]
+        if n == 0 or (chapters and n in (len(cuts)//3, 2*len(cuts)//3)):
+            heading = chapters[min(2, n*3//len(cuts))] if chapters else spec["title"]
+            items.append((cursor, min(50, frames), heading, 0.16, 2))
+        if cut["text"].strip():
+            items.append((cursor, min(60, frames), cut["text"], .34, 3))
+        for start, end, text in plan.get("speech", {}).get(str(n), []):
+            first = max(0, round(start/40))
+            last = min(frames, round(end/40))
+            if last > first:
+                y = {"top": .2, "middle": .5, "bottom": .76}[spec.get("captionPosition", "bottom")]
+                items.append((cursor+first, last-first, text, y, 4))
+        cursor += frames
+    if len(items) > 240:
+        raise ValueError("Too many Fusion layers")
+    ends = {}
+    for start, length, text, y, track in items:
+        if start < ends.get(track, 0) or length < 1 or not text.strip():
+            raise ValueError("Invalid title timing")
+        ends[track] = start + length
+    return items
+
+
+def design(text, font):
+    # Keep RTL shaping in the browser. Highlight a whole word, including its ZWNJ.
+    words = text.split()
+    key = max(range(len(words)), key=lambda i: len(words[i]))
+    body = " ".join(f"<b>{html.escape(w)}</b>" if i == key else html.escape(w)
+                    for i, w in enumerate(words))
+    size = 76 if len(text) < 24 else 62
+    return f"""<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
+<style>@font-face{{font-family:Vazir;src:url(data:font/woff2;base64,{font})}}
+html,body{{margin:0;width:1080px;height:1920px}}body{{display:grid;place-items:center}}
+section{{width:86%;text-align:center;font:{size}px/1.55 Vazir,sans-serif;color:#fffbf1;
+text-shadow:0 4px 14px #161419c0,0 1px 4px #141315;overflow-wrap:anywhere}}
+b{{font-weight:inherit;display:inline-block;color:#241814;background:#ffc46c;border-radius:18px;
+padding:0 18px;text-shadow:none}}</style><body><section>{body}</section></body></html>"""
+
+
+def artwork(plan, directory, package):
+    from playwright.sync_api import sync_playwright
+    font_file = Path(__file__).with_name("Vazir-Bold.woff2")
+    if not font_file.exists():
+        font_file = Path(__file__).resolve().parents[2] / "src/renderer/assets/fonts/Vazir-Bold.woff2"
+    font = base64.b64encode(font_file.read_bytes()).decode("ascii")
+    chrome = Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+    layers = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=str(chrome), headless=True,
+                                     args=["--disable-background-networking", "--disable-extensions"])
+        try:
+            page = browser.new_page(viewport={"width": 1080, "height": 1920}, offline=True,
+                                    device_scale_factor=1 if package else 1/3)
+            page.set_default_timeout(10000)
+            for i, (start, length, text, y, track) in enumerate(cards(plan)):
+                name = f"Title{i:03d}"
+                doc = design(text, font)
+                if package:
+                    (directory / (name+".html")).write_text(doc, encoding="utf8")
+                page.set_content(doc, wait_until="load")
+                page.evaluate("document.fonts.ready")
+                page.screenshot(path=str(directory/(name+".png")), omit_background=True)
+                layers.append((name, start, length, y, track))
+        finally:
+            browser.close()
+    return layers
+
+
+def compose_preview(plan, video):
+    # Same assets and frame clocks as the native Fusion edit, at review resolution.
+    with tempfile.TemporaryDirectory(prefix=".amber-", dir=video.parent) as tmp:
+        work = Path(tmp)
+        layers = artwork(plan, work, False)
+        args = ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "1", "-i", str(video)]
+        filters = []
+        current = "[0:v]"
+        for i, (name, start, length, y, _) in enumerate(layers, 1):
+            args += ["-i", str(work/(name+".png"))]
+            filters.append(f"[{i}:v]format=rgba[art{i}]")
+            # A short entrance at the intended anchor. Fusion adds the scale and rotation keys.
+            offset = round((y-.5)*640)
+            slide = f"+max(0,6-(n-{start}))*3" if length >= 15 else ""
+            filters.append(f"{current}[art{i}]overlay=0:'{offset}{slide}':"
+                           f"enable='between(n,{start},{start+length-1})'[v{i}]")
+            current = f"[v{i}]"
+        output = work/"review.mp4"
+        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", current, "-map", "0:a",
+                                "-c:a", "copy", "-c:v", "libx264", "-preset", "veryfast",
+                                "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)],
+                       timeout=300, check=True)
+        os.replace(output, video)
+
+
+def build_package(plan, inputs, directory, render):
+    # Only fixed, generated names are passed to Lua. Titles stay in HTML and pixels.
+    shots = []
+    for i, cut in enumerate(plan["cuts"]):
+        name = f"Shot{i:02d}"
+        spec = dict(plan["spec"], speech=False, captions=False, motion="cut")
+        for key in ("fusion", "speechEngine", "style", "chapters", "covers", "social", "coverDesign"):
+            spec.pop(key, None)
+        spec["shots"] = [spec["shots"][i]]
+        render(inputs, dict(spec=spec, cuts=[cut]), directory/(name+".mov"), 1920, editable=True)
+        shots.append((name, cut["frames"]))
+    layers = artwork(plan, directory, True)
+    for name, start, length, y, track in layers:
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-n", "-loop", "1", "-framerate", "25",
+                        "-i", str(directory/(name+".png")), "-frames:v", str(length), "-c:v", "qtrle",
+                        "-pix_fmt", "argb", str(directory/(name+".mov"))], check=True, timeout=60)
+    license_file = Path(__file__).with_name("OFL.txt")
+    if not license_file.exists():
+        license_file = Path(__file__).resolve().parents[2] / "src/renderer/assets/fonts/OFL.txt"
+    shutil.copyfile(license_file, directory/"OFL.txt")
+    template = Path(__file__).with_name("resolve_story.lua").read_text(encoding="utf8")
+    def table(rows):
+        return "{" + ",".join("{" + ",".join(json.dumps(v) for v in row) + "}" for row in rows) + "}"
+    script = template.replace("@SHOTS@", table(shots)).replace("@LAYERS@", table(layers))
+    script = script.replace("@ID@", uuid.uuid4().hex[:12]).replace("@MOTION@", plan["spec"]["motion"])
+    (directory/"Build.lua").write_text(script, encoding="utf8")
+    return shots

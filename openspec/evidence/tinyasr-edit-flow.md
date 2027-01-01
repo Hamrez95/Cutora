@@ -99,3 +99,45 @@ git diff --check
 $env:OPENSPEC_TELEMETRY='0'
 & A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
 ```
+
+## Windows · animated story preview
+
+The user supplied six style references. Sampled frames locally. The longer tutorials use chapter graphics and selective emphasis. Added a local animated phrase style, alternating camera zoom, duration control for sequential cuts and an explicit light and detail option. Moved the phrase editor to the top of the review form. No model calls or new media dependencies. The duration limit remains 15 s per input, at 25 fps. Prior grades and starts are preserved.
+
+FAIL initial inline ASS keyword colouring reordered Persian text on Windows. Replaced inline split runs with a single animated phrase and verified its RTL order on four frames. PASS direct worker preview from a previously approved three-shot plan, 483 frames at 640 × 360, 19.32 s, identical decoded audio and unchanged source hashes. NOT RUN native interaction for these changes, new final export, portrait, caption accuracy benchmark or installer. Initial focused failures included a JSX typo, a stale worker pin and a dynamic style grade regression. Fixed and reran.
+
+```powershell
+npm.cmd run typecheck
+node node_modules/vitest/vitest.mjs run tests/quick-production-ui.test.tsx tests/reel-factory-history.test.ts tests/director-session.test.ts tests/edit-style.test.ts tests/reel-story.test.ts
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:CUTORA_REEL_ROOT=Join-Path $env:TEMP ('cutora-phrases-'+[guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:CUTORA_REEL_ROOT | Out-Null
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/rf-win -Destination $env:CUTORA_REEL_ROOT -Recurse
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/ghost-native -Destination $env:CUTORA_REEL_ROOT -Recurse
+$env:PATH=(Resolve-Path .tools/runtime/ffmpeg).Path+';'+$env:PATH
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_chatgpt.py
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+git diff --check
+```
+
+## Windows · 60-second portrait with local story planning
+
+PASS original Electron desktop with isolated profile, ten authorized hash-verified clips, 60 s, camera motion, light correction, TinyASR and a single explicit Qwen3.5:4b local vision request via Ollama. The model returned a shot permutation, title, three chapter labels and three cover headlines. The user brief and selected starts guided the edit. The UI applied the proposal, reviewed the first phrase and chose a cover. The native approval dialog was not intercepted. No remote model calls. PASS one revised final, 1080 × 1920 H264/AAC, 1500 frames, 60.000 s, full decode, matching decoded PCM and all ten source and copy SHA values. Verified 20 SRT/VTT intervals and three PNG designs.
+
+Initial preview had letterboxing, the duration field overlapped the footer, and two cover layouts needed adjustment. Added a blurred portrait background, separated the duration control from the media badge CSS, revised the cover positions and regenerated the three designs locally from the verified final. The original cover preview was approximate. FAIL raw ASR accuracy on several phrases. The separate Whisper comparison required PCM input after a PyAV incompatibility. Its results also contained errors. No word-level acceptance. NOT RUN generative image synthesis, live Codex, installer, CD14 or broad regression. Rebuilt without the local driver. Media and private project data remain outside Git.
+
+```powershell
+npm.cmd run typecheck
+node node_modules/vitest/vitest.mjs run tests/quick-production-ui.test.tsx tests/reel-factory-history.test.ts tests/director-session.test.ts tests/edit-style.test.ts tests/reel-story.test.ts
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:CUTORA_REEL_ROOT=Join-Path $env:TEMP ('cutora-phrases-'+[guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:CUTORA_REEL_ROOT | Out-Null
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/rf-win -Destination $env:CUTORA_REEL_ROOT -Recurse
+Copy-Item -LiteralPath A:/workspace/rc85/demo-local/Cutora-ReelFactory/ghost-native -Destination $env:CUTORA_REEL_ROOT -Recurse
+$env:PATH=(Resolve-Path .tools/runtime/ffmpeg).Path+';'+$env:PATH
+& A:/workspace/rc85/demo-local/Cutora-ReelFactory/win-venv/Scripts/python.exe -m unittest discover -s scripts/reel-factory -p test_chatgpt.py
+$env:OPENSPEC_TELEMETRY='0'
+& A:/workspace/spec242/node_modules/.bin/openspec.cmd validate --all --strict
+git diff --check
+```

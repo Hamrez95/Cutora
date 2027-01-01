@@ -27,7 +27,7 @@ import type { DirectorMessage } from '../../shared/director-local';
 import { LocalDirector } from './LocalDirector';
 import { StyleSamples } from './StyleSamples';
 import { ShotChecklist } from './ShotChecklist';
-import { proposeStories, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
+import { proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, type Story } from '../../shared/reel-story';
 import { errorText, MediaThumb, Modal } from './Primitives';
 import { DatePicker } from './DatePicker';
 import { AnalysisPanel } from './AnalysisPanel';
@@ -407,6 +407,44 @@ export function MediaBrowser({
     finally { setConnecting(false); }
   };
   const [review, setReview] = useState<(SpeechReview & { edited?: boolean; initialStyle?: SpeechReview["style"]; id: string; index: number; texts: string[] }) | null>(null);
+  const [resolveBusy,setResolveBusy] = useState(false);
+  const [copied,setCopied] = useState<string>();
+  const [verified,setVerified] = useState<string>();
+  const resolveProject = async (id:string,index:number,action:'copy'|'verify') => {
+    if (resolveBusy) return;
+    setResolveBusy(true);
+    try {
+      await window.cutora.resolveProject(id,index,action);
+      if (action === 'copy') setCopied(`${id}:${index}`);
+      else setVerified(`${id}:${index}`);
+    } catch (error) { onError(errorText(error)); }
+    finally { setResolveBusy(false); }
+  };
+  const resolveActions = (id: string, index: number) => (
+    <div className="s-outline s-resolve-actions">
+      <strong>{t('بستهٔ داوینچی آماده است','Resolve package ready')}</strong>
+      <small>{t('در داوینچی یک پروژه باز کن. با F6 کنسول Lua را باز کن، فرمان را بچسبان و Enter بزن. پس از رندر، خروجی را بررسی کن.',
+        'Open a project in Resolve. Press F6, paste the command in the Lua console and press Enter. Verify after rendering.')}</small>
+      {verified === `${id}:${index}` && <small role="status">
+        {t('پروژه و ویدیو بررسی شدند. گزارش در پوشهٔ خروجی ذخیره شد.', 'Project and video checked. Report saved in the export folder.')}
+      </small>}
+      <div className="cd-row">
+        <button className="s-button" disabled={resolveBusy}
+          onClick={()=>void window.cutora.openProductionResolve().catch(error=>onError(errorText(error)))}>
+          {t('باز کردن داوینچی','Open Resolve')}
+        </button>
+        <button className="s-button" disabled={resolveBusy} onClick={()=>void resolveProject(id,index,'copy')}>
+          {copied===`${id}:${index}` ? t('فرمان کپی شد','Copied') : t('کپی فرمان داوینچی','Copy Resolve command')}
+        </button>
+        <button className="s-button" disabled={resolveBusy} onClick={()=>void resolveProject(id,index,'verify')}>
+          {resolveBusy ? t('در حال بررسی…','Checking…') : t('بررسی و باز کردن پروژه و ویدیو','Verify and open project and video')}
+        </button>
+        <button className="s-button" onClick={()=>void window.cutora.openStoryDelivery(id,index).catch(e=>onError(errorText(e)))}>
+          {t('پوشهٔ بسته','Package folder')}
+        </button>
+      </div>
+    </div>
+  );
   const [reviewBusy, setReviewBusy] = useState(false);
   const speechAudio = useRef<HTMLAudioElement>(null);
   const [listening, setListening] = useState<number>();
@@ -432,7 +470,7 @@ export function MediaBrowser({
     if (!review || reviewBusy) return;
     setReviewBusy(true);
     try {
-      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title } : undefined);
+      const batch = await window.cutora.reviseStorySpeech(review.id, review.index, review.hash, review.texts, review.style, review.edited ? { ...review.presentation, title: review.title, coverDesign:review.coverDesign } : undefined);
       localStorage.setItem('cutora-reel-factory-batch', batch.id);
       pendingPreview.current = batch.id;
       setReelBatch(batch);
@@ -469,6 +507,20 @@ export function MediaBrowser({
   const enqueueLock = useRef(false);
   const [savedDrafts, setSavedDrafts] = useState<Awaited<ReturnType<typeof window.cutora.listDirectorDrafts>>>();
   const [saved, setSaved] = useState<{stories: Story[]; messages: DirectorMessage[]}>();
+  const [brief,setBrief] = useState('');
+  const [suggestion,setSuggestion] = useState<import('../../shared/story-proposal').StoryProposal>();
+  const suggest = async () => {
+    if (!drafts || !brief.trim() || enqueueLock.current) return;
+    enqueueLock.current = true;
+    setSendingReels(true);
+    setSuggestion(undefined);
+    try {
+      const proposal = await window.cutora.suggestStory(
+        draftSources.map(({folderId,assetId})=>({folderId,assetId})),drafts[0],brief.trim());
+      setSuggestion(proposal);
+    } catch (error) { onError(errorText(error)); }
+    finally { enqueueLock.current = false; setSendingReels(false); }
+  };
   const saveDraft = async () => {
     if (!drafts || enqueueLock.current) return;
     enqueueLock.current = true;
@@ -491,6 +543,7 @@ export function MediaBrowser({
       }
       const snapshot = await window.cutora.loadDirectorDraft(id);
       setMessages(snapshot.messages);
+      setSuggestion(undefined);
       setDraftSources(snapshot.files);
       setDrafts(snapshot.stories);
       setSaved({stories: snapshot.stories, messages: snapshot.messages});
@@ -528,6 +581,7 @@ export function MediaBrowser({
         ? { files: lastDraft.sources, stories: lastDraft.stories, messages: lastDraft.messages }
         : await window.cutora.reopenStory(id);
       setMessages(saved.messages);
+      setSuggestion(undefined);
       setDraftSources(saved.files);
       setDrafts(saved.stories);
     } catch (error) { onError(errorText(error)); }
@@ -539,6 +593,8 @@ export function MediaBrowser({
       const next = proposeStories(sources, series, locale === 'fa', tags);
       setMessages([]);
       setDraftSources(sources);
+      setSuggestion(undefined);
+      setBrief('');
       setDrafts(next);
     }
     catch (error) { onError(errorText(error)); }
@@ -594,6 +650,27 @@ export function MediaBrowser({
         onClose={() => { if (!reviewBusy) setReview(null); }}>
         <p>{t('نام‌ها و عددها را بررسی کن. برش و صدا ثابت می‌مانند و نسخهٔ قبلی در تاریخچه می‌ماند.',
           'Check names and numbers. Cuts and audio stay unchanged. The previous preview stays in history.')}</p>
+        {review.cues.length > 0 && <div className="s-speech-review">
+          {review.cues.map((cue, i) => <div key={i}>
+            {reviewUrl &&
+              <button type="button" className="s-button" disabled={reviewBusy}
+                aria-label={t('شنیدن عبارت', 'Listen to phrase') + ' ' + number(i + 1)}
+                aria-pressed={listening === i} onClick={() => {
+                  const audio = speechAudio.current;
+                  if (!audio) return;
+                  audio.pause();
+                  if (listening === i) { setListening(undefined); return; }
+                  audio.currentTime = Math.max(0, cue.startMs - 160) / 1000;
+                  setListening(i);
+                  void audio.play().catch(error => {
+                    if (error.name !== 'AbortError' && speechAudio.current === audio) setAudioUnavailable(true);
+                  });
+                }}>{listening === i ? t('توقف', 'Stop') : t('شنیدن', 'Listen')}</button>}
+            <span dir="ltr">{(cue.startMs / 1000).toFixed(2)} – {(cue.endMs / 1000).toFixed(2)} s</span>
+            <input aria-label={t('متن عبارت', 'Phrase text') + ' ' + number(i + 1)} dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
+              onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
+          </div>)}
+        </div>}
         {review.cues.length > 0 && reviewUrl &&
           <audio ref={attachSpeechAudio} src={reviewUrl} preload="metadata"
             onError={() => setAudioUnavailable(true)}
@@ -632,6 +709,17 @@ export function MediaBrowser({
               onChange={e=>updateCover(+e.target.value)}/>
           </label>
         </div>
+        {reviewUrl && review.covers && <div className="s-ai-covers">
+          {review.covers.map((title,index)=>{
+            const frame = Math.floor(review.frames * [0.72,0.48,0.96][index]);
+            return <button className="s-button" key={index} disabled={reviewBusy} aria-pressed={review.coverDesign===index}
+              onClick={()=>setReview({...review,edited:true,coverDesign:index,presentation:{...review.presentation,
+                social:{caption:'',hashtags:'',description:'',...review.presentation?.social,coverFrame:frame}}})}>
+              <video src={reviewUrl} muted preload="auto" onLoadedMetadata={event=>{event.currentTarget.currentTime=frame/25;}}/>
+              <strong>{title}</strong>
+            </button>;
+          })}
+        </div>}
         {reviewUrl && <CoverChoices url={reviewUrl} frames={review.frames} selected={review.presentation?.social?.coverFrame??10}
           disabled={reviewBusy} onSelect={updateCover}/>}
         <label>{t('عنوان خروجی','Output title')}
@@ -649,38 +737,18 @@ export function MediaBrowser({
         </details>
         {review.cues.length > 0 && review.style !== 'clean' && <small>{t('با تأیید خروجی، متن بازبینی‌شده کنار ویدیو با فرمت SRT و VTT ذخیره می‌شود.',
           'Approving the export saves reviewed SRT and VTT files beside the video.')}</small>}
-        {review.cues.length > 0 && <label>{t('ظاهر زیرنویس','Caption style')}
+        {review.cues.length > 0 && !review.fusion && <label>{t('ظاهر زیرنویس','Caption style')}
           <select disabled={reviewBusy} value={review.style??'standard'}
             onChange={event=>setReview({...review,style:event.target.value as SpeechReview['style']})}>
             <option value="standard">{t('سفید ساده','Classic')}</option>
             <option value="box">{t('زمینهٔ تیره','Dark background')}</option>
             <option value="lime">{t('سبز لیمویی','Lime')}</option>
             <option value="outline">{t('دورخط پررنگ','Heavy outline')}</option>
+            <option value="pulse">{t('متحرک · تأکید رنگی','Animated · color emphasis')}</option>
             <option value="cinema">{t('سینمایی','Cinema')}</option>
             <option value="clean">{t('بدون نوشته، با صدا','Clean with sound')}</option>
           </select>
         </label>}
-        <div className="s-speech-review">
-          {review.cues.map((cue, i) => <div key={i}>
-            {reviewUrl &&
-              <button type="button" className="s-button" disabled={reviewBusy}
-                aria-label={t('شنیدن عبارت', 'Listen to phrase') + ' ' + number(i + 1)}
-                aria-pressed={listening === i} onClick={() => {
-                  const audio = speechAudio.current;
-                  if (!audio) return;
-                  audio.pause();
-                  if (listening === i) { setListening(undefined); return; }
-                  audio.currentTime = Math.max(0, cue.startMs - 160) / 1000;
-                  setListening(i);
-                  void audio.play().catch(error => {
-                    if (error.name !== 'AbortError' && speechAudio.current === audio) setAudioUnavailable(true);
-                  });
-                }}>{listening === i ? t('توقف', 'Stop') : t('شنیدن', 'Listen')}</button>}
-            <span dir="ltr">{(cue.startMs / 1000).toFixed(2)} – {(cue.endMs / 1000).toFixed(2)} s</span>
-            <input aria-label={t('متن عبارت', 'Phrase text') + ' ' + number(i + 1)} dir="auto" maxLength={80} disabled={reviewBusy} value={review.texts[i]}
-              onChange={event => setReview({ ...review, texts: review.texts.map((v, j) => i === j ? event.target.value : v) })} />
-          </div>)}
-        </div>
         <button className="s-button" disabled={reviewBusy || !review.title.trim() || (review.presentation?.social?.coverFrame??10) >= review.frames || review.texts.some(v => !v.trim() || v.length > 80) ||
           (!review.cues.length && !review.edited)} onClick={() => void submitSpeech()}>
           {reviewBusy ? t('در حال ثبت…', 'Saving…') : review.cues.length && !review.edited && review.style === review.initialStyle && review.texts.every((v, i) => v.trim() === review.cues[i].text)
@@ -696,21 +764,106 @@ export function MediaBrowser({
           : t('صدای اصلی حفظ می‌شود. هر نما تا ۱۵ ثانیه است.', 'Original audio is retained. Each shot is up to 15 seconds.')}</p>
         <div className="s-story-grid">
           {drafts.map((draft, i) => {
-            const change = (patch: Partial<Story>) => setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
+            const duration = storyDuration(draft, draftSources);
+            const change = (patch: Partial<Story>) => {
+              setSuggestion(undefined);
+              setDrafts(drafts.map((d, j) => i === j ? {...d, ...patch} : d));
+            };
             return <fieldset key={i}>
               <legend>{t('روایت', 'Story')} {number(i+1)} · {number(draft.shots.length)} {t('نما', 'shots')}</legend>
               <bdi>{draft.shots.map(s => draftSources[s.source]?.fileName).join(' · ')}</bdi>
-              <label>{t('قاب', 'Frame')}
+              {duration && <div className="s-story-duration">
+                <label>{t('مدت کل (ثانیه)', 'Total seconds')}
+                  <input type="number" min={duration.min} max={duration.max} step="0.04"
+                    key={duration.total} defaultValue={duration.total}
+                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                    onBlur={event => {
+                      const field = event.currentTarget;
+                      const shots = duration.resize(field.valueAsNumber);
+                      if (shots && field.valueAsNumber !== duration.total) change({shots});
+                      else field.value = String(duration.total);
+                    }}/>
+                </label>
+                <small>{t('از','From')} {duration.min} {t('تا','to')} {duration.max} {t('ثانیه · مدت نماها دوباره تقسیم می‌شود.','seconds · redistributes shot lengths.')}</small>
+              </div>}
+              {drafts.length === 1 && draft.shots.length >= 3 && draft.audioSource === undefined &&
+                <section className="s-outline">
+                  <label>{t('داستان ویدیو','Story brief')}
+                    <input maxLength={300} disabled={sendingReels} value={brief}
+                      placeholder={t('مثلاً از انتخاب کاشی تا برگشت به خانه','From choosing tiles to returning home')}
+                      onChange={event=>{setBrief(event.target.value);setSuggestion(undefined);}}/>
+                  </label>
+                  <button className="s-button" disabled={sendingReels || !brief.trim()} onClick={()=>void suggest()}>
+                    {sendingReels ? t('در حال بررسی نماها…','Reviewing shots…') : t('پیشنهاد روایت و ۳ کاور با هوش مصنوعی محلی','Suggest a story and 3 covers locally')}
+                  </button>
+                  {suggestion && <div>
+                    <strong>{suggestion.title}</strong>
+                    <p>{suggestion.chapters.join(' ← ')}</p>
+                    <bdi>{suggestion.order.map(n=>draftSources[draft.shots[n].source].fileName).join(' · ')}</bdi>
+                    <button className="s-button" onClick={()=>{
+                      change({title:suggestion.title,chapters:suggestion.chapters,covers:suggestion.covers,
+                        coverDesign:0, social:{caption:'',hashtags:'',description:'',...draft.social,
+                          coverFrame:Math.floor((duration?.total ?? 1)*25*.72)},shots:suggestion.order.map(n=>draft.shots[n])});
+                      setSuggestion(undefined);
+                    }}>{t('اعمال روایت و کاورها','Use story and covers')}</button>
+                  </div>}
+                  {draft.chapters && <details>
+                    <summary>{draft.chapters.join(' ← ')}</summary>
+                    {(['chapters','covers'] as const).map(key=>draft[key]?.map((label,n)=><label key={key+n}>
+                      {key==='chapters' ? t('بخش','Chapter') : t('کاور','Cover')} {number(n+1)}
+                      <input value={label} maxLength={40} onChange={event=>change({
+                        [key]:draft[key]?.map((v,j)=>j===n?event.target.value:v)
+                      })}/>
+                    </label>))}
+                  </details>}
+                </section>}
+              {drafts.length === 1 && <label>
+                {t('خروجی تدوین','Editing output')}
+                <select value={draft.fusion?'resolve':'local'} onChange={event=>{
+                  const fusion=event.target.value==='resolve';
+                  change(fusion ? {fusion,aspect:'portrait',motion:'push',
+                    style:draft.speech?'pulse':undefined} : {fusion:undefined});
+                }}>
+                  <option value="local">{t('ویدیوی کاتورا','Cutora video')}</option>
+                  <option value="resolve" disabled={!!draft.layers?.length || !!draft.overlay || draft.audioSource !== undefined}>
+                    {t('داوینچی و فیوژن · کهربایی','Resolve and Fusion · Amber')}
+                  </option>
+                </select>
+              </label>}
+              {(draft.layers?.length || draft.overlay || draft.audioSource !== undefined) && <small>
+                {t('برای سبک کهربایی، چیدمان چندقابی و المان‌های متحرک را از تنظیمات بردار.',
+                  'Remove stacked video and motion overlays to select Amber.')}
+              </small>}
+              {draft.fusion && <div className="s-outline">
+                <label>{t('عنوان داستان','Story title')}
+                  <input maxLength={90} value={draft.title} onChange={event=>change({title:event.target.value})}/>
+                </label>
+                <small>{t('عمودی ۹:۱۶ · نوشته‌ها و موشن روی لایه‌های جدا · اجرای نهایی در داوینچی','Portrait 9:16 · separate motion and title layers · finish in Resolve')}</small>
+                <details>
+                  <summary>{t('ترتیب نماها و تیتر هر نما','Shot order and headings')}</summary>
+                  {draft.shots.map((shot,j)=><div key={shot.source} className="cd-row">
+                    <bdi>{draftSources[shot.source]?.fileName}</bdi>
+                    <input aria-label={t('تیتر نما','Shot heading')+' '+number(j+1)} maxLength={80} value={shot.text}
+                      onChange={event=>change({shots:draft.shots.map((s,k)=>j===k?{...s,text:event.target.value}:s)})}/>
+                    {j>0 && <button className="s-button" onClick={()=>{
+                      const shots=[...draft.shots];
+                      [shots[j-1],shots[j]]=[shots[j],shots[j-1]];
+                      change({shots});
+                    }}>{t('بالا','Up')}</button>}
+                  </div>)}
+                </details>
+              </div>}
+              {!draft.fusion && <label>{t('قاب', 'Frame')}
                 <select disabled={draft.audioSource!==undefined} value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
                 </select>
-              </label>
+              </label>}
               <label>{t('زیرنویس', 'Captions')}
                 <select value={draft.speech ? draft.speechEngine ?? 'speech' : draft.captions ? 'labels' : 'off'}
                   onChange={e => {
                     const choice = e.target.value;
                     change({speech:choice === 'speech' || choice === 'tinyasr-fa', captions:choice === 'labels',
-                      style:choice === 'speech' || choice === 'tinyasr-fa' ? draft.style : undefined,
+                      style:choice === 'speech' || choice === 'tinyasr-fa' ? draft.style ?? 'pulse' : undefined,
                       speechEngine:choice === 'tinyasr-fa' ? 'tinyasr-fa' : undefined});
                   }}>
                   <option value="off">{t('بدون متن', 'None')}</option>
@@ -722,16 +875,26 @@ export function MediaBrowser({
                   </option>
                 </select>
               </label>
-              <StyleSamples story={draft} onChange={change}/>
+              {!draft.fusion && <StyleSamples story={draft} onChange={change}/>}
+              {draft.fusion && <label>{t('حرکت نما','Camera motion')}
+                <select value={draft.motion} onChange={event=>change({motion:event.target.value as Story['motion']})}>
+                  <option value="push">{t('نزدیک‌شدن آرام','Gentle push')}</option>
+                  <option value="cut">{t('قاب ثابت','Static')}</option>
+                </select>
+              </label>}
+              {draft.color === 'natural' && !draft.grade && <button type="button" className="s-button"
+                onClick={() => change({grade:{...preset('natural'),exposure:0.2,sharpen:true}})}>
+                {t('کمی روشن‌تر و واضح‌تر','Lift brightness and sharpen')}
+              </button>}
               {draft.speechEngine && hasTinyAsr === false && <small role="alert">
                 {t('مدل تلگرام نصب نیست. برای ادامه، Whisper را انتخاب کن.', 'Install TinyASR or choose Whisper to continue.')}
               </small>}
               {draft.speech && <small>{t('متن آزمایشی را پیش از خروجی بازبینی کن.', 'Review the experimental transcript before exporting.')}</small>}
               <details className="s-story-advanced">
                 <summary>{t('عنوان، برش، رنگ و موشن', 'Title, trims, color and motion')}</summary>
-              <label>{t('عنوان روایت', 'Story title')}
+              {!draft.fusion && <label>{t('عنوان روایت', 'Story title')}
                 <input aria-label={t('عنوان روایت', 'Story title')} maxLength={90} value={draft.title} onChange={e => change({title:e.target.value})}/>
-              </label>
+              </label>}
               <label>{t('رنگ و نور', 'Color & light preset')}
                 <select value={draft.grade?.look ?? ''} onChange={e => change({color:'natural', grade:e.target.value ? preset(e.target.value as Look) : undefined})}>
                   <option value="">{t('بدون اصلاح (پیشنهاد شروع)', 'Original (recommended start)')}</option>
@@ -739,7 +902,7 @@ export function MediaBrowser({
                 </select>
               </label>
               {draft.grade && <label><input type="checkbox" checked={draft.grade.assumeSDR} onChange={e=>change({grade:{...draft.grade!,assumeSDR:e.target.checked}})}/>{t('اگر اطلاعات رنگ ثبت نشده، مطمئنم ویدئو SDR است.', 'If color metadata is missing, I know this video is SDR.')}</label>}
-              <details>
+              <details hidden={draft.fusion}>
                 <summary>{t('ریتم، موشن و چیدمان', 'Pace, motion and layout')}</summary>
                 <CreativePicker layers={draft.layers ?? (draft.overlay ? [draft.overlay] : [])} change={layers=>change({layers,overlay:undefined})}/>
               {draft.shots.length>=2 && draft.shots.length<=3 && <label>
@@ -764,11 +927,11 @@ export function MediaBrowser({
                   <option value="natural">{t('طبیعی', 'Natural')}</option><option value="warm">{t('گرم', 'Warm')}</option><option value="mono">{t('سیاه‌وسفید', 'Monochrome')}</option>
                 </select>
               </label>
-              <label>{t('گذار', 'Transition')}
+              {!draft.fusion && <label>{t('حرکت و گذار', 'Motion and transition')}
                 <select value={draft.motion} onChange={e => change({motion:e.target.value as Story['motion']})}>
-                  <option value="cut">{t('برش', 'Cut')}</option><option value="fade">{t('محو', 'Fade')}</option>
+                  <option value="cut">{t('برش', 'Cut')}</option><option value="push">{t('حرکت دوربین','Camera push')}</option><option value="fade">{t('محو', 'Fade')}</option>
                 </select>
-              </label>
+              </label>}
               <div className="s-story-pick">
                 <label>{t('انتخاب تصویری نما', 'Visual selection')}
                   <input type="checkbox" checked={!!draft.smart} onChange={e => change({smart:e.target.checked})}/>
@@ -800,12 +963,12 @@ export function MediaBrowser({
                     ? t('این بخش احتمالاً کوتاه است. شروع یا مدت را کمتر کن.', 'This section may be too short. Reduce the start or length.')
                     : warning === 'length' ? t('مدت باید بین ۱٫۵۲ و ۱۵ ثانیه باشد.', 'Length must be 1.52–15 s.')
                       : t('شروع باید بین صفر و ۸۶۴۰۰ ثانیه باشد.', 'Start must be 0–86400 s.')}</small>}
-                  {j > 0 && <button className="s-button" onClick={() => {
+                  {!draft.fusion && j > 0 && <button className="s-button" onClick={() => {
                     const shots = [...draft.shots];
                     [shots[j-1], shots[j]] = [shots[j], shots[j-1]];
                     change({shots});
                   }}>{t('انتقال به بالا', 'Move up')}</button>}
-                  {draft.captions && <input maxLength={80} aria-label={t('متن نما', 'Shot text')} value={shot.text} onChange={e =>
+                  {!draft.fusion && draft.captions && <input maxLength={80} aria-label={t('متن نما', 'Shot text')} value={shot.text} onChange={e =>
                     change({shots:draft.shots.map((s,k) => k === j ? {...s,text:e.target.value} : s)})}/>}
               </div>;
               })}
@@ -817,7 +980,8 @@ export function MediaBrowser({
           })}
         </div>
         <details className="s-story-advanced">
-          <summary>{t('دستیار تدوین، تمپلیت رنگ، کاور و نماهای اضافی', 'Editing assistant, color looks, cover and extra shots')}</summary>
+          <summary>{drafts.some(d=>d.fusion) ? t('ذخیرهٔ پیش‌نویس','Save draft')
+            : t('دستیار تدوین، تمپلیت رنگ، کاور و نماهای اضافی', 'Editing assistant, color looks, cover and extra shots')}</summary>
           <div className="cd-row">
             <button type="button" className="s-button" disabled={sendingReels || (saved?.stories === drafts && saved.messages === messages)}
               onClick={() => void saveDraft()}>{t('ذخیرهٔ پیش‌نویس و گفت‌وگو', 'Save draft and conversation')}</button>
@@ -825,13 +989,15 @@ export function MediaBrowser({
               ? t('در این پروژه ذخیره شد.', 'Saved in this project.')
               : t('برای ادامه بعد از بستن پنجره، پیش‌نویس را ذخیره کن.', 'Save to continue after closing this window.')}</small>
           </div>
-          <LocalDirector messages={messages} setMessages={setMessages} drafts={drafts} files={draftSources} context={draftSources.map(file=>file.fileName).join(' · ')} onChange={setDrafts}/>
-          <ShotChecklist files={draftSources} drafts={drafts} onChange={setDrafts}/>
+          {!drafts.some(d=>d.fusion) && <>
+            <LocalDirector messages={messages} setMessages={setMessages} drafts={drafts} files={draftSources} context={draftSources.map(file=>file.fileName).join(' · ')} onChange={setDrafts}/>
+            <ShotChecklist files={draftSources} drafts={drafts} onChange={setDrafts}/>
+          </>}
         </details>
         </div>
         <div className="s-story-actions">
           <button className="s-button s-primary"
-            disabled={sendingReels || drafts.some(d => (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
+            disabled={sendingReels || drafts.some(d => [...d.chapters??[], ...d.covers??[]].some(text=>!text.trim()) || (d.speechEngine && !hasTinyAsr) || !d.title.trim() || d.shots.some(s => shotWarning(s, draftSources[s.source]?.duration)))}
             onClick={() => void sendReels(drafts, draftSources)}>
             {sendingReels ? t('در حال ثبت…', 'Queueing…') : drafts.length === 1
               ? t('ساخت پیش‌نمایش', 'Build preview') : t('ساخت سه پیش‌نمایش', 'Build three previews')}
@@ -1292,6 +1458,8 @@ export function MediaBrowser({
           <small>{t('تلاش مدل در این دسته', 'Model attempts in this batch')}: {usageLabel(reelUsage(reelBatch.items))}</small>
           {reelBatch.captionStyle && reelBatch.captionStyle !== 'default' && <small>{captionChoices[reelBatch.captionStyle]}</small>}
           <span>
+            {reelBatch.items.some(item => item.state === 'resolve-ready') &&
+              <>{number(reelBatch.items.filter(item => item.state === 'resolve-ready').length)} {t('بستهٔ داوینچی', 'Resolve packages')} · </>}
             {number(reelBatch.items.filter(({ state }) => state === 'preview-ready').length)} {t('پیش‌نمایش آماده', 'previews ready')}
             {' · '}
             {number(reelBatch.items.filter(({ state }) => state === 'delivered').length)} {t('خروجی نهایی', 'final exports')}
@@ -1363,10 +1531,10 @@ export function MediaBrowser({
               {item.reason === 'interrupted' && <small>{t('پردازش قبلی قطع شد؛ برای جلوگیری از تکرار خودکار متوقف مانده.', 'The earlier run stopped; no automatic retry was made.')}</small>}
               {item.reason === 'story-footage' && <small>{t('بازه یا مدت ویدئو قابل پردازش نبود؛ کلیپ و زمان برش را بررسی کن.', 'The source or range could not be processed; check the clip and trim.')}</small>}
               {item.reason === 'runtime' && <small>{t('خطای اجرا؛ گزارش را در پوشهٔ دسته ببین', 'Runtime error; see the batch log')}</small>}
-              {(item.state === 'preview-ready' || item.state === 'delivered') && (
+              {(item.state === 'preview-ready' || item.state === 'delivered' || item.state === 'resolve-ready') && (
                 <>
                   <button className="s-button" onClick={() => { setComparisonStyle(undefined); setReelPreviewIndex(index); }}>
-                    {t('دیدن پیش‌نمایش و تأیید', 'Review preview & approve')}
+                    {item.state === 'resolve-ready' ? t('دیدن پیش‌نمایش', 'View preview') : t('دیدن پیش‌نمایش و تأیید', 'Review preview & approve')}
                   </button>
 
                 </>
@@ -1375,6 +1543,7 @@ export function MediaBrowser({
                 type="button" className="s-button s-primary" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, index).catch(error => onError(errorText(error)))}>
                 {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
               </button>}
+              {item.state === 'resolve-ready' && reelPreviewIndex !== index && resolveActions(reelBatch.id, index)}
               {item.state === 'finalizing' && <small>{t('در حال رندر نهایی', 'Rendering final reel')}</small>}
             </div>
           ))}
@@ -1384,13 +1553,14 @@ export function MediaBrowser({
               <button type="button" className="s-button" onClick={() => setReelPreviewIndex(null)}>
                 {t('بستن پیش‌نمایش', 'Close preview')}
               </button>
+              {selectedReel?.state === 'resolve-ready' && resolveActions(reelBatch.id, reelPreviewIndex)}
               {selectedReel?.state === 'delivered' && selectedReel.engine === 'local-story' && <button
                 type="button" className="s-button s-primary" onClick={() => void window.cutora.openStoryDelivery(reelBatch.id, reelPreviewIndex).catch(error => onError(errorText(error)))}>
                 {t('باز کردن پوشهٔ خروجی', 'Open export folder')}
               </button>}
               {reelPreview && selectedReel?.engine === 'local-story' &&
                 <button className="s-button" disabled={reviewBusy} onClick={() => void editSpeech(reelBatch.id, reelPreviewIndex)}>
-                  {selectedReel.hasSpeech ? t('زیرنویس، کاور و متن انتشار', 'Captions, cover and copy') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
+                  {selectedReel.hasSpeech ? t('ویرایش زیرنویس و کاور', 'Edit captions and cover') : t('کاور، رنگ و متن انتشار', 'Cover, color and copy')}
                 </button>}
               {selectedReel && !selectedReel.engine && ['preview-ready', 'delivered'].includes(selectedReel.state) && (
                 <div className="s-reel-caption-compare">
@@ -1442,10 +1612,15 @@ export function MediaBrowser({
                 ? activeVariant?.state === 'ready' && activeVariant.snapshotHash && activeVariant.renderHash &&
                   activeVariant.exportState !== 'delivered' && activeVariant.exportState !== 'finalizing'
                 : selectedReel?.state === 'preview-ready') && (
-                <button className="s-button s-primary" onClick={() => void window.cutora.approveReelFactoryPreview(
+                selectedReel?.fusion && selectedReel.hasSpeech && !selectedReel.reviewed
+                  ? <button className="s-button s-primary" onClick={()=>void editSpeech(reelBatch.id,reelPreviewIndex)}>
+                    {t('بازبینی زیرنویس پیش از ساخت پروژه','Review captions before building the project')}
+                  </button>
+                  : <button className="s-button s-primary" onClick={() => void window.cutora.approveReelFactoryPreview(
                   reelBatch.id, reelPreviewIndex, locale, comparisonStyle, activeVariant?.renderHash, reelPreview.token
                 ).catch(error => onError(errorText(error)))}>
-                  {t('تأیید و خروجی همین نسخه', 'Approve and export this version')}
+                  {selectedReel?.fusion ? t('تأیید و ساخت بستهٔ داوینچی','Approve and build Resolve package')
+                    : t('تأیید و خروجی همین نسخه', 'Approve and export this version')}
                 </button>
               )}
             </div>

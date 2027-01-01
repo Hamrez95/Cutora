@@ -55,9 +55,12 @@ export interface FolderTransferPlan {
 export type ReelCaptionStyle = 'default' | 'plain' | 'color' | 'fill';
 export type ReelComparisonStyle = Exclude<ReelCaptionStyle, 'default'> | 'clean';
 export interface ReelSource { folderId: string; assetId: string }
-export const storyStyles = ['standard','box','lime','outline','cinema','clean'] as const;
+export const storyStyles = ['standard','box','lime','outline','cinema','pulse','clean'] as const;
 export type StoryStyle = typeof storyStyles[number];
 export interface SpeechReview {
+  fusion?: boolean;
+  covers?: string[];
+  coverDesign?: number;
   frames: number;
   title: string;
   presentation?: import('./reel-story').Presentation;
@@ -78,8 +81,12 @@ export interface ReelBatch {
     gradeComparison?: string;
     storyHash?: string;
     hasSpeech?: boolean;
+    fusion?: boolean;
+    reviewed?: boolean;
+    resolveFrames?: number;
+    resolveScriptHash?: string;
     cuts?: { simultaneous?: boolean; source: number; name?: string; pick?: 'manual' | 'whole' | 'similar' | 'visual' | 'sparse' | 'unavailable'; start: number; length: number }[];
-    state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'delivered' | 'needs-review' | 'failed';
+    state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'resolve-ready' | 'delivered' | 'needs-review' | 'failed';
     reason?: 'master-silent' | 'asset-missing' | 'story-asr' | 'tinyasr-unavailable' | 'story-sdr' | 'story-cover' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';
   }>;
 }
@@ -94,6 +101,7 @@ export interface ReelHistory {
   truncated: boolean;
 }
 export interface StudioApi {
+  resolveProject(id: string, index: number, action: 'copy' | 'verify'): Promise<void>;
   openStoryDelivery(id: string, index: number): Promise<void>;
   tinyAsrInstalled(): Promise<boolean>;
   checkDirector(): Promise<'unconfigured' | 'offline' | 'unavailable'>;
@@ -104,13 +112,14 @@ export interface StudioApi {
   controlReelQueue(id: string, command: 'pause' | 'resume' | 'cancel'): Promise<void>;
   motionThumbnail(id:string):Promise<Uint8Array>;
   creativeAsset(id:string, reveal:boolean):Promise<Uint8Array | null>;
+  suggestStory(sources: ReelSource[], story: import('./reel-story').Story, brief: string): Promise<import('./story-proposal').StoryProposal>;
   saveDirectorDraft(sources: ReelSource[], stories: import('./reel-story').Story[], messages: DirectorMessage[]): Promise<string>;
   listDirectorDrafts(): Promise<{drafts: {id: string; title: string; count: number; createdAt: number}[]; unreadable: number}>;
   loadDirectorDraft(id: string): ReturnType<StudioApi['reopenStory']>;
   reopenStory(id: string): Promise<{ files: FolderMedia[]; stories: import('./reel-story').Story[]; messages: DirectorMessage[] }>;
   reelFactoryHistory(): Promise<ReelHistory>;
   readStorySpeech(id: string, index: number): Promise<SpeechReview>;
-  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string }): Promise<ReelBatch>;
+  reviseStorySpeech(id: string, index: number, hash: string, texts: string[], style?: StoryStyle, edits?: import('./reel-story').Presentation & { title: string; coverDesign?: number }): Promise<ReelBatch>;
   reelFactoryStatus(id: string): Promise<ReelBatch>;
   openReelFactoryBatch(id: string): Promise<void>;
   prepareReelFactoryPreview(id: string, index: number, style?: ReelComparisonStyle): Promise<{ token: string; url: string }>;

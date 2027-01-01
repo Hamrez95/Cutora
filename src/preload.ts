@@ -23,6 +23,7 @@ const api: CutoraApi = {
   revealProduction: (id) => ipcRenderer.invoke('cutora:production', 'reveal', { id }),
   openProductionResolve: () => ipcRenderer.invoke('cutora:production', 'open-resolve'),
   copyProductionDirectorRequest: (id,version) => ipcRenderer.invoke('cutora:production','copy-director-request',{id,version}),
+  resolveProject: (id,index,action) => ipcRenderer.invoke('cutora:reel-factory','resolve-project',{id,index,action}),
   openStoryDelivery: (id, index) => ipcRenderer.invoke('cutora:reel-factory', 'open-delivery', {id, index}),
   tinyAsrInstalled: () => ipcRenderer.invoke('cutora:reel-factory', 'tinyasr-installed'),
   checkDirector: () => ipcRenderer.invoke('cutora:reel-factory', 'director-check'),
@@ -33,6 +34,7 @@ const api: CutoraApi = {
     ? ipcRenderer.invoke('cutora:reel-factory', 'send-cloud', { sources, model, captionStyle })
     : ipcRenderer.invoke('cutora:reel-factory', 'send', { sources, captionStyle, stories, messages }),
   controlReelQueue: (id, command) => ipcRenderer.invoke('cutora:reel-factory', 'control', { id, command }),
+  suggestStory: (sources,story,brief) => ipcRenderer.invoke('cutora:reel-factory','suggest-story',{sources,story,brief}),
   saveDirectorDraft: (sources, stories, messages) => ipcRenderer.invoke('cutora:reel-factory', 'draft-save', {sources, stories, messages}),
   listDirectorDrafts: () => ipcRenderer.invoke('cutora:reel-factory', 'draft-list'),
   loadDirectorDraft: id => ipcRenderer.invoke('cutora:reel-factory', 'draft-load', id),

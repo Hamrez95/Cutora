@@ -665,8 +665,13 @@ def check_grade_source(v, assume):
 def story_plan(inputs, spec, locked=None):
     """Derive frame-aligned source ranges. A series uses opposite halves, never the same frames."""
     grade_filter(spec)
+    if "fusion" in spec and (type(spec["fusion"]) is not bool or
+            (spec["fusion"] and (spec.get("aspect", "portrait") != "portrait" or
+             spec.get("audioSource") is not None or spec.get("layers") or spec.get("overlay") or
+             spec.get("motion") == "fade" or spec.get("style") == "clean"))):
+        raise NeedsReview("story-footage")
     if (spec.get("pace") not in ("quick", "normal", "slow") or spec.get("color") not in ("natural", "warm", "mono")
-            or spec.get("motion") not in ("cut", "fade") or type(spec.get("captions")) is not bool
+            or spec.get("motion") not in ("cut", "fade", "push") or type(spec.get("captions")) is not bool
             or not 1 <= len(spec["shots"]) <= 12):
         raise NeedsReview("story-footage")
     if type(spec.get("smart", False)) is not bool:
@@ -985,7 +990,113 @@ def shot_cue(frames, label):
     return f"1\n00:00:00,000 --> 00:00:{seconds:02},{remainder * 40:03}\n{label}\n"
 
 
+def title_art(text, width, height, design, duration):
+    """Fixed layouts. The model supplies only a short label, never filter syntax."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 40 or re.search(r"[{}\\<>\x00-\x1f\u202a-\u202e]", text):
+        raise NeedsReview("story-cover")
+    color, background, anchor, margin = [
+        ("&H00FFFFFF", "&H0017110D", 2, .12),
+        ("&H0013120D", "&H0054FFCA", 8, .10),
+        ("&H00161210", "&H00FAFAFA", 2, .24),
+        ("&H0013120D", "&H0054FFCA", 8, .14)
+    ][design]
+    size = round(min(width, height) * (.054 if design == 3 else .08))
+    pad = round(size*.22)
+    effect = r"{\fad(140,180)\fscx87\fscy87\t(0,200,\fscx100\fscy100)}" if design == 3 else ""
+    return f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 0
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Heading,Tahoma,{size},{color},{color},{background},{background},-1,0,0,0,100,100,0,0,3,{pad},0,{anchor},{width//10},{width//10},{round(height*margin)},1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:{duration:05.2f},Heading,,0,0,0,,{effect}{safe_label(text)}
+"""
+
+
+def story_covers(package, spec, frames, shots=None):
+    def source_at(frame):
+        if shots is None:
+            return package / "reel.mp4", frame
+        for name, count in shots:
+            if frame < count:
+                return package / (name + ".mov"), frame
+            frame -= count
+        raise NeedsReview("story-cover")
+
+    social = spec.get("social")
+    if social:
+        save_json(str(package / "social.json"), {"title": spec["title"], **social})
+    covers = spec.get("covers")
+    if not covers:
+        source, frame = source_at(social["coverFrame"] if social else 10)
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(frame/25), "-i", str(source),
+                        "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, timeout=30)
+        if not (package / "cover.png").is_file():
+            raise NeedsReview("story-cover")
+        return
+    selected = spec.get("coverDesign", 0)
+    if type(selected) is not int or not 0 <= selected < 3 or len(covers) != 3:
+        raise NeedsReview("story-cover")
+    width, height = {"portrait": (1080, 1920), "landscape": (1920, 1080), "square": (1920, 1920)}[spec.get("aspect", "portrait")]
+    for i, text in enumerate(covers):
+        frame = int(frames * [.72, .48, .96][i])
+        if i == selected and spec.get("social"):
+            frame = spec["social"]["coverFrame"]
+        with tempfile.TemporaryDirectory(prefix=".cover-", dir=package.parent) as temp:
+            Path(temp, "title.ass").write_text(title_art(text, width, height, i, 2), encoding="utf8")
+            output = package / f"cover-{i+1}.png"
+            source, frame = source_at(frame)
+            subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(frame/25), "-i", str(source),
+                            "-vf", "setpts=PTS-STARTPTS,ass=title.ass", "-frames:v", "1", "-threads", "1", str(output)],
+                           cwd=temp, check=True, timeout=30)
+            if not output.is_file():
+                raise NeedsReview("story-cover")
+    shutil.copyfile(package / f"cover-{selected+1}.png", package / "cover.png")
+
+
+def animated_captions(cues, width, height, position, rows=None):
+    # Use the same design coordinates in the preview and the full-size export.
+    portrait = height > width
+    x, y = (720, 1280) if portrait else (1280, 720) if width > height else (900, 900)
+    size = 44 if portrait else 42
+    align, margin = {"top": (8, 0.14), "middle": (5, 0), "bottom": (2, 0.19)}[position]
+    if rows and position == "bottom":
+        margin = 1 / rows - .04
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {x}
+PlayResY: {y}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Main,Tahoma,{size},&H00FFFFFF,&H00FFFFFF,&H00111014,&H70000000,-1,0,0,0,100,100,0,0,1,3,2,{align},{x//14},{x//14},{round(y*margin)},1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    def stamp(ms):
+        return f"{ms//3600000}:{ms//60000%60:02}:{ms//1000%60:02}.{ms//10%100:02}"
+
+    events = []
+    for start, end, text in cues:
+        # Only trusted tags reach libass.
+        clean = re.sub(r"[{}\\<>\r\n\x00-\x1f\u202a-\u202e\u2066-\u2069]", " ", text)
+        clean = safe_label(clean)
+        # Keep one shaped run. Splitting Persian with inline colour tags can
+        # reorder the words on Windows builds of libass.
+        rise = min(160, (end-start)//3)
+        animation = (rf"{{\fad(55,65)\1c&H54FFCA&\fscx88\fscy88\t(0,{rise},\fscx105\fscy105)"
+                     rf"\t({rise},{rise+90},\fscx100\fscy100)\t({rise},{rise+250},\1c&HFFFFFF&)}}")
+        events.append(f"Dialogue: 0,{stamp(start)},{stamp(end)},Main,,0,0,0,,{animation}{clean}\n")
+    return header + "".join(events)
+
+
 STORY_STYLES = {
+    "pulse": "",
     "standard": "FontName=DejaVu Sans,FontSize=12,Outline=1,MarginV=48",
     "box": "FontName=Tahoma,FontSize=12,BorderStyle=3,OutlineColour=&H301B1214,Outline=2,Shadow=0,MarginV=48",
     "lime": "FontName=Tahoma,FontSize=11,Bold=1,PrimaryColour=&H007BF7BA,Outline=1,MarginV=48",
@@ -995,7 +1106,7 @@ STORY_STYLES = {
 }
 
 
-def render_story(inputs, plan, target, height):
+def render_story(inputs, plan, target, height, editable=False):
     spec = plan["spec"]
     style = spec.get("style","standard")
     if style not in STORY_STYLES:
@@ -1027,6 +1138,9 @@ def render_story(inputs, plan, target, height):
                 video += (
                     f",scale={width}:{row}{levels}:force_original_aspect_ratio=increase:force_divisible_by=2,"
                     f"crop={width}:{row}:(iw-ow)/2:(ih-oh)*{cut_info['focus']},setsar=1,format=yuv420p")
+            elif editable or spec.get("fusion"):
+                video += (f",scale={width}:{height}{levels}:force_original_aspect_ratio=increase:force_divisible_by=2,"
+                          f"crop={width}:{height},setsar=1,format=yuv420p")
             else:
                 video += (f",scale={width}:{height}{levels}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
                           f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p")
@@ -1041,14 +1155,35 @@ def render_story(inputs, plan, target, height):
                 video += ",hue=s=0"
             elif spec["color"] == "warm":
                 video += ",colorbalance=rs=.06:bs=-.04"
+            if spec.get("chapters") and master is None and not spec.get("fusion"):
+                if aspect == "portrait":
+                    # A soft, dark full-height backdrop keeps wide shots readable on phones.
+                    video += (f",split[full{n}][front{n}];[full{n}]scale=120:214,crop=120:66:0:74,"
+                              f"scale={width}:{height},boxblur=18:1,eq=brightness=-0.16[bg{n}];"
+                              f"[front{n}]crop={width}:{height//2}:0:{height//4}[fg{n}];"
+                              f"[bg{n}][fg{n}]overlay=0:{height//4}:shortest=1,setsar=1")
+                chapters = spec["chapters"]
+                if len(chapters) != 3:
+                    raise NeedsReview("story-footage")
+                for chapter in range(3):
+                    if n == chapter * count // 3:
+                        text = f"{chapter+1:02d}   {chapters[chapter]}"
+                        Path(tmp, f"heading{n}.ass").write_text(title_art(text, width, height, 3, 2.4), encoding="utf8")
+                        video += f",ass=heading{n}.ass"
+            if spec["motion"] == "push":
+                # One frame in, one frame out. Alternate a push and a pull.
+                progress = f"on/{cut_info['frames']-1}"
+                zoom = (f"1+0.07*({progress})" if spec.get("fusion") else
+                        f"1+0.09*({progress if n % 2 == 0 else '1-'+progress})")
+                video += (f",zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2'"
+                          f":d=1:s={width}x{height}:fps=25,setsar=1")
             if spec["motion"] == "fade":
                 video += f",fade=in:d=0.16,fade=out:st={length - 0.16:.3f}:d=0.16"
             if spec["captions"] and cut_info["text"].strip():
                 subtitle = shot_cue(cut_info["frames"], safe_label(cut_info["text"]))
             else:
                 subtitle = speech_srt(plan.get("speech", {}).get(str(n), []))
-            if subtitle and style != "clean":
-                Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
+            if subtitle and style != "clean" and not spec.get("fusion"):
                 appearance = STORY_STYLES[style]
                 if master is not None and spec.get("speech"):
                     # Anchor on the lower row seam rather than its subject's eyes.
@@ -1057,6 +1192,14 @@ def render_story(inputs, plan, target, height):
                 # libass force_style takes legacy SSA alignment values, unlike ASS inline overrides.
                 alignment = {"bottom": 2, "middle": 10, "top": 6}[spec.get("captionPosition", "bottom")]
                 caption = f",subtitles=line{n}.srt:force_style='{appearance},Alignment={alignment}'"
+                if style == "pulse" and spec.get("speech"):
+                    cues = plan["speech"][str(n)]
+                    ass = animated_captions(cues, width, height, spec.get("captionPosition", "bottom"),
+                                            count if master is not None else None)
+                    Path(tmp, f"line{n}.ass").write_text(ass, encoding="utf-8")
+                    caption = f",subtitles=line{n}.ass"
+                else:
+                    Path(tmp, f"line{n}.srt").write_text(subtitle, encoding="utf-8")
                 if master is not None and spec.get("speech"):
                     speech_filter = caption
                 else:
@@ -1095,11 +1238,13 @@ def render_story(inputs, plan, target, height):
             # Deliberately independent of speech/shot captions, including clean exports.
             filters.append(f"{video_out}ass=concept.ass[concept]")
             video_out = "[concept]"
-        output = Path(tmp) / "story.mp4"
+        output = Path(tmp) / ("story.mov" if editable else "story.mp4")
+        codec = (["-c:v", "prores_ks", "-profile:v", "2", "-pix_fmt", "yuv422p10le", "-c:a", "pcm_s16le"]
+                 if editable else ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac"])
         subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", video_out, "-map", "[a]",
             # concat emits a microsecond timebase. Force the reviewed 25 fps output so
             # MP4 does not discard the final decoded frame via a shortened edit list.
-            "-r", "25", "-fps_mode", "cfr", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000",
+            "-r", "25", "-fps_mode", "cfr", *codec, "-threads", "2", "-ar", "48000",
             "-movflags", "+faststart", str(output)] + (
                 ["-map", "[comparison]", "-frames:v", "1", "-threads", "1", "comparison.jpg"]
                 if comparison else []), cwd=tmp, check=True, timeout=600)
@@ -1113,6 +1258,9 @@ def render_story(inputs, plan, target, height):
             raise NeedsReview("story-footage")
         for cut_info in plan["cuts"]:
             verify_source(inputs[cut_info["source"]])
+        if spec.get("fusion"):
+            from resolve_edit import compose_preview
+            compose_preview(plan, output)
         os.replace(output, target)
         if comparison:
             import base64
@@ -1219,6 +1367,9 @@ def prepare_story(batch, manifest, status, status_file):
                 row["gradeComparison"] = comparison
             stored = batch / f"project-{i+1:02}.json"
             save_json(str(stored), {"kind": "story-v1", "plan": plan, "previewHash": digest_file(preview)})
+            if spec.get("fusion"):
+                row["fusion"] = True
+                row["reviewed"] = "revision" in manifest
             row["storyHash"] = digest_file(stored)
             row["hasSpeech"] = bool(plan.get("speech"))
             row["cuts"] = [dict(c, name=manifest["inputs"][c["source"]].get("name", "")) for c in plan["cuts"]]
@@ -1242,19 +1393,25 @@ def finalize_story(batch, manifest, index, row):
     with tempfile.TemporaryDirectory(prefix=".story-final-", dir=batch) as temp:
         package = Path(temp) / "package"
         package.mkdir()
-        render_story(manifest["inputs"], stored["plan"], package / "reel.mp4", 1920)
-        save_json(str(package / "story.json"), stored)
         spec = stored["plan"]["spec"]
+        save_json(str(package / "story.json"), stored)
+        if spec.get("fusion"):
+            if spec.get("speech") and "revision" not in manifest:
+                raise NeedsReview("plan-changed")
+            from resolve_edit import build_package
+            shots = build_package(stored["plan"], manifest["inputs"], package, render_story)
+            row["resolveFrames"] = sum(count for _, count in shots)
+            story_covers(package, spec, row["resolveFrames"], shots)
+            row["resolveScriptHash"] = digest_file(package / "Build.lua")
+            if spec.get("speech"):
+                export_reviewed_speech(package, stored["plan"])
+            shutil.copyfile(batch / f"preview-{index+1:02}.mp4", package / "preview.mp4")
+            os.rename(package, dest)
+            return
+        render_story(manifest["inputs"], stored["plan"], package / "reel.mp4", 1920)
         if "revision" in manifest and spec.get("speech") and spec.get("style") != "clean":
             export_reviewed_speech(package, stored["plan"])
-        social = spec.get("social")
-        if social:
-            save_json(str(package / "social.json"), {"title": spec["title"], **social})
-        seek = social["coverFrame"] / 25 if social else .4
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(seek), "-i", str(package / "reel.mp4"),
-                        "-frames:v", "1", "-threads", "1", str(package / "cover.png")], check=True, timeout=30)
-        if not (package / "cover.png").is_file():
-            raise NeedsReview("story-cover")
+        story_covers(package, spec, sum(c["frames"] for c in stored["plan"]["cuts"]))
         os.rename(package, dest)
 
 
@@ -1568,8 +1725,9 @@ def finalize(batch_id, batch, index):
         try:
             manifest = load_json(str(batch / "input.json"))
             if status["items"][index].get("engine") == "local-story":
-                finalize_story(batch, manifest, index, status["items"][index])
-                update(status_file, status, index, "delivered")
+                row = status["items"][index]
+                finalize_story(batch, manifest, index, row)
+                update(status_file, status, index, "resolve-ready" if row.get("resolveFrames") else "delivered")
                 return
             media = manifest["inputs"][index]
             verify_source(media)

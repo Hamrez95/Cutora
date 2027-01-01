@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
+import { checkedProposal } from '../src/shared/story-proposal';
 import type { FolderMedia } from '../src/shared/studio';
-import { proposeStories, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
+import { proposeStories, storyDuration, shotWarning, storyCueFrames, storyShotAt, validateStories } from '../src/shared/reel-story';
 
 const tags = ['خرید کاشی','کاشی‌کاری'];
 const files = [0,0,1,1].map(i => ({ labels:[{name:tags[i],kind:'topic'}] } as FolderMedia));
@@ -71,4 +72,38 @@ it('accepts only the local TinyASR speech engine on a captioned story',()=>{
   expect(validateStories([story],4)[0]).toMatchObject({speechEngine:'tinyasr-fa',style:'box'});
   for (const patch of [{speech:false},{speechEngine:'https://invalid'},{style:'arbitrary'}])
     expect(()=>validateStories([{...story,...patch}],4)).toThrow();
+});
+
+it('distributes the exact requested duration within each available cut', () => {
+  const clips = files.map((file, i) => ({...file, duration: i ? 22 : 4}));
+  const story = proposeStories(clips,false,true)[0];
+  story.shots[0].offset = 1;
+  const duration = storyDuration(story, clips)!;
+  const shots = duration.resize(40)!;
+  expect(shots[0]).toMatchObject({offset:1, seconds:3});
+  expect(shots.reduce((n,s) => n + Math.round(s.seconds! * 25),0)).toBe(1000);
+  expect(duration.resize(49)).toBeUndefined();
+  expect(validateStories([{...story,shots,motion:'push',speech:true,style:'pulse'}],4)[0].style).toBe('pulse');
+});
+
+it('accepts only a full shot permutation and three safe cover designs', () => {
+  const proposal = {title:'خرید',order:[2,0,1],chapters:['مسیر','انتخاب','خانه'],covers:['طرح اول','طرح دوم','طرح سوم']};
+  expect(checkedProposal(proposal,3)).toEqual(proposal);
+  expect(()=>checkedProposal({...proposal,order:[2,2,1]},3)).toThrow();
+  expect(()=>checkedProposal({...proposal,covers:['طرح اول','طرح دوم','{\\pos(2,3)}']},3)).toThrow();
+  expect(()=>checkedProposal({...proposal,order:[0,1,3]},3)).toThrow();
+  const story = proposeStories(files,false,true)[0];
+  expect(validateStories([{...story,chapters:proposal.chapters,covers:proposal.covers,coverDesign:2}],4)[0].coverDesign).toEqual(2);
+  expect(()=>validateStories([{...story,covers:proposal.covers,coverDesign:3}],4)).toThrow();
+});
+
+it('limits the Amber workflow to a portrait edit and preserves explicit starts and grades', () => {
+  const draft = proposeStories(files, false, true)[0];
+  const story = {...draft, fusion:true, motion:'push' as const,
+    shots:draft.shots.map(s=>({...s,offset:1})), color:'warm' as const};
+  const shots = storyDuration(story, files.map(()=>({duration:20})))!.resize(60)!;
+  expect(validateStories([{...story,shots}],4)[0]).toMatchObject({fusion:true,color:'warm',shots});
+  expect(shots.map(s=>s.seconds)).toEqual([15,15,15,15]);
+  for (const invalid of [{fusion:1},{aspect:'square'},{audioSource:0},{motion:'fade'}])
+    expect(()=>validateStories([{...story,...invalid}],4)).toThrow();
 });
