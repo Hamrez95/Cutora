@@ -1,0 +1,42 @@
+version: '0.1.0'
+status: experimental_inspired_by_references_not_exact_reproduction
+as_of: '2026-11-04'
+assumptions:
+  - 'Presets are design recommendations, not reverse-engineered plugin settings.'
+  - 'Text animations/typography must pass Persian RTL tests.'
+  - 'No original video/music/branding may be copied into user outputs without rights.'
+  - 'All outputs are editable where compatible; graphics exported to alpha may not be editable text in Resolve.'
+presets:
+  - id: kinetic-neon-persian
+    source_file: '1000052389.mp4'
+    storytelling: 'host + kinetic typography with neon color/perspective punctuation'
+    pacing: 'semantic_change_not_fixed_cut_interval'
+    graphics: ['oversized_farsi_titles', 'word_emphasis', 'punch_in', 'two_panel', 'neon_tint_optional', 'stamp_title']
+    approvals: ['story', 'script', 'style', 'cut', 'export']
+    risks: ['visual_fatigue', 'poor_skin_tones', 'subject_masking_for_behind_text']
+    mvp: false
+  - id: surreal-cinematic-product
+    source_file: '1000052391.mp4'
+    storytelling: 'real_presenter + surreal_montage + product_hero + branding'
+    graphics: ['warm_red_staging', 'curved_text', 'glow', 'split_face_effect_optional', 'masked_subject', 'match_cut', 'hero_product']
+    risks: ['manual_vfx_requirement', 'asset_rights', 'long_render', 'non-reproducible_source_effects']
+    mvp: false
+  - id: expert-explainer-fa
+    source_file: '1000052394.mp4'
+    storytelling: 'question + clear_explanation + insert_evidence + real_demo + conclusion'
+    graphics: ['hud_circle', 'callout', 'educational_insert', 'white_large_title', 'fine_caption', 'lower_third']
+    risks: ['technical_claims_must_be_verified', 'annotation_tracking', 'persian_line_breaks']
+    mvp: alternative
+  - id: checklist-instruction-fa
+    source_file: '1000052395.mp4'
+    storytelling: 'hook + numbered_checklist + evidence_insert_for_each_item + recap + cta'
+    graphics: ['numbered_cards', 'neon_highlight', 'left_right_layout', 'screenshot_insert', 'rounded_focus_box', 'end_card']
+    risks: ['face_occlusion', 'mobile_safe_zone', 'false_technical_advice']
+    mvp: preferred
+qc_requirements:
+  - 'source_media_immutable'
+  - 'persian_rtl_qa'
+  - 'audio_loudness_review'
+  - 'platform_safe_zone_preview'
+  - 'edit_plan_readback'
+  - 'human_approval_before_write_or_export'

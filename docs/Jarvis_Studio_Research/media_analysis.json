@@ -1,0 +1,1880 @@
+{
+  "date": "2026-11-04",
+  "source": "four attached mp4",
+  "observations": [
+    {
+      "file": "1000052389.mp4",
+      "duration_s": 52.753,
+      "size_mb": 30.65,
+      "video": {
+        "index": 0,
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 1080,
+        "height": 1920,
+        "color_range": "tv",
+        "color_space": "bt709",
+        "color_transfer": "bt709",
+        "color_primaries": "bt709",
+        "r_frame_rate": "30/1",
+        "bit_rate": "4696249"
+      },
+      "audio": {
+        "index": 1,
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "44100",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "bit_rate": "127949"
+      },
+      "mean_rgb": [
+        108,
+        107,
+        24
+      ],
+      "mean_approx_saturation": 0.76,
+      "candidate_events_threshold_0_15": [
+        {
+          "time_s": 6.6,
+          "scene_score": 0.159
+        },
+        {
+          "time_s": 6.633,
+          "scene_score": 0.263
+        },
+        {
+          "time_s": 6.7,
+          "scene_score": 0.467
+        },
+        {
+          "time_s": 6.767,
+          "scene_score": 0.244
+        },
+        {
+          "time_s": 6.8,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 10.867,
+          "scene_score": 0.971
+        },
+        {
+          "time_s": 11.167,
+          "scene_score": 0.204
+        },
+        {
+          "time_s": 11.267,
+          "scene_score": 0.177
+        },
+        {
+          "time_s": 11.567,
+          "scene_score": 0.226
+        },
+        {
+          "time_s": 12.467,
+          "scene_score": 0.839
+        },
+        {
+          "time_s": 15.567,
+          "scene_score": 0.235
+        },
+        {
+          "time_s": 15.6,
+          "scene_score": 0.477
+        },
+        {
+          "time_s": 24.3,
+          "scene_score": 0.247
+        },
+        {
+          "time_s": 24.367,
+          "scene_score": 0.248
+        },
+        {
+          "time_s": 32.533,
+          "scene_score": 0.202
+        },
+        {
+          "time_s": 32.833,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 33.433,
+          "scene_score": 0.238
+        },
+        {
+          "time_s": 36.0,
+          "scene_score": 0.169
+        },
+        {
+          "time_s": 36.1,
+          "scene_score": 0.446
+        },
+        {
+          "time_s": 48.7,
+          "scene_score": 0.752
+        }
+      ],
+      "grouped_scene_candidates": [
+        {
+          "time_s": 6.7,
+          "scene_score": 0.467
+        },
+        {
+          "time_s": 10.867,
+          "scene_score": 0.971
+        },
+        {
+          "time_s": 11.167,
+          "scene_score": 0.204
+        },
+        {
+          "time_s": 11.567,
+          "scene_score": 0.226
+        },
+        {
+          "time_s": 12.467,
+          "scene_score": 0.839
+        },
+        {
+          "time_s": 15.6,
+          "scene_score": 0.477
+        },
+        {
+          "time_s": 24.367,
+          "scene_score": 0.248
+        },
+        {
+          "time_s": 32.533,
+          "scene_score": 0.202
+        },
+        {
+          "time_s": 32.833,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 33.433,
+          "scene_score": 0.238
+        },
+        {
+          "time_s": 36.1,
+          "scene_score": 0.446
+        },
+        {
+          "time_s": 48.7,
+          "scene_score": 0.752
+        }
+      ],
+      "cut_estimation_caveat": "Automatically detected frame-change peaks; overlays/glitches/camera motion may be false positives. Not ground truth.",
+      "audio_measurements": {
+        "sampled_mono_sr": 16000,
+        "loudness_lufs_from_ffmpeg": -14.01,
+        "true_peak_dbfs_from_ffmpeg": 0.12,
+        "rms_median_dbfs": -14.53,
+        "rms_max_dbfs": -0.44,
+        "estimated_tempo_bpm": 125.0,
+        "detected_beat_count": 104,
+        "beat_times_s": [
+          0.128,
+          0.608,
+          1.12,
+          1.632,
+          2.176,
+          2.624,
+          3.072,
+          3.552,
+          4.032,
+          4.512,
+          5.024,
+          5.504,
+          5.952,
+          6.432,
+          6.88,
+          7.392,
+          7.84,
+          8.288,
+          8.736,
+          9.216,
+          9.728,
+          10.208,
+          10.656,
+          11.104,
+          11.584,
+          12.064,
+          12.576,
+          13.056,
+          13.568,
+          14.08,
+          14.592,
+          15.104,
+          15.616,
+          16.128,
+          16.608,
+          17.088,
+          17.568,
+          18.048,
+          18.528,
+          18.944,
+          19.424,
+          19.904,
+          20.384,
+          20.864,
+          21.344,
+          21.824,
+          22.336,
+          22.816,
+          23.296,
+          23.776,
+          24.288,
+          24.768,
+          25.248,
+          25.696,
+          26.112,
+          26.56,
+          26.976,
+          27.424,
+          27.904,
+          28.384,
+          28.832,
+          29.312,
+          29.792,
+          30.272,
+          30.752,
+          31.232,
+          31.68,
+          32.16,
+          32.64,
+          33.056,
+          33.504,
+          33.984,
+          34.464,
+          34.944,
+          35.488,
+          35.936,
+          36.352,
+          36.768,
+          37.184,
+          37.6,
+          38.08,
+          38.56,
+          39.04,
+          39.52,
+          39.968,
+          40.416,
+          40.864,
+          41.312,
+          41.792,
+          42.272,
+          42.752,
+          43.264,
+          43.776,
+          44.256,
+          44.768,
+          45.248,
+          45.728,
+          46.24,
+          46.72,
+          47.168,
+          47.648,
+          48.192,
+          48.672,
+          49.152
+        ],
+        "caveat": "Estimated tempo from mixed voice/music/sfx audio is not definitive. Cannot name song or identify instruments from numeric feature analysis.",
+        "per_second_rms": [
+          {
+            "s": 0,
+            "rms_dbfs": -13.26
+          },
+          {
+            "s": 1,
+            "rms_dbfs": -14.62
+          },
+          {
+            "s": 2,
+            "rms_dbfs": -17.16
+          },
+          {
+            "s": 3,
+            "rms_dbfs": -14.75
+          },
+          {
+            "s": 4,
+            "rms_dbfs": -14.61
+          },
+          {
+            "s": 5,
+            "rms_dbfs": -15.53
+          },
+          {
+            "s": 6,
+            "rms_dbfs": -14.74
+          },
+          {
+            "s": 7,
+            "rms_dbfs": -12.48
+          },
+          {
+            "s": 8,
+            "rms_dbfs": -12.82
+          },
+          {
+            "s": 9,
+            "rms_dbfs": -15.22
+          },
+          {
+            "s": 10,
+            "rms_dbfs": -13.51
+          },
+          {
+            "s": 11,
+            "rms_dbfs": -14.05
+          },
+          {
+            "s": 12,
+            "rms_dbfs": -13.88
+          },
+          {
+            "s": 13,
+            "rms_dbfs": -15.34
+          },
+          {
+            "s": 14,
+            "rms_dbfs": -12.16
+          },
+          {
+            "s": 15,
+            "rms_dbfs": -13.69
+          },
+          {
+            "s": 16,
+            "rms_dbfs": -12.64
+          },
+          {
+            "s": 17,
+            "rms_dbfs": -13.6
+          },
+          {
+            "s": 18,
+            "rms_dbfs": -14.55
+          },
+          {
+            "s": 19,
+            "rms_dbfs": -14.41
+          },
+          {
+            "s": 20,
+            "rms_dbfs": -15.83
+          },
+          {
+            "s": 21,
+            "rms_dbfs": -13.09
+          },
+          {
+            "s": 22,
+            "rms_dbfs": -12.12
+          },
+          {
+            "s": 23,
+            "rms_dbfs": -16.55
+          },
+          {
+            "s": 24,
+            "rms_dbfs": -13.64
+          },
+          {
+            "s": 25,
+            "rms_dbfs": -14.6
+          },
+          {
+            "s": 26,
+            "rms_dbfs": -12.78
+          },
+          {
+            "s": 27,
+            "rms_dbfs": -13.66
+          },
+          {
+            "s": 28,
+            "rms_dbfs": -13.47
+          },
+          {
+            "s": 29,
+            "rms_dbfs": -14.31
+          },
+          {
+            "s": 30,
+            "rms_dbfs": -16.7
+          },
+          {
+            "s": 31,
+            "rms_dbfs": -13.45
+          },
+          {
+            "s": 32,
+            "rms_dbfs": -14.79
+          },
+          {
+            "s": 33,
+            "rms_dbfs": -13.88
+          },
+          {
+            "s": 34,
+            "rms_dbfs": -14.96
+          },
+          {
+            "s": 35,
+            "rms_dbfs": -14.37
+          },
+          {
+            "s": 36,
+            "rms_dbfs": -12.45
+          },
+          {
+            "s": 37,
+            "rms_dbfs": -14.43
+          },
+          {
+            "s": 38,
+            "rms_dbfs": -14.51
+          },
+          {
+            "s": 39,
+            "rms_dbfs": -13.75
+          },
+          {
+            "s": 40,
+            "rms_dbfs": -13.71
+          },
+          {
+            "s": 41,
+            "rms_dbfs": -13.78
+          },
+          {
+            "s": 42,
+            "rms_dbfs": -17.26
+          },
+          {
+            "s": 43,
+            "rms_dbfs": -14.38
+          },
+          {
+            "s": 44,
+            "rms_dbfs": -14.46
+          },
+          {
+            "s": 45,
+            "rms_dbfs": -12.67
+          },
+          {
+            "s": 46,
+            "rms_dbfs": -12.91
+          },
+          {
+            "s": 47,
+            "rms_dbfs": -17.32
+          },
+          {
+            "s": 48,
+            "rms_dbfs": -27.04
+          },
+          {
+            "s": 49,
+            "rms_dbfs": -5.66
+          },
+          {
+            "s": 50,
+            "rms_dbfs": -36.18
+          },
+          {
+            "s": 51,
+            "rms_dbfs": -180.0
+          }
+        ]
+      }
+    },
+    {
+      "file": "1000052391.mp4",
+      "duration_s": 27.457,
+      "size_mb": 14.71,
+      "video": {
+        "index": 0,
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 1080,
+        "height": 1920,
+        "color_range": "tv",
+        "color_space": "bt709",
+        "color_transfer": "bt709",
+        "color_primaries": "bt709",
+        "r_frame_rate": "30/1",
+        "bit_rate": "4268241"
+      },
+      "audio": {
+        "index": 1,
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "44100",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "bit_rate": "127949"
+      },
+      "mean_rgb": [
+        100,
+        90,
+        82
+      ],
+      "mean_approx_saturation": 0.194,
+      "candidate_events_threshold_0_15": [
+        {
+          "time_s": 0.633,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 1.033,
+          "scene_score": 0.233
+        },
+        {
+          "time_s": 1.133,
+          "scene_score": 0.154
+        },
+        {
+          "time_s": 1.233,
+          "scene_score": 0.252
+        },
+        {
+          "time_s": 1.433,
+          "scene_score": 0.159
+        },
+        {
+          "time_s": 1.833,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 2.433,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 6.233,
+          "scene_score": 0.17
+        },
+        {
+          "time_s": 6.433,
+          "scene_score": 0.151
+        },
+        {
+          "time_s": 7.533,
+          "scene_score": 0.278
+        },
+        {
+          "time_s": 7.633,
+          "scene_score": 0.278
+        },
+        {
+          "time_s": 8.433,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 9.333,
+          "scene_score": 0.68
+        },
+        {
+          "time_s": 9.367,
+          "scene_score": 0.387
+        },
+        {
+          "time_s": 9.433,
+          "scene_score": 0.364
+        },
+        {
+          "time_s": 9.767,
+          "scene_score": 0.261
+        },
+        {
+          "time_s": 9.833,
+          "scene_score": 0.216
+        },
+        {
+          "time_s": 9.9,
+          "scene_score": 0.162
+        },
+        {
+          "time_s": 10.033,
+          "scene_score": 0.559
+        },
+        {
+          "time_s": 10.067,
+          "scene_score": 0.216
+        },
+        {
+          "time_s": 10.433,
+          "scene_score": 0.534
+        },
+        {
+          "time_s": 10.467,
+          "scene_score": 0.189
+        },
+        {
+          "time_s": 11.067,
+          "scene_score": 0.439
+        },
+        {
+          "time_s": 11.1,
+          "scene_score": 0.162
+        },
+        {
+          "time_s": 11.133,
+          "scene_score": 0.206
+        },
+        {
+          "time_s": 11.433,
+          "scene_score": 0.342
+        },
+        {
+          "time_s": 11.5,
+          "scene_score": 0.234
+        },
+        {
+          "time_s": 11.533,
+          "scene_score": 0.224
+        },
+        {
+          "time_s": 11.633,
+          "scene_score": 0.179
+        },
+        {
+          "time_s": 11.733,
+          "scene_score": 0.347
+        },
+        {
+          "time_s": 11.767,
+          "scene_score": 0.254
+        },
+        {
+          "time_s": 11.833,
+          "scene_score": 0.251
+        },
+        {
+          "time_s": 12.133,
+          "scene_score": 0.744
+        },
+        {
+          "time_s": 12.167,
+          "scene_score": 0.214
+        },
+        {
+          "time_s": 12.233,
+          "scene_score": 0.218
+        },
+        {
+          "time_s": 12.833,
+          "scene_score": 0.245
+        },
+        {
+          "time_s": 12.933,
+          "scene_score": 0.315
+        },
+        {
+          "time_s": 12.967,
+          "scene_score": 0.203
+        },
+        {
+          "time_s": 13.033,
+          "scene_score": 0.151
+        },
+        {
+          "time_s": 13.233,
+          "scene_score": 0.225
+        },
+        {
+          "time_s": 13.633,
+          "scene_score": 0.433
+        },
+        {
+          "time_s": 13.667,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 13.7,
+          "scene_score": 0.354
+        },
+        {
+          "time_s": 13.733,
+          "scene_score": 0.18
+        },
+        {
+          "time_s": 13.867,
+          "scene_score": 0.449
+        },
+        {
+          "time_s": 13.9,
+          "scene_score": 0.238
+        },
+        {
+          "time_s": 14.233,
+          "scene_score": 0.43
+        },
+        {
+          "time_s": 14.267,
+          "scene_score": 0.185
+        },
+        {
+          "time_s": 14.5,
+          "scene_score": 0.179
+        },
+        {
+          "time_s": 14.633,
+          "scene_score": 0.191
+        },
+        {
+          "time_s": 14.833,
+          "scene_score": 0.233
+        },
+        {
+          "time_s": 14.867,
+          "scene_score": 0.527
+        },
+        {
+          "time_s": 14.9,
+          "scene_score": 0.232
+        },
+        {
+          "time_s": 15.033,
+          "scene_score": 0.289
+        },
+        {
+          "time_s": 16.233,
+          "scene_score": 0.202
+        },
+        {
+          "time_s": 16.533,
+          "scene_score": 0.185
+        },
+        {
+          "time_s": 16.9,
+          "scene_score": 0.202
+        },
+        {
+          "time_s": 17.167,
+          "scene_score": 0.544
+        },
+        {
+          "time_s": 17.267,
+          "scene_score": 0.788
+        },
+        {
+          "time_s": 17.3,
+          "scene_score": 0.39
+        },
+        {
+          "time_s": 17.333,
+          "scene_score": 0.231
+        },
+        {
+          "time_s": 17.433,
+          "scene_score": 0.348
+        },
+        {
+          "time_s": 17.567,
+          "scene_score": 0.534
+        },
+        {
+          "time_s": 17.633,
+          "scene_score": 0.347
+        },
+        {
+          "time_s": 18.267,
+          "scene_score": 0.174
+        },
+        {
+          "time_s": 18.3,
+          "scene_score": 0.155
+        },
+        {
+          "time_s": 18.333,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 18.633,
+          "scene_score": 0.17
+        },
+        {
+          "time_s": 19.033,
+          "scene_score": 0.163
+        },
+        {
+          "time_s": 19.433,
+          "scene_score": 0.185
+        },
+        {
+          "time_s": 19.633,
+          "scene_score": 0.315
+        },
+        {
+          "time_s": 19.833,
+          "scene_score": 0.153
+        },
+        {
+          "time_s": 20.233,
+          "scene_score": 0.183
+        },
+        {
+          "time_s": 20.267,
+          "scene_score": 0.445
+        },
+        {
+          "time_s": 20.3,
+          "scene_score": 0.166
+        },
+        {
+          "time_s": 20.333,
+          "scene_score": 0.939
+        },
+        {
+          "time_s": 20.367,
+          "scene_score": 0.288
+        },
+        {
+          "time_s": 20.433,
+          "scene_score": 0.437
+        },
+        {
+          "time_s": 21.033,
+          "scene_score": 0.29
+        },
+        {
+          "time_s": 21.133,
+          "scene_score": 0.246
+        },
+        {
+          "time_s": 21.233,
+          "scene_score": 0.62
+        },
+        {
+          "time_s": 21.267,
+          "scene_score": 0.202
+        },
+        {
+          "time_s": 21.367,
+          "scene_score": 0.177
+        },
+        {
+          "time_s": 21.433,
+          "scene_score": 0.167
+        },
+        {
+          "time_s": 21.833,
+          "scene_score": 0.644
+        },
+        {
+          "time_s": 21.9,
+          "scene_score": 0.224
+        },
+        {
+          "time_s": 21.933,
+          "scene_score": 0.167
+        }
+      ],
+      "grouped_scene_candidates": [
+        {
+          "time_s": 0.633,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 1.233,
+          "scene_score": 0.252
+        },
+        {
+          "time_s": 1.833,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 2.433,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 6.233,
+          "scene_score": 0.17
+        },
+        {
+          "time_s": 7.533,
+          "scene_score": 0.278
+        },
+        {
+          "time_s": 8.433,
+          "scene_score": 0.16
+        },
+        {
+          "time_s": 9.333,
+          "scene_score": 0.68
+        },
+        {
+          "time_s": 10.033,
+          "scene_score": 0.559
+        },
+        {
+          "time_s": 10.433,
+          "scene_score": 0.534
+        },
+        {
+          "time_s": 11.067,
+          "scene_score": 0.439
+        },
+        {
+          "time_s": 11.733,
+          "scene_score": 0.347
+        },
+        {
+          "time_s": 12.133,
+          "scene_score": 0.744
+        },
+        {
+          "time_s": 12.933,
+          "scene_score": 0.315
+        },
+        {
+          "time_s": 13.867,
+          "scene_score": 0.449
+        },
+        {
+          "time_s": 14.867,
+          "scene_score": 0.527
+        },
+        {
+          "time_s": 16.233,
+          "scene_score": 0.202
+        },
+        {
+          "time_s": 16.533,
+          "scene_score": 0.185
+        },
+        {
+          "time_s": 17.267,
+          "scene_score": 0.788
+        },
+        {
+          "time_s": 18.267,
+          "scene_score": 0.174
+        },
+        {
+          "time_s": 18.633,
+          "scene_score": 0.17
+        },
+        {
+          "time_s": 19.033,
+          "scene_score": 0.163
+        },
+        {
+          "time_s": 19.633,
+          "scene_score": 0.315
+        },
+        {
+          "time_s": 20.333,
+          "scene_score": 0.939
+        },
+        {
+          "time_s": 21.233,
+          "scene_score": 0.62
+        },
+        {
+          "time_s": 21.833,
+          "scene_score": 0.644
+        }
+      ],
+      "cut_estimation_caveat": "Automatically detected frame-change peaks; overlays/glitches/camera motion may be false positives. Not ground truth.",
+      "audio_measurements": {
+        "sampled_mono_sr": 16000,
+        "loudness_lufs_from_ffmpeg": -13.76,
+        "true_peak_dbfs_from_ffmpeg": 0.12,
+        "rms_median_dbfs": -14.76,
+        "rms_max_dbfs": -0.43,
+        "estimated_tempo_bpm": 89.3,
+        "detected_beat_count": 36,
+        "beat_times_s": [
+          0.096,
+          0.8,
+          1.44,
+          2.08,
+          2.752,
+          3.456,
+          4.16,
+          4.832,
+          5.536,
+          6.24,
+          6.912,
+          7.584,
+          8.288,
+          8.96,
+          9.664,
+          10.336,
+          11.008,
+          11.712,
+          12.384,
+          13.088,
+          13.76,
+          14.432,
+          15.136,
+          15.84,
+          16.512,
+          17.216,
+          17.888,
+          18.592,
+          19.296,
+          20.0,
+          20.672,
+          21.344,
+          22.016,
+          22.656,
+          23.264,
+          23.872
+        ],
+        "caveat": "Estimated tempo from mixed voice/music/sfx audio is not definitive. Cannot name song or identify instruments from numeric feature analysis.",
+        "per_second_rms": [
+          {
+            "s": 0,
+            "rms_dbfs": -14.36
+          },
+          {
+            "s": 1,
+            "rms_dbfs": -15.28
+          },
+          {
+            "s": 2,
+            "rms_dbfs": -16.82
+          },
+          {
+            "s": 3,
+            "rms_dbfs": -16.54
+          },
+          {
+            "s": 4,
+            "rms_dbfs": -18.73
+          },
+          {
+            "s": 5,
+            "rms_dbfs": -18.26
+          },
+          {
+            "s": 6,
+            "rms_dbfs": -15.38
+          },
+          {
+            "s": 7,
+            "rms_dbfs": -20.21
+          },
+          {
+            "s": 8,
+            "rms_dbfs": -15.05
+          },
+          {
+            "s": 9,
+            "rms_dbfs": -10.73
+          },
+          {
+            "s": 10,
+            "rms_dbfs": -13.01
+          },
+          {
+            "s": 11,
+            "rms_dbfs": -12.53
+          },
+          {
+            "s": 12,
+            "rms_dbfs": -11.24
+          },
+          {
+            "s": 13,
+            "rms_dbfs": -13.45
+          },
+          {
+            "s": 14,
+            "rms_dbfs": -10.37
+          },
+          {
+            "s": 15,
+            "rms_dbfs": -12.14
+          },
+          {
+            "s": 16,
+            "rms_dbfs": -11.48
+          },
+          {
+            "s": 17,
+            "rms_dbfs": -11.72
+          },
+          {
+            "s": 18,
+            "rms_dbfs": -10.12
+          },
+          {
+            "s": 19,
+            "rms_dbfs": -12.68
+          },
+          {
+            "s": 20,
+            "rms_dbfs": -11.24
+          },
+          {
+            "s": 21,
+            "rms_dbfs": -13.56
+          },
+          {
+            "s": 22,
+            "rms_dbfs": -15.18
+          },
+          {
+            "s": 23,
+            "rms_dbfs": -8.69
+          },
+          {
+            "s": 24,
+            "rms_dbfs": -8.64
+          },
+          {
+            "s": 25,
+            "rms_dbfs": -54.57
+          },
+          {
+            "s": 26,
+            "rms_dbfs": -180.0
+          }
+        ]
+      }
+    },
+    {
+      "file": "1000052394.mp4",
+      "duration_s": 37.097,
+      "size_mb": 21.15,
+      "video": {
+        "index": 0,
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 1080,
+        "height": 1920,
+        "color_range": "tv",
+        "color_space": "bt709",
+        "color_transfer": "bt709",
+        "color_primaries": "bt709",
+        "r_frame_rate": "30/1",
+        "bit_rate": "4583591"
+      },
+      "audio": {
+        "index": 1,
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "44100",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "bit_rate": "127949"
+      },
+      "mean_rgb": [
+        91,
+        86,
+        75
+      ],
+      "mean_approx_saturation": 0.448,
+      "candidate_events_threshold_0_15": [
+        {
+          "time_s": 4.367,
+          "scene_score": 0.28
+        },
+        {
+          "time_s": 12.333,
+          "scene_score": 1.0
+        },
+        {
+          "time_s": 16.467,
+          "scene_score": 1.0
+        },
+        {
+          "time_s": 22.733,
+          "scene_score": 0.544
+        },
+        {
+          "time_s": 23.033,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 23.433,
+          "scene_score": 0.201
+        },
+        {
+          "time_s": 23.633,
+          "scene_score": 0.165
+        },
+        {
+          "time_s": 26.933,
+          "scene_score": 0.383
+        },
+        {
+          "time_s": 26.967,
+          "scene_score": 0.18
+        },
+        {
+          "time_s": 27.033,
+          "scene_score": 0.154
+        },
+        {
+          "time_s": 33.067,
+          "scene_score": 0.48
+        }
+      ],
+      "grouped_scene_candidates": [
+        {
+          "time_s": 4.367,
+          "scene_score": 0.28
+        },
+        {
+          "time_s": 12.333,
+          "scene_score": 1.0
+        },
+        {
+          "time_s": 16.467,
+          "scene_score": 1.0
+        },
+        {
+          "time_s": 22.733,
+          "scene_score": 0.544
+        },
+        {
+          "time_s": 23.033,
+          "scene_score": 0.152
+        },
+        {
+          "time_s": 23.433,
+          "scene_score": 0.201
+        },
+        {
+          "time_s": 26.933,
+          "scene_score": 0.383
+        },
+        {
+          "time_s": 33.067,
+          "scene_score": 0.48
+        }
+      ],
+      "cut_estimation_caveat": "Automatically detected frame-change peaks; overlays/glitches/camera motion may be false positives. Not ground truth.",
+      "audio_measurements": {
+        "sampled_mono_sr": 16000,
+        "loudness_lufs_from_ffmpeg": -13.85,
+        "true_peak_dbfs_from_ffmpeg": 0.12,
+        "rms_median_dbfs": -16.03,
+        "rms_max_dbfs": -0.46,
+        "estimated_tempo_bpm": 144.2,
+        "detected_beat_count": 82,
+        "beat_times_s": [
+          0.096,
+          0.544,
+          0.96,
+          1.376,
+          1.792,
+          2.208,
+          2.656,
+          3.136,
+          3.552,
+          3.968,
+          4.384,
+          4.8,
+          5.248,
+          5.664,
+          6.08,
+          6.496,
+          6.912,
+          7.328,
+          7.744,
+          8.16,
+          8.608,
+          9.024,
+          9.408,
+          9.824,
+          10.24,
+          10.656,
+          11.072,
+          11.488,
+          11.936,
+          12.32,
+          12.736,
+          13.12,
+          13.568,
+          13.984,
+          14.368,
+          14.784,
+          15.2,
+          15.616,
+          16.0,
+          16.384,
+          16.8,
+          17.216,
+          17.6,
+          17.984,
+          18.4,
+          18.816,
+          19.232,
+          19.616,
+          20.0,
+          20.416,
+          20.832,
+          21.248,
+          21.664,
+          22.08,
+          22.496,
+          22.912,
+          23.296,
+          23.712,
+          24.128,
+          24.544,
+          24.96,
+          25.344,
+          25.76,
+          26.144,
+          26.528,
+          26.944,
+          27.36,
+          27.744,
+          28.128,
+          28.544,
+          28.96,
+          29.376,
+          29.792,
+          30.208,
+          30.592,
+          31.008,
+          31.392,
+          31.808,
+          32.256,
+          32.672,
+          33.088,
+          33.504
+        ],
+        "caveat": "Estimated tempo from mixed voice/music/sfx audio is not definitive. Cannot name song or identify instruments from numeric feature analysis.",
+        "per_second_rms": [
+          {
+            "s": 0,
+            "rms_dbfs": -10.4
+          },
+          {
+            "s": 1,
+            "rms_dbfs": -9.55
+          },
+          {
+            "s": 2,
+            "rms_dbfs": -10.4
+          },
+          {
+            "s": 3,
+            "rms_dbfs": -15.58
+          },
+          {
+            "s": 4,
+            "rms_dbfs": -12.5
+          },
+          {
+            "s": 5,
+            "rms_dbfs": -12.4
+          },
+          {
+            "s": 6,
+            "rms_dbfs": -16.48
+          },
+          {
+            "s": 7,
+            "rms_dbfs": -17.6
+          },
+          {
+            "s": 8,
+            "rms_dbfs": -14.87
+          },
+          {
+            "s": 9,
+            "rms_dbfs": -17.44
+          },
+          {
+            "s": 10,
+            "rms_dbfs": -17.9
+          },
+          {
+            "s": 11,
+            "rms_dbfs": -18.21
+          },
+          {
+            "s": 12,
+            "rms_dbfs": -14.19
+          },
+          {
+            "s": 13,
+            "rms_dbfs": -14.94
+          },
+          {
+            "s": 14,
+            "rms_dbfs": -15.83
+          },
+          {
+            "s": 15,
+            "rms_dbfs": -13.29
+          },
+          {
+            "s": 16,
+            "rms_dbfs": -18.95
+          },
+          {
+            "s": 17,
+            "rms_dbfs": -13.23
+          },
+          {
+            "s": 18,
+            "rms_dbfs": -16.61
+          },
+          {
+            "s": 19,
+            "rms_dbfs": -16.61
+          },
+          {
+            "s": 20,
+            "rms_dbfs": -15.8
+          },
+          {
+            "s": 21,
+            "rms_dbfs": -13.01
+          },
+          {
+            "s": 22,
+            "rms_dbfs": -11.0
+          },
+          {
+            "s": 23,
+            "rms_dbfs": -11.83
+          },
+          {
+            "s": 24,
+            "rms_dbfs": -14.26
+          },
+          {
+            "s": 25,
+            "rms_dbfs": -14.76
+          },
+          {
+            "s": 26,
+            "rms_dbfs": -13.12
+          },
+          {
+            "s": 27,
+            "rms_dbfs": -14.48
+          },
+          {
+            "s": 28,
+            "rms_dbfs": -17.59
+          },
+          {
+            "s": 29,
+            "rms_dbfs": -16.95
+          },
+          {
+            "s": 30,
+            "rms_dbfs": -17.61
+          },
+          {
+            "s": 31,
+            "rms_dbfs": -16.59
+          },
+          {
+            "s": 32,
+            "rms_dbfs": -26.71
+          },
+          {
+            "s": 33,
+            "rms_dbfs": -6.45
+          },
+          {
+            "s": 34,
+            "rms_dbfs": -13.42
+          },
+          {
+            "s": 35,
+            "rms_dbfs": -96.21
+          },
+          {
+            "s": 36,
+            "rms_dbfs": -180.0
+          }
+        ]
+      }
+    },
+    {
+      "file": "1000052395.mp4",
+      "duration_s": 46.087,
+      "size_mb": 26.64,
+      "video": {
+        "index": 0,
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 1080,
+        "height": 1920,
+        "color_range": "tv",
+        "color_space": "bt709",
+        "color_transfer": "bt709",
+        "color_primaries": "bt709",
+        "r_frame_rate": "30/1",
+        "bit_rate": "4667467"
+      },
+      "audio": {
+        "index": 1,
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "44100",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "bit_rate": "127949"
+      },
+      "mean_rgb": [
+        41,
+        32,
+        27
+      ],
+      "mean_approx_saturation": 0.427,
+      "candidate_events_threshold_0_15": [
+        {
+          "time_s": 8.533,
+          "scene_score": 0.257
+        },
+        {
+          "time_s": 13.233,
+          "scene_score": 0.243
+        },
+        {
+          "time_s": 18.8,
+          "scene_score": 0.253
+        },
+        {
+          "time_s": 27.933,
+          "scene_score": 0.24
+        },
+        {
+          "time_s": 34.233,
+          "scene_score": 0.234
+        },
+        {
+          "time_s": 36.833,
+          "scene_score": 0.316
+        },
+        {
+          "time_s": 42.033,
+          "scene_score": 0.298
+        }
+      ],
+      "grouped_scene_candidates": [
+        {
+          "time_s": 8.533,
+          "scene_score": 0.257
+        },
+        {
+          "time_s": 13.233,
+          "scene_score": 0.243
+        },
+        {
+          "time_s": 18.8,
+          "scene_score": 0.253
+        },
+        {
+          "time_s": 27.933,
+          "scene_score": 0.24
+        },
+        {
+          "time_s": 34.233,
+          "scene_score": 0.234
+        },
+        {
+          "time_s": 36.833,
+          "scene_score": 0.316
+        },
+        {
+          "time_s": 42.033,
+          "scene_score": 0.298
+        }
+      ],
+      "cut_estimation_caveat": "Automatically detected frame-change peaks; overlays/glitches/camera motion may be false positives. Not ground truth.",
+      "audio_measurements": {
+        "sampled_mono_sr": 16000,
+        "loudness_lufs_from_ffmpeg": -13.98,
+        "true_peak_dbfs_from_ffmpeg": 0.12,
+        "rms_median_dbfs": -14.34,
+        "rms_max_dbfs": -0.46,
+        "estimated_tempo_bpm": 117.2,
+        "detected_beat_count": 84,
+        "beat_times_s": [
+          0.096,
+          0.64,
+          1.152,
+          1.664,
+          2.176,
+          2.688,
+          3.168,
+          3.616,
+          4.096,
+          4.608,
+          5.12,
+          5.632,
+          6.048,
+          6.496,
+          6.976,
+          7.488,
+          7.968,
+          8.512,
+          8.992,
+          9.504,
+          10.048,
+          10.56,
+          11.104,
+          11.584,
+          12.096,
+          12.576,
+          13.12,
+          13.6,
+          14.112,
+          14.624,
+          15.136,
+          15.616,
+          16.064,
+          16.576,
+          17.12,
+          17.696,
+          18.208,
+          18.752,
+          19.232,
+          19.712,
+          20.224,
+          20.736,
+          21.248,
+          21.76,
+          22.304,
+          22.816,
+          23.36,
+          23.872,
+          24.384,
+          24.896,
+          25.44,
+          26.016,
+          26.464,
+          26.944,
+          27.424,
+          27.904,
+          28.416,
+          28.896,
+          29.44,
+          29.984,
+          30.496,
+          31.04,
+          31.584,
+          32.064,
+          32.576,
+          33.088,
+          33.632,
+          34.176,
+          34.688,
+          35.232,
+          35.776,
+          36.256,
+          36.768,
+          37.28,
+          37.76,
+          38.24,
+          38.72,
+          39.232,
+          39.744,
+          40.256,
+          40.8,
+          41.376,
+          41.92,
+          42.464
+        ],
+        "caveat": "Estimated tempo from mixed voice/music/sfx audio is not definitive. Cannot name song or identify instruments from numeric feature analysis.",
+        "per_second_rms": [
+          {
+            "s": 0,
+            "rms_dbfs": -12.4
+          },
+          {
+            "s": 1,
+            "rms_dbfs": -12.66
+          },
+          {
+            "s": 2,
+            "rms_dbfs": -13.86
+          },
+          {
+            "s": 3,
+            "rms_dbfs": -13.8
+          },
+          {
+            "s": 4,
+            "rms_dbfs": -12.77
+          },
+          {
+            "s": 5,
+            "rms_dbfs": -14.15
+          },
+          {
+            "s": 6,
+            "rms_dbfs": -12.9
+          },
+          {
+            "s": 7,
+            "rms_dbfs": -14.77
+          },
+          {
+            "s": 8,
+            "rms_dbfs": -13.38
+          },
+          {
+            "s": 9,
+            "rms_dbfs": -12.76
+          },
+          {
+            "s": 10,
+            "rms_dbfs": -15.83
+          },
+          {
+            "s": 11,
+            "rms_dbfs": -15.73
+          },
+          {
+            "s": 12,
+            "rms_dbfs": -16.88
+          },
+          {
+            "s": 13,
+            "rms_dbfs": -13.3
+          },
+          {
+            "s": 14,
+            "rms_dbfs": -13.65
+          },
+          {
+            "s": 15,
+            "rms_dbfs": -15.04
+          },
+          {
+            "s": 16,
+            "rms_dbfs": -15.83
+          },
+          {
+            "s": 17,
+            "rms_dbfs": -16.52
+          },
+          {
+            "s": 18,
+            "rms_dbfs": -17.12
+          },
+          {
+            "s": 19,
+            "rms_dbfs": -12.41
+          },
+          {
+            "s": 20,
+            "rms_dbfs": -13.36
+          },
+          {
+            "s": 21,
+            "rms_dbfs": -11.88
+          },
+          {
+            "s": 22,
+            "rms_dbfs": -13.86
+          },
+          {
+            "s": 23,
+            "rms_dbfs": -13.54
+          },
+          {
+            "s": 24,
+            "rms_dbfs": -14.95
+          },
+          {
+            "s": 25,
+            "rms_dbfs": -13.31
+          },
+          {
+            "s": 26,
+            "rms_dbfs": -14.03
+          },
+          {
+            "s": 27,
+            "rms_dbfs": -16.86
+          },
+          {
+            "s": 28,
+            "rms_dbfs": -13.1
+          },
+          {
+            "s": 29,
+            "rms_dbfs": -14.16
+          },
+          {
+            "s": 30,
+            "rms_dbfs": -11.29
+          },
+          {
+            "s": 31,
+            "rms_dbfs": -17.21
+          },
+          {
+            "s": 32,
+            "rms_dbfs": -15.71
+          },
+          {
+            "s": 33,
+            "rms_dbfs": -15.28
+          },
+          {
+            "s": 34,
+            "rms_dbfs": -12.87
+          },
+          {
+            "s": 35,
+            "rms_dbfs": -13.94
+          },
+          {
+            "s": 36,
+            "rms_dbfs": -13.47
+          },
+          {
+            "s": 37,
+            "rms_dbfs": -12.95
+          },
+          {
+            "s": 38,
+            "rms_dbfs": -14.57
+          },
+          {
+            "s": 39,
+            "rms_dbfs": -13.24
+          },
+          {
+            "s": 40,
+            "rms_dbfs": -13.37
+          },
+          {
+            "s": 41,
+            "rms_dbfs": -16.89
+          },
+          {
+            "s": 42,
+            "rms_dbfs": -6.32
+          },
+          {
+            "s": 43,
+            "rms_dbfs": -14.11
+          },
+          {
+            "s": 44,
+            "rms_dbfs": -99.68
+          },
+          {
+            "s": 45,
+            "rms_dbfs": -180.0
+          }
+        ]
+      }
+    }
+  ]
+}
