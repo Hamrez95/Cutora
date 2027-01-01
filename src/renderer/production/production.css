@@ -1134,3 +1134,24 @@
 .p-quick-start h2 { margin:0 0 6px; }
 .p-quick-start p { margin:0; max-width:54ch; }
 .p-manual-planning > summary { cursor:pointer; padding:12px; margin-block:8px; border:1px solid var(--s-line); border-radius:10px; font-weight:600; }
+.p-workspace-bar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:12px}
+.p-history-list {flex-basis:100%;border:1px solid var(--s-line);border-radius:12px;padding:12px}
+.p-history-list > div {display:flex;align-items:center;justify-content:space-between;gap:8px;padding-block:6px}
+.p-demo-card {display:flex;flex-direction:column;gap:8px;text-align:start;overflow:hidden}
+.p-demo-screen {position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:10px;background:#252134}
+.p-demo-screen img,.p-demo-screen video {width:100%;height:100%;object-fit:cover;display:block}
+.p-demo-graphics {position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 1px 4px #201529;display:flex;align-items:flex-start;justify-content:space-between;padding:9%;direction:rtl}
+.p-demo-mark,.p-demo-title {background:#33233ddd;border-radius:8px;padding:5px 10px;font-weight:800}
+.p-demo-kinetic .p-demo-mark {background:#e1b145;color:#29223d}
+.p-demo-cinematic .p-demo-title {background:#29213a99;letter-spacing:.04em}
+.p-demo-explainer .p-demo-mark {border:2px solid #e9c75a;border-radius:50%;background:#30263888}
+.p-demo-checklist .p-demo-mark {background:#4f927c}
+.p-demo-screen.is-playing .p-demo-title {animation:cutora-demo-reveal 2.4s ease-in-out infinite}
+.p-demo-screen.is-playing .p-demo-mark {animation:cutora-demo-mark 2.4s ease-in-out infinite}
+@keyframes cutora-demo-reveal {0%,100%{opacity:.7;transform:translateY(5px)} 20%,80%{opacity:1;transform:translateY(0)}}
+@keyframes cutora-demo-mark {0%,100%{transform:scale(.95)} 35%,65%{transform:scale(1.06)}}
+.p-demo-actions {display:flex;gap:6px}
+@media(prefers-reduced-motion:reduce){.p-demo-screen *{animation:none!important}}
+.p-derived-thumb {display:inline-flex;width:68px;height:42px;align-items:center;justify-content:center;background:var(--s-lavender,#ddd4f5);border-radius:8px}
+.p-reference-evidence summary {cursor:pointer;font-size:.85rem}
+.p-reference-evidence img {width:100%;height:auto;border-radius:8px}

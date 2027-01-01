@@ -289,7 +289,15 @@ function installIpcHandlers(): void {
     if (!catalog || !production || closing || libraryState !== 'ready') throw new Error('کتابخانه در دسترس نیست.');
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('درخواست معتبر نیست.');
     const p=payload as Record<string,unknown>;
-    if(action==='list'||action==='create'||action==='save') return catalog.request('production',{...p,action});
+    if(action==='list'||action==='create'||action==='history'||action==='restore'||action==='create-reels') return catalog.request('production',{...p,action});
+    if(action==='save') {
+      const saved=await catalog.request<Production>('production',{...p,action});
+      if(saved.input.title.trim()) {
+        try {await production.ensureWorkspace(saved.id);}
+        catch {throw new Error('تغییرات ذخیره شد ولی پوشه ساخته نشد؛ نسخهٔ ذخیره‌شده را دوباره باز کن و مسیر کتابخانه را بررسی کن.');}
+      }
+      return saved;
+    }
     if(['approve-story','approve-output','approve-package','schedule','unschedule','note'].includes(String(action))) return catalog.request('production',{...p,action});
     if(action==='open-resolve') {
       const file=path.join(process.env.ProgramFiles || '', 'Blackmagic Design','DaVinci Resolve','Resolve.exe');
@@ -308,7 +316,7 @@ function installIpcHandlers(): void {
       playbackTokens.set(token,{libraryRoot:settings.libraryRoot!,root:media.root,relativePath:media.relative,mime:media.output.kind==='image'?({'.png':'image/png','.webp':'image/webp'}[path.extname(media.file)]||'image/jpeg'):'video/mp4',expires:Date.now()+6*60*60_000});
       return {token,url:`cutora-media://play/${token}`};
     }
-    if(!['prepare','import-output','frame','save-cover','export'].includes(String(action)))throw new Error('عملیات محتوا شناخته نشد.');
+    if(!['prepare','import-output','frame','save-cover','export','calendar-file'].includes(String(action)))throw new Error('عملیات محتوا شناخته نشد.');
     if(studio?.busy || importJobs.size+backupJobs.size+externalIndexJobs.size+transferJobs.size+proxyJobs.size>0) throw new Error('اول صبر کن پردازش فایل‌ها تموم بشه.');
     productionWork++;
     try {return await productionQueue.run(async()=>{

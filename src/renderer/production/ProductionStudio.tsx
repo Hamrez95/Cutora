@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import type { FolderMedia } from "../../shared/studio";
+import { ProductionHistory } from "./ProductionHistory";
 import {
   ArrowRight,
   Check,
@@ -35,10 +37,14 @@ export default function ProductionStudio({
   mode,
   search,
   onQuickStart,
+  initialSources,
+  onSourcesUsed,
 }: {
   mode: "desk" | "calendar";
   search: string;
   onQuickStart?: () => void;
+  initialSources?: {sources: FolderMedia[]; tags: string[]};
+  onSourcesUsed?: () => void;
 }) {
   const { text: t, number } = useLanguage();
   const [docs, setDocs] = useState<Production[]>([]);
@@ -75,6 +81,39 @@ export default function ProductionStudio({
       active = false;
     };
   }, []);
+  const consumed = useRef(false);
+  useEffect(() => {
+    if (!initialSources?.sources.length || mode !== "desk" || consumed.current) return;
+    consumed.current = true;
+    const sources = initialSources.sources;
+    lock.current = true;
+    setBusy(true);
+    void (async () => {
+      try {
+        const draft = await window.cutora.createProduction("reel");
+        const first = sources[0].fileName.replace(/\.[^.]+$/, "");
+        const saved = await window.cutora.saveProduction(draft.id, draft.version, {
+          ...draft.input,
+          title: first.slice(0, 160),
+          goal: initialSources.tags.join("، "),
+          shots: sources.filter(s => s.mediaKind === "video" || s.mediaKind === "image").map(s => ({
+            id: crypto.randomUUID(), assetId:s.assetId, folderId:s.folderId, name:s.fileName,
+            inSeconds:0, outSeconds: Math.min(s.duration || 5, 15), role:"",
+          })),
+        });
+        accept(saved);
+        setStep(0);
+        setNotice("پروژه ساخته شد؛ عنوان و هدف رو بررسی کن و ادامه بده.");
+      } catch (e) {
+        setError(String(e));
+        await reload().catch(()=>{});
+      } finally {
+        lock.current = false;
+        setBusy(false);
+        onSourcesUsed?.();
+      }
+    })();
+  }, [initialSources, mode]);
   const dirty = !!doc && JSON.stringify(doc.input) !== JSON.stringify(input);
   const save = async () => {
     if (!doc || !input)
@@ -219,6 +258,10 @@ export default function ProductionStudio({
       );
       await window.cutora.revealProduction(latest.id);
     });
+  const exportCalendar = () => void perform(async latest => {
+    const file = await window.cutora.productionCalendarFile(latest.id, latest.version);
+    setNotice(t("فایل تقویم آماده شد؛ آن را در Google Calendar وارد کن: ", "Calendar file ready to import: ") + file);
+  });
   const visible = docs.filter(
     (p) =>
       (!channel || p.input.channel === channel) &&
@@ -311,9 +354,19 @@ export default function ProductionStudio({
           onSelect={choose}
           transition={transition}
           exportPackage={exportPackage}
+          exportCalendar={exportCalendar}
         />
       ) : editor ? (
         <>
+          <ProductionHistory doc={doc} busy={busy} restore={(version) => {
+            void run(async () => {
+              const latest = await save();
+              const restored = await window.cutora.restoreProduction(latest.id, latest.version, version);
+              accept(restored);
+              setStep(productionStage(restored));
+              setNotice(t("نسخهٔ قبلی به‌عنوان نسخهٔ تازه برگشت؛ تأییدهای تدوین دوباره بررسی می‌شن.", "Restored as a new revision; approvals must be reviewed."));
+            });
+          }} />
           <div className="p-variant-row">
             <span className="p-hint">
               {t(
@@ -394,6 +447,13 @@ export default function ProductionStudio({
                   busy={busy}
                   perform={perform}
                   transition={transition}
+                  createReels={() => void run(async () => {
+                    const latest=await save();
+                    const reels=await window.cutora.createProductionReels(latest.id,latest.version);
+                    setDocs(old=>[...reels,...old.filter(p=>!reels.some(r=>r.id===p.id))]);
+                    setNotice(t("۳ پیش‌نویس مستقل ساخته شد؛ در میز محتوا بازشون کن و برش‌ها رو بازبینی کن.",
+                      "Three independent drafts created. Open them from the content desk to review their cuts."));
+                  })}
                 />
               ) : step === 3 ? (
                 <Packaging
@@ -413,6 +473,7 @@ export default function ProductionStudio({
                   onSelect={choose}
                   transition={transition}
                   exportPackage={exportPackage}
+                  exportCalendar={exportCalendar}
                 />
               )}
             </div>
