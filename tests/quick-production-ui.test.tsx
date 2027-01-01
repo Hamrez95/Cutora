@@ -255,10 +255,17 @@ it('selects Amber without a render and keeps Resolve actions beside the preview'
     select.value='resolve';
     select.dispatchEvent(new Event('change',{bubbles:true}));
   });
+  const frame=dialog.querySelector<HTMLOptionElement>('option[value=landscape]')!.closest('select')!;
+  await act(async()=>{
+    frame.value='square'; frame.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await act(async()=>{
+    frame.value='landscape'; frame.dispatchEvent(new Event('change',{bubbles:true}));
+  });
   expect(send).not.toHaveBeenCalled();
   await click(button('Build preview',dialog));
   await wait(()=>button('Copy Resolve command'));
-  expect(send.mock.calls[0][3][0]).toMatchObject({fusion:true,motion:'push',aspect:'portrait'});
+  expect(send.mock.calls[0][3][0]).toMatchObject({fusion:true,motion:'push',aspect:'landscape'});
   await click(button('View preview'));
   await wait(()=>document.querySelector('.s-reel-inline-preview .s-resolve-actions'));
   await click(button('Copy Resolve command'));

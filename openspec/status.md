@@ -180,3 +180,6 @@ Probe lifecycle follow-up: bounded inspection before cleanup of the newly create
 
 ## 2026-12-31 · Caption diagnostic after #100
 [Local synthetic comparison](evidence/caption-synthetic-diagnostic.md) ran TinyASR fa/en-fa and Whisper small on the same generated 50-word corpus plus silence. Scorer tests PASS. All missed literal Atlas/60. TTS event times are not manual annotations; no human correction time or Windows benchmark was measured. RF10-C remains open; no default backend or shipping decision changed.
+
+## 2027-01-01 · Resolve multi-aspect development
+[Linux evidence](evidence/resolve-aspects-linux.md): Amber can now request portrait, landscape or square; package inventory pins linked assets and verification checks it. Focused typecheck, 42 Vitest and four Python tests passed with synthetic fixtures and mocked artwork. Native Resolve reimport/relink and human review NOT RUN; T08 remains open.

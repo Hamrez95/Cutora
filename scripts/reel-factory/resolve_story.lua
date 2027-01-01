@@ -14,7 +14,7 @@ local function run()
     if file then file:close(); error("Already rendered") end
   end
   local p=assert(pm:CreateProject(projectName))
-  for k,v in pairs({timelineFrameRate="25",timelineResolutionWidth="1080",timelineResolutionHeight="1920"}) do
+  for k,v in pairs({timelineFrameRate="25",timelineResolutionWidth="@WIDTH@",timelineResolutionHeight="@HEIGHT@"}) do
     if p:GetSetting(k)~=v then assert(p:SetSetting(k,v),k) end
   end
   local pool=p:GetMediaPool()
@@ -127,7 +127,7 @@ local function run()
   local codec
   for k,v in pairs(codecs or {}) do if k:lower():find("264") then codec=v;break end end
   assert(codec and p:SetCurrentRenderFormatAndCodec("mp4",codec),"H264 unavailable")
-  assert(p:SetRenderSettings({SelectAllFrames=true,TargetDir=base,CustomName="Resolve",ExportVideo=true,ExportAudio=true,FormatWidth=1080,FormatHeight=1920,FrameRate=25,Quality=24000}))
+  assert(p:SetRenderSettings({SelectAllFrames=true,TargetDir=base,CustomName="Resolve",ExportVideo=true,ExportAudio=true,FormatWidth=@WIDTH@,FormatHeight=@HEIGHT@,FrameRate=25,Quality=24000}))
   local job=assert(p:AddRenderJob())
   note("Rendering "..job)
   assert(p:StartRendering({job}))

@@ -862,8 +862,8 @@ export function MediaBrowser({
                 {t('خروجی تدوین','Editing output')}
                 <select value={draft.fusion?'resolve':'local'} onChange={event=>{
                   const fusion=event.target.value==='resolve';
-                  change(fusion ? {fusion,aspect:'portrait',motion:'push',
-                    style:draft.speech?'pulse':undefined} : {fusion:undefined});
+                  change(fusion ? {fusion,aspect:draft.aspect??'portrait',motion:'push',
+                    style:draft.speech?'pulse':undefined} : {fusion:undefined,clicks:undefined});
                 }}>
                   <option value="local" disabled={draft.shots.length !== draftSources.length}>{t('ویدیوی کاتورا','Cutora video')}</option>
                   <option value="resolve" disabled={!!draft.layers?.length || !!draft.overlay || draft.audioSource !== undefined}>
@@ -879,7 +879,7 @@ export function MediaBrowser({
                 <label>{t('عنوان داستان','Story title')}
                   <input maxLength={90} value={draft.title} onChange={event=>change({title:event.target.value})}/>
                 </label>
-                <small>{t('عمودی ۹:۱۶ · نوشته‌ها و موشن روی لایه‌های جدا · اجرای نهایی در داوینچی','Portrait 9:16 · separate motion and title layers · finish in Resolve')}</small>
+                <small>{t('نوشته‌ها و موشن روی لایه‌های جدا · اجرای نهایی در داوینچی','Separate motion and title layers · finish in Resolve')}</small>
                 <details>
                   <summary>{t('ترتیب نماها و تیتر هر نما','Shot order and headings')}</summary>
                   <details>
@@ -919,11 +919,11 @@ export function MediaBrowser({
                   </div>)}
                 </details>
               </div>}
-              {!draft.fusion && <label>{t('قاب', 'Frame')}
+              <label>{t('قاب', 'Frame')}
                 <select disabled={draft.audioSource!==undefined} value={draft.aspect} onChange={e => change({aspect:e.target.value as Story['aspect']})}>
                   <option value="portrait">{t('عمودی', 'Portrait')} 9:16</option><option value="landscape">{t('افقی', 'Landscape')} 16:9</option><option value="square">{t('مربع', 'Square')} 1:1</option>
                 </select>
-              </label>}
+              </label>
               <label>{t('زیرنویس', 'Captions')}
                 <select value={draft.speech ? draft.speechEngine ?? 'speech' : draft.captions ? 'labels' : 'off'}
                   onChange={e => {
@@ -1013,7 +1013,7 @@ export function MediaBrowser({
                 const warning = shotWarning(shot, draftSources[shot.source]?.duration);
                 return <div key={j} className="s-story-shot">
                   <strong><bdi>{draftSources[shot.source]?.fileName}</bdi></strong>
-                  {draft.fusion && <label>{t('کادر افقی','Horizontal framing')}
+                  {draft.fusion && <label>{t('کانون افقی کادر','Horizontal crop focus')}
                     <input type="range" min={0} max={1} step={.001} value={shot.focus ?? .5}
                       onChange={event=>change({shots:draft.shots.map((s,k)=>j===k?{...s,focus:event.target.valueAsNumber}:s)})}/>
                   </label>}

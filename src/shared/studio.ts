@@ -88,6 +88,7 @@ export interface ReelBatch {
     reviewed?: boolean;
     resolveFrames?: number;
     resolveScriptHash?: string;
+    resolveAssetsHash?: string;
     cuts?: { simultaneous?: boolean; source: number; name?: string; pick?: 'manual' | 'whole' | 'similar' | 'visual' | 'sparse' | 'unavailable'; start: number; length: number }[];
     state: 'queued' | 'paused' | 'cancelled' | 'preparing' | 'transcribing' | 'planning' | 'rendering' | 'preview-ready' | 'finalizing' | 'resolve-ready' | 'delivered' | 'needs-review' | 'failed';
     reason?: 'master-silent' | 'asset-missing' | 'story-asr' | 'tinyasr-unavailable' | 'story-sdr' | 'story-cover' | 'story-footage' | 'chatgpt-auth' | 'chatgpt-limit' | 'chatgpt-unavailable' | 'no-speech' | 'visual-unavailable' | 'plan-unavailable' | 'plan-budget' | 'project-budget' | 'ledger-unavailable' | 'source-changed' | 'plan-changed' | 'interrupted' | 'runtime';

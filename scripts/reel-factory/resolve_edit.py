@@ -5,13 +5,44 @@ import random
 import struct
 import wave
 import html
+import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import uuid
+
+
+def dimensions(spec):
+    try:
+        return {"portrait": (1080, 1920), "landscape": (1920, 1080), "square": (1080, 1080)}[spec.get("aspect", "portrait")]
+    except KeyError:
+        raise ValueError("Unsupported Resolve aspect") from None
+
+
+ASSET_NAME = re.compile(r"(?:Shot\d{2}\.mov|Title\d{3}\.(?:mov|png|html)|Build\.lua|story\.json|preview\.mp4|"
+                        r"Tap\.wav|OFL\.txt|cover(?:-[123])?\.png|social\.json|captions\.(?:srt|vtt))")
+
+
+def write_asset_manifest(directory, spec, frames):
+    """Portable relative inventory; Resolve still needs the linked media beside the DRP."""
+    width, height = dimensions(spec)
+    files = []
+    for file in sorted(directory.iterdir()):
+        if not ASSET_NAME.fullmatch(file.name) or not file.is_file() or file.is_symlink():
+            raise ValueError("Unexpected package entry")
+        digest = hashlib.sha256()
+        with file.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        files.append(dict(name=file.name, bytes=file.stat().st_size, sha256=digest.hexdigest()))
+    if not 1 <= len(files) <= 512:
+        raise ValueError("Invalid package size")
+    (directory/"resolve-assets.json").write_text(json.dumps(dict(schema=1, aspect=spec.get("aspect","portrait"),
+        width=width,height=height,fps=25,frames=frames,files=files),indent=2),encoding="utf8")
 
 
 def cards(plan):
@@ -44,7 +75,7 @@ def cards(plan):
     return items
 
 
-def design(text, font):
+def design(text, font, width=1080, height=1920):
     # Keep RTL shaping in the browser. Highlight a whole word, including its ZWNJ.
     words = text.split()
     key = max(range(len(words)), key=lambda i: len(words[i]))
@@ -54,7 +85,7 @@ def design(text, font):
     return f"""<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
 <style>@font-face{{font-family:Vazir;src:url(data:font/woff2;base64,{font})}}
-html,body{{margin:0;width:1080px;height:1920px}}body{{display:grid;place-items:center}}
+html,body{{margin:0;width:{width}px;height:{height}px}}body{{display:grid;place-items:center}}
 section{{width:86%;text-align:center;font:{size}px/1.55 Vazir,sans-serif;color:#fffbf1;
 -webkit-text-stroke:3px #1a1715;paint-order:stroke fill;
 text-shadow:0 4px 14px #161419c0,0 1px 4px #141315;overflow-wrap:anywhere}}
@@ -69,17 +100,19 @@ def artwork(plan, directory, package):
         font_file = Path(__file__).resolve().parents[2] / "src/renderer/assets/fonts/Vazir-Bold.woff2"
     font = base64.b64encode(font_file.read_bytes()).decode("ascii")
     chrome = Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+    width, height = dimensions(plan["spec"])
+    preview_scale = 640 / max(width, height)
     layers = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=str(chrome), headless=True,
                                      args=["--disable-background-networking", "--disable-extensions"])
         try:
-            page = browser.new_page(viewport={"width": 1080, "height": 1920}, offline=True,
-                                    device_scale_factor=1 if package else 1/3)
+            page = browser.new_page(viewport={"width": width, "height": height}, offline=True,
+                                    device_scale_factor=1 if package else preview_scale)
             page.set_default_timeout(10000)
             for i, (start, length, text, y, track) in enumerate(cards(plan)):
                 name = f"Title{i:03d}"
-                doc = design(text, font)
+                doc = design(text, font, width, height)
                 if package:
                     (directory / (name+".html")).write_text(doc, encoding="utf8")
                 page.set_content(doc, wait_until="load")
@@ -120,14 +153,22 @@ def compose_preview(plan, video):
     with tempfile.TemporaryDirectory(prefix=".amber-", dir=video.parent) as tmp:
         work = Path(tmp)
         layers = artwork(plan, work, False)
+        probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
+            "-show_entries", "stream=width,height", "-of", "json", str(video)], timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+        width, height = (probe["streams"][0][k] for k in ("width", "height"))
+        full_w, full_h = dimensions(plan["spec"])
+        expected = (round(640 * full_w / max(full_w, full_h)), round(640 * full_h / max(full_w, full_h)))
+        if (width, height) != expected:
+            raise ValueError("Unexpected preview dimensions")
         args = ["ffmpeg", "-v", "error", "-nostdin", "-filter_complex_threads", "1", "-i", str(video)]
         filters = []
         current = "[0:v]"
         for i, (name, start, length, y, _) in enumerate(layers, 1):
             args += ["-i", str(work/(name+".png"))]
-            filters.append(f"[{i}:v]format=rgba[art{i}]")
+            filters.append(f"[{i}:v]scale={width}:{height},format=rgba[art{i}]")
             # A short entrance at the intended anchor. Fusion adds the scale and rotation keys.
-            offset = round((y-.5)*640)
+            offset = round((y-.5)*height)
             slide = f"+max(0,6-(n-{start}))*3" if length >= 15 else ""
             filters.append(f"{current}[art{i}]overlay=0:'{offset}{slide}':"
                            f"enable='between(n,{start},{start+length-1})'[v{i}]")
@@ -150,6 +191,9 @@ def compose_preview(plan, video):
 
 def build_package(plan, inputs, directory, render):
     # Only fixed, generated names are passed to Lua. Titles stay in HTML and pixels.
+    width, height = dimensions(plan["spec"])
+    # render_story accepts the long edge for portrait/landscape, or the side for square.
+    render_size = max(width, height)
     shots = []
     for i, cut in enumerate(plan["cuts"]):
         name = f"Shot{i:02d}"
@@ -157,7 +201,7 @@ def build_package(plan, inputs, directory, render):
         for key in ("fusion", "speechEngine", "style", "chapters", "covers", "social", "coverDesign"):
             spec.pop(key, None)
         spec["shots"] = [spec["shots"][i]]
-        render(inputs, dict(spec=spec, cuts=[cut]), directory/(name+".mov"), 1920, editable=True)
+        render(inputs, dict(spec=spec, cuts=[cut]), directory/(name+".mov"), render_size, editable=True)
         shots.append((name, cut["frames"]))
     layers = artwork(plan, directory, True)
     for name, start, length, y, track in layers:
@@ -176,6 +220,7 @@ def build_package(plan, inputs, directory, render):
     if clicks:
         write_clicks(directory/"Tap.wav", 5, [0])
     script = script.replace("@CLICKS@", json.dumps(clicks).replace("[", "{").replace("]", "}"))
-    script = script.replace("@ID@", uuid.uuid4().hex[:12]).replace("@MOTION@", plan["spec"]["motion"])
+    script = (script.replace("@ID@", uuid.uuid4().hex[:12]).replace("@MOTION@", plan["spec"]["motion"])
+              .replace("@WIDTH@", str(width)).replace("@HEIGHT@", str(height)))
     (directory/"Build.lua").write_text(script, encoding="utf8")
     return shots
